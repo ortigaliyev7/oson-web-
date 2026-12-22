@@ -201,6 +201,11 @@ const App = {
         if (location.hash === `#/status/${d.app_id}`) this.viewStatus(d.app_id);
         this.refreshNotifCount();
       });
+      socket.on('robot_step', (d) => {
+        if (location.hash !== `#/status/${d.app_id}`) return;
+        if (document.querySelector('.live.run')) this.liveStep(d.step);
+        else this.viewStatus(d.app_id);
+      });
       socket.on('policy_uploaded', (d) => {
         playNotifSound();
         toast('Polisingiz tayyor!', 'success');
@@ -621,7 +626,7 @@ const App = {
       <h1>${tt("Avto sug'urta")} <span>${tt('uydan chiqmasdan')}</span></h1>
       <p class="land-sub">${tt("Hujjatni suratga oling, davlat narxida to'lang, polisni telefonda oling.")}</p>
       ${this.bigChoice()}
-      <ol class="land-steps">${steps.map(([ic, t, x]) => `<li><span>${ic}</span><div><b>${t}</b><p>${x}</p></div></li>`).join('')}</ol>
+      <ol class="land-steps">${steps.map(([ic, t, x], i) => `<li><span class="c${i}">${ic}</span><div><b>${t}</b><p>${x}</p></div></li>`).join('')}</ol>
       <div class="hint-row info">${I.pin}<span>${tt("Toshkent shahri va Toshkent viloyatidan tashqari barcha viloyatlarda ishlaymiz")}</span></div>
     </main>
     <footer class="land-foot"><div class="wrap">
@@ -948,7 +953,7 @@ const App = {
           <span class="lc-t"><b>${tt("Do'stni taklif qiling")}</b><i>${tt('Har bir polis uchun bonus oling')}</i></span>${I.arrowRight}
         </button>
         <button class="line-card" onclick="App.openSupport()">
-          <span class="lc-ic">${I.help}</span>
+          <span class="lc-ic coral">${I.help}</span>
           <span class="lc-t"><b>${tt('Yordam kerakmi?')}</b><i>${tt("Operatorga yozing yoki qo'ng'iroq qiling")}</i></span>${I.arrowRight}
         </button>
         <div id="trust-banner"></div>
@@ -1134,6 +1139,7 @@ const App = {
       : isReady ? 4
       : (st === 'paid' || st === 'policy_preparing') ? 3
       : (st === 'approved' || st === 'payment_pending') ? 2 : 1;
+    const waiting = ['new', 'in_review', 'assigned', 'approved'].includes(st) && !a.price_offer && !(a.payment_links || []).length;
     const vehicleName = (VEHICLES.find(v=>v.id===a.vehicle)||{}).name || a.vehicle || '';
     const expTs = policyExpiry(a);
     const term = [fmtTerm(a.duration), isReady && expTs ? `${fmtDay(expTs)} ${tt('gacha')}` : ''].filter(Boolean).join(' · ');
@@ -1144,7 +1150,7 @@ const App = {
           <div class="m-title">${a.tex_plate ? plateTag(a.tex_plate) : `<b>${esc(a.tex_model || vehicleName)}</b>`}</div>
           <div class="m-term">${esc(term)}</div>
         </div>
-        <div class="m-state">${esc(tt(STATUS_LABEL[st]||'Jarayonda'))}</div>
+        ${waiting ? '' : `<div class="m-state">${esc(tt(STATUS_LABEL[st]||'Jarayonda'))}</div>`}
         <div class="ch-stamp" aria-hidden="true">${isRejected ? I.x : I.check}</div>
       </div>
       ${isRejected ? `<div class="ch-ask err"><b>${tt('Rad etildi')}</b>${esc(a.reject_reason||a.reason||tt('Iltimos, qaytadan ariza yuboring'))}</div>` : ''}
@@ -1157,11 +1163,10 @@ const App = {
       const cls = isRejected ? '' : i < cur ? 'done' : i === cur ? 'now' : '';
       return `<div class="ch-tl-row ${cls}"><span class="ch-tl-dot"></span><div class="ch-tl-t">${tt(lab)}</div></div>`;
     }).join('');
-    const waiting = ['new', 'in_review', 'assigned', 'approved'].includes(st) && !a.price_offer && !(a.payment_links || []).length;
 
     const box = document.getElementById('statusBox');
     if (!box) return;
-    box.dataset.key = [a.status, a.ersp_status, (a.payment_links || []).length].join();
+    box.dataset.key = this.statusKey(a);
     box.innerHTML = `
       ${card}
 
@@ -1174,8 +1179,7 @@ const App = {
 
       ${(() => {
         if (!['new','in_review','assigned','approved'].includes(st)) return '';
-        if (waiting) return `<div class="hint-row info">${I.clock}<span>${tt("Arizangiz qabul qilindi. Polis yozilgach shu yerda to'lov tugmalari chiqadi va sizga xabar beramiz")}</span></div>`;
-        if (a.ersp_status === 'price_accepted') return `<div class="ch-ask"><b>${tt('Polis yozilmoqda')}</b>${tt("Roziligingiz qabul qilindi. Bir necha daqiqada shu yerda to'lov tugmasi chiqadi")}</div>`;
+        if (waiting) return this.liveCard(a);
         const o = a.price_offer;
         if (a.ersp_status !== 'price_confirm' || !o || !(+o.amount > 0)) return '';
         return `<div class="ch-ask" id="priceAsk"><b>${tt('Narxni tasdiqlang')}</b>
@@ -1200,7 +1204,7 @@ const App = {
         const group = batch.length > 1 ? batch : [last];
         const NAMES = { click: 'Click', payme: 'Payme', paynet: 'Paynet' };
         return group.map(l => `
-        <a class="pay-link-btn" href="${esc(l.link)}" target="_blank" rel="noopener">
+        <a class="pay-link-btn ${NAMES[l.provider] ? 'p-' + l.provider : ''}" href="${esc(l.link)}" target="_blank" rel="noopener">
           ${I.card}<span>${NAMES[l.provider] ? `${NAMES[l.provider]} ${tt("orqali to'lash")}` : tt("To'lovni amalga oshirish")}</span><b>${fmtSom(l.amount||a.price||0)}</b>
         </a>`).join('');
       })()}
@@ -1236,11 +1240,72 @@ const App = {
       const busy = document.hidden || document.querySelector('#priceAsk button:disabled');
       const r = busy ? null : await ClientAPI.appDetail(id).catch(() => null);
       if (!here()) return;
-      const a = r && (r.app || r), key = a && [a.status, a.ersp_status, (a.payment_links || []).length].join();
+      const a = r && (r.app || r), key = a && this.statusKey(a);
       // Faqat holat o'zgarsa qayta chizamiz — sahifa bekorga sakramasin
       if (a && box && box.dataset.key !== key) return this.renderStatus(a);
+      if (a && a.ersp_status === 'running') this.liveStep(a.ersp_step);
       this.pollStatus(id, left - 1);
     }, 15000);
+  },
+  statusKey(a) { return [a.status, a.ersp_status, a.ersp_retry_at ? 1 : 0, (a.payment_links || []).length].join(); },
+
+  // ---------- KUTISH OYNASI: polis yozilishi jonli ko'rinadi ----------
+  // Qadamlar robotdan keladi (ersp_step), taxminiy foiz ko'rsatilmaydi
+  liveCard(a) {
+    const es = a.ersp_status, run = es === 'running', retry = es === 'error' && a.ersp_retry_at;
+    const queued = retry || es === 'price_accepted' || (!es && /^\s*1\s*yil/i.test(a.duration || ''));
+    const step = run ? Math.max(1, +a.ersp_step || 1) : 0;
+    const [title, sub] = run ? [tt('Polisingiz yozilmoqda'), tt("Odatda bir necha daqiqa oladi")]
+      : queued ? [tt('Navbatda turibsiz'), tt(retry ? 'Sug\'urta tizimi band ekan, birozdan keyin yana urinamiz' : 'Hozir polisingizni yozishni boshlaymiz')]
+      : [tt("Ma'lumotlar tekshirilmoqda"), tt("Biror narsa kerak bo'lsa, o'zimiz yozamiz")];
+    const ROWS = [[a.vehicle === 'yuk' ? I.truck : I.car, tt('Mashina')], [I.user, tt('Mashina egasi')], [I.users || I.user, tt('Haydovchilar')], [I.doc, tt('Shartnoma')]];
+    clearInterval(this._tipT);
+    const TIPS = [tt("Sahifani yopsangiz ham bo'ladi, ish to'xtamaydi"), tt("Yozib bo'lgach, shu yerda to'lov tugmalari chiqadi"),
+      tt("To'lov to'g'ridan-to'g'ri sug'urta kompaniyasiga boradi"), tt('Tayyor polis shu sahifada PDF bo\'lib turadi')];
+    let t = 0;
+    this._tipT = setInterval(() => {
+      const el = document.getElementById('liveTip');
+      if (!el) return clearInterval(this._tipT);
+      t = (t + 1) % TIPS.length;
+      el.classList.add('off');
+      setTimeout(() => { el.textContent = TIPS[t]; el.classList.remove('off'); }, 300);
+    }, 6000);
+    return `
+      <section class="live${run ? ' run' : ''}">
+        <div class="live-main">
+          <h3 aria-live="polite">${title}</h3>
+          <p>${sub}</p>
+          <div class="live-doc" id="liveDoc">
+            ${ROWS.map(([ic, lab], i) => `<div class="live-row ${i + 1 < step ? 'ok' : i + 1 === step ? 'on' : ''}"><span class="live-ic">${ic}</span><span class="live-l"><b>${lab}</b><i></i></span><span class="live-ok">${I.check}</span></div>`).join('')}
+          </div>
+        </div>
+        ${this.tasbeh()}
+        <p class="live-tip" id="liveTip">${TIPS[0]}</p>
+      </section>`;
+  },
+  liveStep(n) {
+    document.querySelectorAll('#liveDoc .live-row').forEach((el, i) => {
+      el.classList.toggle('ok', i + 1 < n);
+      el.classList.toggle('on', i + 1 === +n);
+    });
+  },
+  // Tasbeh: donalar o'zi sekin suriladi, bosilsa har bosishda bittadan o'tadi
+  tasbeh() {
+    const loop = 'M42 176C18 150 8 112 8 76 8 34 22 10 42 10s34 24 34 66c0 36-10 74-34 100Z';
+    return `<button type="button" class="tsb auto" onclick="App.tasbehTap(this)" aria-label="${tt('Tasbeh')}">
+      <svg viewBox="0 0 84 236" aria-hidden="true">
+        <path class="tsb-ip" d="${loop}"/>
+        <path class="tsb-d" d="${loop}" pathLength="330"/><path class="tsb-n" d="${loop}" pathLength="330"/>
+        <circle class="tsb-i" cx="42" cy="180" r="8"/><rect class="tsb-i" x="38.5" y="187" width="7" height="14" rx="3.5"/>
+        <path class="tsb-p" d="M42 201v28M42 201c-2 10-5 18-8 26M42 201c2 10 5 18 8 26"/>
+      </svg></button>`;
+  },
+  tasbehTap(el) {
+    el.classList.remove('auto');
+    const n = (+el.dataset.n || 0) + 1;
+    el.dataset.n = n;
+    el.style.setProperty('--n', -10 * n);
+    try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) { /* tebranish ixtiyoriy */ }
   },
   async priceConsent(id, amount, accept, btn) {
     document.querySelectorAll('#priceAsk button').forEach(b => { b.disabled = true; });
