@@ -72,6 +72,7 @@ const ClientAPI = {
   myApps:   (phone) => req(`/apps/client/${encodeURIComponent(phone)}`, { token: clientToken() }),
   appDetail:(id) => req(`/apps/${id}`, { token: clientToken() }),
   messages: (id) => req(`/apps/${id}/messages`, { token: clientToken() }),
+  priceConsent: (id, amount, accept) => req(`/apps/${id}/price-consent`, { method:'POST', body:{ amount, accept }, token: clientToken() }),
   // `text` + `client_phone` — eski backend (#64 gacha) shularni o'qiydi; yangisi `message` va
   // tokenni ishlatadi (telefonni e'tiborsiz qoldiradi). Ikkalasi bilan ham ishlashi uchun hammasini yuboramiz.
   sendMessage: (id, message, phone) => req(`/apps/${id}/client-message`, { method:'POST', body:{ text: message, message, client_phone: phone }, token: clientToken() }),

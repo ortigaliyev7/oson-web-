@@ -195,6 +195,12 @@ const App = {
         if (location.hash === `#/status/${d.app_id}`) this.viewStatus(d.app_id);
         this.refreshNotifCount();
       });
+      socket.on('price_offer', (d) => {
+        playNotifSound();
+        toast("Polis narxini tasdiqlang", '');
+        if (location.hash === `#/status/${d.app_id}`) this.viewStatus(d.app_id);
+        this.refreshNotifCount();
+      });
       socket.on('policy_uploaded', (d) => {
         playNotifSound();
         toast('Polisingiz tayyor!', 'success');
@@ -2376,6 +2382,20 @@ const App = {
         </a>` : ''}
 
       ${(() => {
+        if (!['new','in_review','assigned','approved'].includes(st)) return '';
+        if (a.ersp_status === 'price_accepted') return `<div class="ch-ask"><b>${tt('Polis yozilmoqda')}</b>${tt("Roziligingiz qabul qilindi. Bir necha daqiqada shu yerda to'lov tugmasi chiqadi")}</div>`;
+        const o = a.price_offer;
+        if (a.ersp_status !== 'price_confirm' || !o || !(+o.amount > 0)) return '';
+        return `<div class="ch-ask" id="priceAsk"><b>${tt('Narxni tasdiqlang')}</b>
+          ${tt("Sug'urta kompaniyasi hisoblagan haqiqiy narx arizadagidan farq qildi")}
+          <div class="sum-row"><span>${tt('Arizada')}</span><b>${fmtSom(+o.old||0)}</b></div>
+          <div class="sum-row"><span>${tt('Haqiqiy narx')}</span><b>${fmtSom(+o.amount)}</b></div>
+          <button class="btn btn-primary btn-block" style="margin-top:12px" onclick="App.priceConsent('${esc(appId)}',${+o.amount},true,this)">${tt('Roziman, davom etish')}</button>
+          <button class="btn btn-ghost btn-block" style="margin-top:8px" onclick="App.priceConsent('${esc(appId)}',${+o.amount},false,this)">${tt("Rozi emasman")}</button>
+        </div>`;
+      })()}
+
+      ${(() => {
         const links = Array.isArray(a.payment_links) ? a.payment_links : [];
         const last = links.length ? links[links.length - 1] : null;
         if (!last || !(st === 'payment_pending' || st === 'approved')) return '';
@@ -2410,6 +2430,15 @@ const App = {
         ${I.chat} ${tt("Operator bilan bog'lanish")}
       </button>`;
     this._reviewRating = 0;
+  },
+  async priceConsent(id, amount, accept, btn) {
+    document.querySelectorAll('#priceAsk button').forEach(b => { b.disabled = true; });
+    setLoading(btn, true);
+    try {
+      await ClientAPI.priceConsent(id, amount, accept);
+      toast(tt(accept ? 'Rahmat! Polis yozilmoqda' : 'Javobingiz qabul qilindi'), 'success');
+    } catch (e) { toast(e.message, 'err'); }
+    if (location.hash === `#/status/${id}`) this.viewStatus(id);
   },
   setReviewStar(n) {
     this._reviewRating = n;
