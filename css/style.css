@@ -1692,3 +1692,6 @@ button.bp-card:focus-visible, button.line-card:focus-visible, button.switch-row:
 .ch-row-chip svg { width:36px; height:28px; }
 .ch-row-t .ch-plate { display:block; }
 .live-ic svg { width:26px; height:24px; }
+.own-ask { background:#fff; border:2px solid var(--coral); border-radius:20px; padding:18px 16px; margin:14px 0; }
+.own-ask h3 { margin:0 0 6px; font-size:20px; }
+.own-ask p { margin:0 0 14px; font-size:16px; line-height:1.45; }

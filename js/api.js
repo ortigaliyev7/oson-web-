@@ -75,6 +75,12 @@ const ClientAPI = {
   appDetail:(id) => req(`/apps/${id}`, { token: clientToken() }),
   messages: (id) => req(`/apps/${id}/messages`, { token: clientToken() }),
   priceConsent: (id, amount, accept) => req(`/apps/${id}/price-consent`, { method:'POST', body:{ amount, accept }, token: clientToken() }),
+  ownerPassport: (id, p) => {
+    const fd = new FormData();
+    fd.append('owner_seria', p.seria); fd.append('owner_jshshir', p.jshshir);
+    if (p.photo) fd.append('photo_owner_passport', dataURLtoBlob(p.photo), 'egasi.jpg');
+    return req(`/apps/${id}/owner-passport`, { method:'POST', body: fd, isForm: true, token: clientToken(), timeout: 60000 });
+  },
   // `text` + `client_phone` — eski backend (#64 gacha) shularni o'qiydi; yangisi `message` va
   // tokenni ishlatadi (telefonni e'tiborsiz qoldiradi). Ikkalasi bilan ham ishlashi uchun hammasini yuboramiz.
   sendMessage: (id, message, phone) => req(`/apps/${id}/client-message`, { method:'POST', body:{ text: message, message, client_phone: phone }, token: clientToken() }),
