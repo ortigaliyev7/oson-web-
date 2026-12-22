@@ -18,16 +18,6 @@ function loadSocketIO() {
   return _socketIOLoading;
 }
 
-// Hujjat rasmi to'g'ri o'qilganini tekshirish: 14 xonali JSHSHIR YOKI
-// pasport seriya (2 harf + 7 raqam) matnda uchrasa — hujjat qabul qilinadi.
-// Aks holda "qayta suratga oling" xabari ko'rsatiladi.
-function isDocTextValid(text) {
-  const t = String(text || '');
-  const hasJshshir = /\b\d{14}\b/.test(t);
-  const hasSeria = /\b[A-Za-zА-Яа-яЁёʻ']{2}\s*\d{7}\b/.test(t);
-  return hasJshshir || hasSeria;
-}
-
 // Eski polis: "EMIL № 1872254" -> { seria, number }; davlat raqami: "60 H 725 EB" -> "60H725EB". Noto'g'ri bo'lsa null.
 // Kirill klaviaturada yozilgan o'xshash harflar lotinga o'giriladi.
 const POLICY_CYR = { 'А':'A','В':'B','Е':'E','К':'K','М':'M','Н':'H','О':'O','Р':'P','С':'C','Т':'T','Х':'X','І':'I','У':'Y','Л':'L','И':'I','Г':'G' };
@@ -383,5 +373,6 @@ function compressImage(file, maxDim, quality, cb) {
     img.onerror = () => cb(e.target.result);
     img.src = e.target.result;
   };
+  reader.onerror = () => cb('');
   reader.readAsDataURL(file);
 }

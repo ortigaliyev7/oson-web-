@@ -376,7 +376,7 @@ const App = {
       case undefined: case '': return this.viewLanding();
       case 'login':    return this.viewLogin();
       case 'dashboard':return this.viewDashboard();
-      case 'new':      return this.viewFlow(rest[0] || 'tex');
+      case 'new':      return this.viewFlow(rest[0] || '');
       case 'apps':     return this.viewMyApps();
       case 'status':   return this.viewStatus(rest[0]);
       case 'chat':     return this.viewChat(rest[0]);
@@ -405,15 +405,14 @@ const App = {
     const cfg = this._refCfg; if (!cfg) return;
     const via = this._bcVia === 'direct' ? 'direct' : 'link';
     const table = via === 'direct' ? cfg.direct_rates : cfg.rates;
-    const zone = document.getElementById('bcZone').value;   // tsh | bsh
+    const zone = 'bsh'; // faqat viloyatlar (Toshkentda ishlamaymiz)
     const veh  = document.getElementById('bcVeh').value;     // yengil | yuk
     const limEl = document.getElementById('bcLim');
     const lim  = limEl ? limEl.value : 'cheklovli';           // cheklovli | cheklovsiz
     // Stavka jadvali hudud × avto × muddat turi bo'yicha (masalan bsh_yuk_cheklovsiz).
     // Eski ikki qismli kalit faqat zaxira: backend yangilanmagan holat uchun.
     const rate = (table && (table[`${zone}_${veh}_${lim}`] || table[`${zone}_${veh}`])) || { mode:'percent', value:0 };
-    const region = zone === 'tsh' ? 'Toshkent shahri' : 'Samarqand';
-    const price = getPrice(veh, region, `1 yil ${lim}`) || 0;
+    const price = getPrice(veh, 'Samarqand', `1 yil ${lim}`) || 0;
     let amount = rate.mode === 'fixed' ? (+rate.value||0) : Math.round(price * (+rate.value||0) / 100);
     const out = document.getElementById('bcResult');
     if (!out) return;
@@ -551,10 +550,7 @@ const App = {
               <button class="cc-opt" id="bcViaDirect" onclick="App.setBcVia('direct')">To'g'ridan-to'g'ri</button>
             </div>` : ''}
             <div class="bx-calc-row">
-              <select class="inp" id="bcZone" onchange="App.refCalc()"><option value="bsh">Viloyat</option><option value="tsh">Toshkent</option></select>
               <select class="inp" id="bcVeh" onchange="App.refCalc()"><option value="yengil">Yengil avto</option><option value="yuk">Yuk avto</option></select>
-            </div>
-            <div class="bx-calc-row">
               <select class="inp" id="bcLim" onchange="App.refCalc()"><option value="cheklovli">Cheklovli</option><option value="cheklovsiz">Cheklovsiz</option></select>
             </div>
             <div class="bx-calc-result" id="bcResult"></div>
@@ -605,142 +601,33 @@ const App = {
   // ============================================================
   viewLanding() {
     document.body.className = '';
+    const steps = [
+      [I.camera, tt('Rasmga oling'), tt("Hujjat rasmini yuboring — ma'lumotni o'zimiz o'qiymiz")],
+      [I.card, tt("To'lang"), tt("Click yoki Payme orqali, to'g'ridan-to'g'ri sug'urta kompaniyasiga")],
+      [I.pdf, tt('Polisni oling'), tt('Tayyor polis telefoningizga PDF bo\'lib keladi')],
+    ];
     this.root.innerHTML = `
     <nav class="nav"><div class="wrap nav-inner">
       <div class="logo"><div class="logo-mark">${logoMarkSVG()}</div>Oson Sug'urtam</div>
-      <div class="nav-links">
-        <a href="#features">${tt('Imkoniyatlar')}</a>
-        <a href="#how">${tt('Qanday ishlaydi')}</a>
-        <a href="#contact">${tt('Aloqa')}</a>
-      </div>
       <div class="nav-lang-switch">
-        <button class="${getLang()!=='ru'?'on':''}" onclick="App.setLang('uz')">UZ</button>
-        <button class="${getLang()==='ru'?'on':''}" onclick="App.setLang('ru')">RU</button>
+        <button class="${getLang() !== 'ru' ? 'on' : ''}" onclick="App.setLang('uz')">UZ</button>
+        <button class="${getLang() === 'ru' ? 'on' : ''}" onclick="App.setLang('ru')">RU</button>
       </div>
-      <button class="btn btn-primary btn-sm" onclick="App.go('/login')">${tt('Kirish')}</button>
+      <button class="btn btn-ghost btn-sm" onclick="App.go(App.isAuthed()?'/dashboard':'/login')">${tt('Kirish')}</button>
     </div></nav>
-
-    <header class="hero"><div class="hero-bg"></div><div class="wrap hero-grid">
-      <div class="hero-text">
-        <div class="hero-eyebrow">${I.shieldCheck} ${tt("O'zbekistonda raqamli sug'urta")}</div>
-        <h1>${tt('Avto sug\'urta')} <span class="accent">${tt('bir necha daqiqada')}</span></h1>
-        <p class="hero-slogan">${tt("Bir surat. Bir to'lov. Polis tayyor.")}</p>
-        <p class="hero-sub">${tt("Ofisga borib navbatda turmang. Hujjatni suratga oling, biz polisingizni rasmiylashtiramiz va to'g'ridan-to'g'ri sug'urta kompaniyasiga davlat narxida to'laysiz.")}</p>
-        <div class="hero-cta">
-          <button class="btn btn-primary btn-lg" onclick="App.go('/login')">${I.arrowRight} ${tt('Boshlash')}</button>
-          <a href="#how" class="btn btn-outline btn-lg">${tt('Qanday ishlaydi')}</a>
-        </div>
-        <div class="hero-trust">
-          <div><div class="t-num">3 ${tt('daq')}</div><div class="t-lab">${tt("O'rtacha vaqt")}</div></div>
-          <div><div class="t-num">14 ${tt('ta')}</div><div class="t-lab">${tt('Barcha hudud')}</div></div>
-          <div><div class="t-num">100%</div><div class="t-lab">${tt('Xavfsiz')}</div></div>
-        </div>
-      </div>
-      <div class="hero-visual">
-        <div class="phone"><div class="phone-screen"><div class="phone-notch"></div>
-          ${this.phoneMockContent()}
-        </div></div>
-        <div class="phone-float float-1"><div class="pf-ic" style="background:var(--green-100);color:var(--green-700)">${I.shieldCheck}</div>${tt('Polis tayyor')}</div>
-        <div class="phone-float float-2"><div class="pf-ic" style="background:#E0F7FF;color:#0052FF">${I.card}</div>${tt("To'lov qabul qilindi")}</div>
-        <div class="phone-float float-3"><div class="pf-ic" style="background:var(--gold-l);color:var(--gold)">${I.clock}</div>3 ${tt('daqiqada')}</div>
-      </div>
-    </div></header>
-
-    <section class="section" id="features"><div class="wrap">
-      <div class="section-head">
-        <div class="section-eyebrow">${tt('Imkoniyatlar')}</div>
-        <h2>${tt('Hammasi bitta ilovada')}</h2>
-        <p>${tt("Sug'urta rasmiylashtirish uchun kerak bo'lgan barcha narsa — qulay va tez")}</p>
-      </div>
-      <div class="features-grid">
-        ${[
-          {ic:I.phone, t:tt('Telegram orqali kirish'), d:tt("Telefon raqamingizni ulang — tasdiqlash kodi avtomatik keladi. SMS to'lovsiz va parolsiz.")},
-          {ic:I.camera, t:tt('Suratga oling'), d:tt('Texpassport rasmini oling — ma\'lumotlar avtomatik aniqlanadi. Qo\'lda kiritish shart emas.')},
-          {ic:I.clock, t:tt('Tezkor narx'), d:tt('Avto turi, hudud va muddatni tanlang — narx darhol ko\'rsatiladi. Yashirin to\'lov yo\'q.')},
-          {ic:I.refresh, t:tt('Bir qadamda yangilash'), d:tt('Eski polis rasmini yuklang — qolgan ma\'lumotlar saqlanadi.')},
-          {ic:I.card, t:tt('Qulay to\'lov'), d:tt('Payme, Click yoki bank kartasi orqali to\'g\'ridan-to\'g\'ri kompaniyaga.')},
-          {ic:I.pdf, t:tt('PDF polis'), d:tt('Tayyor polis PDF formatda. Xohlagan vaqtda yuklab oling va ko\'rsating.')},
-        ].map(f => `<div class="feature">
-          <div class="feature-ic">${f.ic}</div>
-          <h3>${f.t}</h3><p>${f.d}</p>
-        </div>`).join('')}
-      </div>
-    </div></section>
-
-    <section class="section" id="how" style="background:#fff"><div class="wrap">
-      <div class="section-head">
-        <div class="section-eyebrow">${tt('Jarayon')}</div>
-        <h2>${tt("To'rt oddiy qadam")}</h2>
-        <p>${tt("Arizadan polisgacha — soddalashtirilgan jarayon")}</p>
-      </div>
-      <div class="steps-rail">
-        ${[
-          {t:tt('Kirish'), d:tt('Telefon raqamingiz orqali tizimga kiring')},
-          {t:tt('Ariza to\'ldirish'), d:tt('Avto ma\'lumotlari va hujjat rasmlarini yuboring')},
-          {t:tt('To\'lov'), d:tt('Payme, Click yoki karta orqali to\'lang')},
-          {t:tt('Polisni oling'), d:tt('Tayyor polisni PDF formatda yuklab oling')},
-        ].map((s,i) => `<div class="step-card">
-          <div class="step-num">${i+1}</div>
-          <h3>${s.t}</h3><p>${s.d}</p>
-        </div>`).join('')}
-      </div>
-    </div></section>
-
-    <section class="section"><div class="wrap">
-      <div class="cta-banner">
-        <h2>${tt('Hoziroq boshlang')}</h2>
-        <p>${tt("Bir necha daqiqada sug'urta polisingizni rasmiylashtiring. Tez, qulay va ishonchli.")}</p>
-        <button class="btn btn-white btn-lg" onclick="App.go('/login')">${I.arrowRight} ${tt('Ariza topshirish')}</button>
-      </div>
-    </div></section>
-
-    <footer class="footer" id="contact"><div class="wrap">
-      <div class="footer-grid">
-        <div>
-          <div class="logo"><div class="logo-mark">${logoMarkSVG()}</div>Oson Sug'urtam</div>
-          <p>${tt("O'zbekistonda avtomobil sug'urtasini onlayn rasmiylashtirish xizmati. «EVAZ» MChJ.")}</p>
-        </div>
-        <div>
-          <h4>${tt('Xizmatlar')}</h4>
-          <div class="footer-links">
-            <a href="#features">${tt('Yangi polis')}</a>
-            <a href="#features">${tt('Polisni yangilash')}</a>
-            <a href="#how">${tt('Qanday ishlaydi')}</a>
-          </div>
-        </div>
-        <div>
-          <h4>${tt('Aloqa')}</h4>
-          <div class="footer-links">
-            <a href="tel:+998907772477">+998 90 777 24 77</a>
-            <a href="${BOT_LINK}" target="_blank" rel="noopener">${tt('Telegram orqali yozish')}</a>
-            <a href="privacy-policy.html">${tt('Maxfiylik siyosati')}</a>
-          </div>
-        </div>
-      </div>
-      <div class="footer-bottom">
-        <span>© 2026 «EVAZ» MChJ</span>
-        <span>${tt("Farg'ona viloyati, O'zbekiston")}</span>
-      </div>
+    <main class="land wrap">
+      <h1>${tt("Avto sug'urta")} <span>${tt('uydan chiqmasdan')}</span></h1>
+      <p class="land-sub">${tt("Hujjatni suratga oling, davlat narxida to'lang, polisni telefonda oling.")}</p>
+      ${this.bigChoice()}
+      <ol class="land-steps">${steps.map(([ic, t, x]) => `<li><span>${ic}</span><div><b>${t}</b><p>${x}</p></div></li>`).join('')}</ol>
+      <div class="hint-row info">${I.pin}<span>${tt("Toshkent shahri va Toshkent viloyatidan tashqari barcha viloyatlarda ishlaymiz")}</span></div>
+    </main>
+    <footer class="land-foot"><div class="wrap">
+      <a href="tel:+998907772477">+998 90 777 24 77</a>
+      <a href="${BOT_LINK}" target="_blank" rel="noopener">${tt('Telegram orqali yozish')}</a>
+      <a href="privacy-policy.html">${tt('Maxfiylik siyosati')}</a>
+      <span>© 2026 «EVAZ» MChJ</span>
     </div></footer>`;
-  },
-
-  phoneMockContent() {
-    return `<div style="padding:40px 20px;color:#fff;height:100%;display:flex;flex-direction:column">
-      <div style="text-align:center;margin-top:30px">
-        <div style="width:80px;height:80px;margin:0 auto 16px;background:rgba(255,255,255,.15);border-radius:24px;display:grid;place-items:center">
-          <div style="width:48px;height:48px">${logoMarkSVG()}</div>
-        </div>
-        <div style="font-family:'Sora';font-weight:800;font-size:22px">Oson Sug'urtam</div>
-        <div style="font-size:13px;opacity:.8;margin-top:4px">${tt('Avto sug\'urta')}</div>
-      </div>
-      <div style="margin-top:auto;background:rgba(255,255,255,.12);border-radius:16px;padding:16px;backdrop-filter:blur(8px)">
-        <div style="font-size:12px;opacity:.8">${tt('Ariza')} #A-1042</div>
-        <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
-          <div style="width:28px;height:28px;background:#2BB673;border-radius:50%;display:grid;place-items:center">${I.check}</div>
-          <div style="font-weight:600;font-size:14px">${tt('Polis tayyor')}</div>
-        </div>
-      </div>
-    </div>`;
   },
 
   // ============================================================
@@ -1032,7 +919,7 @@ const App = {
     toast(opts.toast || 'Xush kelibsiz!', 'success');
     this.setupWebPush(true); // bildirishnomaga obuna (ruxsat so'raladi)
     this.initSocket();
-    this.go('/dashboard');
+    this.afterLogin();
   },
 
   // ============================================================
@@ -1041,92 +928,33 @@ const App = {
   async viewDashboard() {
     document.body.className = '';
     const name = (this.user && (this.user.name || this.user.full_name)) || '';
-    const firstName = name ? name.split(/\s+/)[0] : 'Mijoz';
-    const isFirstVisit = !localStorage.getItem('oson_onboarded');
+    const d = this.draft, plate = d && this.plate();
+    const unfinished = d && (plate || d.texPhotoData || d.oldPolicyData);
     this.root.innerHTML = `
       ${this.topbar('')}
-      <div class="app-shell"><div class="wrap app-main app-view">
-        <div class="greeting">${tt('Assalomu alaykum,')}</div>
-        <div class="greeting-name">${esc(firstName)}!</div>
-
+      <div class="app-shell"><div class="wrap app-main app-view home">
+        <h1 class="home-q">${name ? `<small>${tt('Assalomu alaykum,')} ${esc(name.split(/\s+/)[0])}!</small>` : ''}${tt("Sug'urta olamizmi?")}</h1>
+        ${this.bigChoice()}
+        ${unfinished ? `
+          <button class="line-card" onclick="App.go('/new/confirm')">
+            <span class="lc-ic">${I.edit}</span>
+            <span class="lc-t"><b>${tt('Boshlangan arizani davom ettirish')}</b>${plate ? `<i>${esc(fmtPlate(plate))}</i>` : ''}</span>${I.arrowRight}
+          </button>` : ''}
         <div id="dashPolicy"></div>
-
-        <div class="onb-wrap">
-          <div class="ch-shoot ${isFirstVisit?'onb-highlight':''}" onclick="App.dismissOnboarding();App.shootNewApp()">
-            <button class="ch-aperture" id="dashAp" type="button" aria-label="${tt('Yangi ariza')}">
-              ${[0,60,120,180,240,300].map(r=>`<span class="blade" style="--rot:${r}deg"></span>`).join('')}
-              <span class="ap-core">${I.camera}</span>
-            </button>
-            <div class="ch-shoot-t">
-              <h3>${tt('Yangi ariza')}</h3>
-              <p>${tt("Hujjatlarni rasmga oling — ma'lumotlar o'zi to'ladi")}</p>
-            </div>
-            <div class="ac-arrow">${I.arrowRight}</div>
-          </div>
-          ${isFirstVisit ? `
-          <div class="onb-hint">
-            <span><span class="ic-i">${I.tap}</span> ${tt("Sug'urta olish uchun shu yerdan boshlang!")}</span>
-            <button onclick="App.dismissOnboarding()">${I.x}</button>
-          </div>` : ''}
-        </div>
-
-        <div class="bonus-promo" onclick="App.go('/bonus')">
-          <div class="bp-badge"><span class="ic-i">${I.earn}</span> ${tt('DAROMAD')}</div>
-          <div class="bp-top">
-            <div class="bp-ic">${I.trophy}</div>
-            <div class="bp-txt"><h3>${tt("Do'stingizni taklif qiling — pul ishlang!")}</h3><p>${tt("Bu — sizning shaxsiy daromad manbaingiz")}</p></div>
-            <div class="ac-arrow">${I.arrowRight}</div>
-          </div>
-          <div class="bp-steps">
-            <div class="bp-step"><span class="bp-num">1</span><span>${tt("Havolangizni do'stingizga yuboring")}</span></div>
-            <div class="bp-step"><span class="bp-num">2</span><span>${tt("Do'stingiz sug'urta arizasini to'ldiradi")}</span></div>
-            <div class="bp-step bp-key"><span class="bp-num">3</span><span><b>${tt("To'lov qilib, ariza yakunlangach")}</b> — ${tt('sizga bonus tushadi')}</span></div>
-          </div>
-        </div>
-
-        <div class="tiles">
-          <div class="tile" onclick="App.go('/apps')">
-            <div class="tile-ic" style="background:#DBEAFE;color:#1E40AF">${I.doc}</div>
-            <h4>${tt('Arizalarim')}</h4><p>${tt('Holatlarni kuzating')}</p>
-          </div>
-          <div class="tile" onclick="App.go('/notifications')">
-            <div class="tile-ic" style="background:var(--gold-l);color:var(--gold)">${I.bell}</div>
-            ${this.notifCount?`<span class="tile-badge">${this.notifCount}</span>`:''}
-            <h4>${tt('Bildirishnoma')}</h4><p>${tt('Yangiliklar')}</p>
-          </div>
-          <div class="tile" onclick="App.startRenew()">
-            <div class="tile-ic" style="background:var(--green-100);color:var(--green-700)">${I.refresh}</div>
-            <h4>${tt('Polisni yangilash')}</h4><p>${tt('Tez yangilash')}</p>
-          </div>
-          <div class="tile" onclick="App.go('/profile')">
-            <div class="tile-ic" style="background:#F3E8FF;color:#6B21A8">${I.user}</div>
-            <h4>${tt('Profil')}</h4><p>${tt('Sozlamalar')}</p>
-          </div>
-        </div>
-
-        <div class="card card-pad" style="margin-top:20px;display:flex;gap:16px;align-items:center;background:var(--green-50);border-color:var(--green-100)">
-          <div style="width:48px;height:48px;color:var(--green-700);flex-shrink:0">${I.shieldCheck}</div>
-          <div>
-            <h4 style="font-size:15px;margin-bottom:2px">${tt('100% xavfsiz')}</h4>
-            <p style="font-size:13.5px;color:var(--ink-2)">${tt("Ma'lumotlaringiz shifrlangan kanallar orqali himoyalangan")}</p>
-          </div>
-        </div>
-
+        <button class="line-card" onclick="App.go('/bonus')">
+          <span class="lc-ic gold">${I.gift}</span>
+          <span class="lc-t"><b>${tt("Do'stni taklif qiling")}</b><i>${tt('Har bir polis uchun bonus oling')}</i></span>${I.arrowRight}
+        </button>
+        <button class="line-card" onclick="App.openSupport()">
+          <span class="lc-ic">${I.help}</span>
+          <span class="lc-t"><b>${tt('Yordam kerakmi?')}</b><i>${tt("Operatorga yozing yoki qo'ng'iroq qiling")}</i></span>${I.arrowRight}
+        </button>
         <div id="trust-banner"></div>
       </div></div>
       ${this.bottomNav('dashboard')}`;
     this.refreshNotifCount();
     this.renderTrustBanner();
     this.renderDashPolicy();
-  },
-
-  // Diafragma ochiladi, so'ng yangi ariza boshlanadi (harakat kamaytirilgan bo'lsa — darhol)
-  shootNewApp() {
-    const ap = document.getElementById('dashAp');
-    const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!ap || calm) return this.startNewApp();
-    ap.classList.add('open');
-    setTimeout(() => this.startNewApp(), 420);
   },
 
   // Bosh sahifa: amaldagi polis kartasi (raqam taxtachasi + qolgan kun),
@@ -1164,7 +992,7 @@ const App = {
             <div class="pc-days"><div><b>${left}</b><span>${tt('kun qoldi')}</span></div>${ringSVG(left / total)}</div>
           </div>
         </div>
-        ${soon ? `<button class="btn btn-primary btn-block ch-renew" onclick="App.startRenew()">${I.refresh} ${tt('Polisni yangilash')}</button>` : ''}`;
+        ${soon ? `<button class="btn btn-primary btn-block ch-renew" onclick="App.begin('renew')">${I.refresh} ${tt('Polisni yangilash')}</button>` : ''}`;
     }
     if (pending.length) {
       html += `<p class="ch-sect">${tt('Jarayonda')}</p>${pending.slice(0, 2).map(a => this.appListItem(a)).join('')}`;
@@ -1204,14 +1032,6 @@ const App = {
       el.innerHTML = html;
     } catch (e) { /* ixtiyoriy blok */ }
   },
-  dismissOnboarding() {
-    localStorage.setItem('oson_onboarded', '1');
-    const el = document.querySelector('.onb-hint');
-    if (el) el.remove();
-    const card = document.querySelector('.onb-highlight');
-    if (card) card.classList.remove('onb-highlight');
-  },
-
   async refreshNotifCount() {
     if (!this.user || !this.user.phone) return;
     try {
@@ -1221,1054 +1041,6 @@ const App = {
       // badge yangilash
       document.querySelectorAll('.bn-badge').forEach(b => {});
     } catch {}
-  },
-
-  startNewApp() {
-    // Ish vaqti jadvali — baza yopiq bo'lsa yangi ariza ochilmaydi, xabar chiqadi
-    const ws = this.appSettings && this.appSettings.work_status;
-    if (ws && ws.open === false) {
-      const nx = ws.next_text ? ` Biz ${ws.next_text} yana xizmatingizda bo'lamiz.` : '';
-      showModal(`<h3 class="modal-title">${I.clock} Ish vaqtimiz hozircha yakunlandi</h3>
-        <p style="color:var(--ink-2);line-height:1.55;margin-bottom:6px">${esc((ws.message || 'Hurmatli mijoz! Hozir ish vaqtimiz tugagan. Sizga xizmat ko\'rsatishdan doimo mamnunmiz.') + nx)}</p>
-        <div class="modal-actions"><button class="btn btn-primary btn-block" onclick="closeModal()">Albatta</button></div>`);
-      return;
-    }
-    this.draft = this.newDraft('new');
-    this.saveDraft();
-    // "Yangi polis / yangilash" savoli yo'q: yangi ariza texpasport rasmidan boshlanadi,
-    // yangilash esa bosh sahifadagi "Polisni yangilash" orqali (yoki texpasport ekranidagi havola).
-    // Manzil allaqachon #/new/tex bo'lsa hashchange chiqmaydi — ekranni o'zimiz chizamiz
-    if (location.hash === '#/new/tex') this.route();
-    else this.go('/new/tex');
-    // Takroriy mijoz — oldingi arizadagi ma'lumotlardan foydalanish taklifi.
-    // Tarmoq so'rovi FONDA ketadi; javob kelgach texpasport ekranining tepasida karta chiqadi.
-    this._prefillOffer = null;
-    this.offerPrefillFromLastApp();
-  },
-  // Yangi qoralama. Oxirgi marta ishlatilgan to'lov usuli oldindan tanlanadi
-  // (to'lov qadami o'tkazib yuboriladi, tasdiq ekranida o'zgartirish mumkin).
-  newDraft(type) {
-    const d = { app_type: type, drivers: [] };
-    let last = '';
-    try { last = localStorage.getItem('oson_last_pay') || ''; } catch (e) {}
-    if (PAY_METHODS.some(p => p.id === last)) { d.pay_method = last; d.payAuto = last; }
-    return d;
-  },
-  async offerPrefillFromLastApp() {
-    try {
-      const last = await this.getLastAppFull();
-      if (!this.draft || this.draft.app_type !== 'new' || this.draft._prefilled) return;
-      if (last && (last.tex_plate || (Array.isArray(last.drivers) && last.drivers.length))) {
-        this._prefillOffer = last;
-        this.renderPrefillOffer();
-      }
-    } catch (e) { /* prefill ixtiyoriy */ }
-  },
-  // Texpasport ekranining tepasidagi "oldingi ma'lumotlar bilan to'ldirish" kartasi
-  renderPrefillOffer() {
-    const slot = document.getElementById('prefillSlot');
-    const last = this._prefillOffer, d = this.draft;
-    if (!slot) return;
-    if (!last || !d || d._prefilled || d._prefillDismissed) { slot.innerHTML = ''; return; }
-    const what = last.tex_plate ? plateTag(last.tex_plate, true) : `<b>${esc(tt('Oldingi arizangiz'))}</b>`;
-    slot.innerHTML = `
-      <div class="prefill-card">
-        <div class="pf-top">${I.refresh}<span>${tt('Yana shu avtomobil uchunmi?')}</span></div>
-        <div class="pf-what">${what}${last.tex_model ? `<span>${esc(last.tex_model)}</span>` : ''}</div>
-        <p>${tt("Oldingi arizadagi ma'lumotlar to'ldiriladi — rasm qayta shart emas")}</p>
-        <div class="pf-acts">
-          <button class="btn btn-primary" onclick="App.applyPrefill()">${tt("Ha, to'ldirilsin")}</button>
-          <button class="btn btn-ghost" onclick="App.dismissPrefill()">${tt("Yo'q, boshqa avto")}</button>
-        </div>
-      </div>`;
-  },
-  applyPrefill() {
-    if (!this._prefillOffer || !this.draft) return;
-    this.prefillDraftFrom(this._prefillOffer);
-    this.saveDraft();
-    toast(tt("Oldingi ma'lumotlar to'ldirildi — tekshiring"), 'success');
-    if (location.hash === '#/new/tex') this.route();
-  },
-  dismissPrefill() {
-    if (this.draft) { this.draft._prefillDismissed = true; this.saveDraft(); }
-    this.renderPrefillOffer();
-  },
-
-  // Mijozning oxirgi arizasini to'liq ma'lumot bilan olish
-  async getLastAppFull() {
-    if (!this.user || !this.user.phone) return null;
-    const r = await ClientAPI.myApps(this.user.phone).catch(() => null);
-    const items = (r && r.items) || [];
-    if (!items.length) return null;
-    const id = items[0].id || items[0]._id;
-    if (!id) return null;
-    const full = await ClientAPI.appDetail(id).catch(() => null);
-    return (full && (full.app || full)) || null;
-  },
-
-  // Draftni oldingi arizadan to'ldirish (rasm/muddat/narx qayta tanlanadi)
-  prefillDraftFrom(a) {
-    this.draft.vehicle = a.vehicle || null;
-    if (a.vehicle) this.draft.vehicleAuto = a.vehicle;
-    if (a.region) { this.draft.region = a.region; this.draft.regionAuto = a.region; }
-    this.draft.owner_doc = a.owner_doc || null;
-    this.draft.tex = {
-      plate: a.tex_plate || '', seria: a.tex_seria || '', model: a.tex_model || '',
-      year: a.tex_year || '', vin: a.tex_vin || '', stir: a.tex_stir || '',
-    };
-    if (Array.isArray(a.drivers) && a.drivers.length) {
-      this.draft.drivers = a.drivers.map(d => ({
-        jshshir: d.jshshir || '', seria: d.seria || d.license || '', name: d.name || '',
-      }));
-    }
-    this.draft._prefilled = true;
-  },
-  startRenew() {
-    this.draft = this.newDraft('renew');
-    this.saveDraft();
-    this.go('/new/oldpolicy');
-  },
-
-  // ============================================================
-  // YANGI ARIZA — ko'p bosqichli oqim
-  // ============================================================
-  flowSteps() {
-    // renew bo'lsa "type" o'tkazib yuboriladi. Yangilashda texpassport EMAS —
-    // faqat eski polis rasmi (1 ta) so'raladi; haydovchi qo'shish ixtiyoriy.
-    // Yangi arizada tex (texpassport rasmi) eng oldinda — OCR raqamni o'qib
-    // viloyatni avtomatik aniqlaydi; keyin avto turi, hudud (tasdiq), muddat/narx.
-    return this.draft && this.draft.app_type === 'renew'
-      ? ['oldpolicy','vehicle','region','duration','drivers','payment','confirm']
-      : ['tex','vehicle','region','duration','drivers','payment','confirm'];
-  },
-
-  // Avtomatik aniqlangan qadamlar so'ralmaydi: avto turi va hudud texpasportdan
-  // (yoki oldingi arizadan), to'lov usuli — oxirgi tanlovdan. Mijoz ularni
-  // tasdiq ekranidagi "o'zgartirish" orqali ochishi mumkin.
-  stepSkipped(step) {
-    const d = this.draft || {};
-    if (step === 'vehicle') return !!d.vehicleAuto && d.vehicle === d.vehicleAuto;
-    if (step === 'region')  return !!d.regionAuto && d.region === d.regionAuto;
-    if (step === 'payment') return !!d.payAuto && d.pay_method === d.payAuto;
-    return false;
-  },
-  visibleSteps(current) {
-    return this.flowSteps().filter(s => s === current || !this.stepSkipped(s));
-  },
-
-  flowProgress(step) {
-    const steps = this.visibleSteps(step);
-    const idx = steps.indexOf(step);
-    const total = steps.length;
-    const pct = Math.round(((idx+1) / total) * 100);
-    return { idx, total, pct };
-  },
-
-  // Tasdiq (yoki muddat) ekranidan bitta qadamni tahrirlash — tanlangach o'sha ekranga qaytadi
-  editStep(step, back) {
-    if (!this.draft) return;
-    this.draft._back = back || 'confirm';
-    this.saveDraft();
-    this.go('/new/' + step);
-  },
-  flowNext(step) {
-    const d = this.draft;
-    if (d && d._back && d._back !== step) {
-      const back = d._back;
-      delete d._back; this.saveDraft();
-      return this.go('/new/' + back);
-    }
-    const steps = this.visibleSteps(step);
-    const idx = steps.indexOf(step);
-    if (idx < steps.length - 1) this.go('/new/' + steps[idx+1]);
-  },
-  flowPrev(step) {
-    const d = this.draft;
-    if (d && d._back && d._back !== step) {
-      const back = d._back;
-      delete d._back; this.saveDraft();
-      return this.go('/new/' + back);
-    }
-    const steps = this.visibleSteps(step);
-    const idx = steps.indexOf(step);
-    if (idx > 0) this.go('/new/' + steps[idx-1]);
-    else this.go('/dashboard');
-  },
-
-  flowHeader(step, title) {
-    const { idx, total, pct } = this.flowProgress(step);
-    return `
-      ${this.topbar(title)}
-      <div class="app-shell"><div class="wrap app-main app-view">
-        <div class="flow-back" onclick="App.flowPrev('${step}')">${I.arrowLeft}<span>${tt('Orqaga')}</span></div>
-        <div class="flow-progress">
-          <div class="fp-track"><div class="fp-fill" style="width:${pct}%"></div></div>
-          <div class="fp-label">${idx+1} / ${total} ${tt('qadam')}</div>
-        </div>`;
-  },
-
-  viewFlow(step) {
-    if (!this.draft) {
-      this.startNewApp();
-      // Ish vaqti tugagan bo'lsa qoralama ochilmaydi — bo'sh sahifada qolmaslik uchun bosh sahifaga
-      if (!this.draft) this.go('/dashboard');
-      return;
-    }
-    document.body.className = '';
-    window.scrollTo(0, 0);
-    this.hideTransition();
-    switch (step) {
-      case 'type':      return this.go('/new/' + this.flowSteps()[0]);   // eski havolalar
-      case 'vehicle':   return this.flowVehicle();
-      case 'region':    return this.flowRegion();
-      case 'duration':  return this.flowDuration();
-      case 'tex':       return this.flowTex();
-      case 'oldpolicy': return this.flowOldPolicy();
-      case 'drivers':   return this.flowDrivers();
-      case 'payment':   return this.flowPayment();
-      case 'confirm':   return this.flowConfirm();
-      default:          return this.go('/new/' + this.flowSteps()[0]);
-    }
-  },
-
-  pick(field, val, next) {
-    this.draft[field] = val;
-    this.saveDraft();
-    if (next) this.go(next);
-  },
-  // Tanlovni darrov belgilab (rang), keyin o'tadi — "qotish" hissini yo'qotadi
-  selectAndGo(el, field, val, next) {
-    if (el && el.parentElement) {
-      [...el.parentElement.children].forEach(s => s.classList.remove('sel'));
-      el.classList.add('sel');
-    }
-    this.draft[field] = val;
-    this.saveDraft();
-    this.showTransition();
-    setTimeout(() => { if (next) this.go(next); }, 230);
-  },
-  // Tanlab, flowSteps tartibi bo'yicha KEYINGI qadamga o'tadi (qattiq yo'l emas)
-  selectAndNext(el, field, val, step) {
-    if (el && el.parentElement) {
-      [...el.parentElement.children].forEach(s => s.classList.remove('sel'));
-      el.classList.add('sel');
-    }
-    this.draft[field] = val;
-    this.saveDraft();
-    this.showTransition();
-    setTimeout(() => this.flowNext(step), 230);
-  },
-  showTransition() {
-    let o = document.getElementById('stepLoading');
-    if (!o) {
-      o = document.createElement('div');
-      o.id = 'stepLoading';
-      o.className = 'step-loading';
-      o.innerHTML = `<div class="sl-box"><span class="spinner"></span><span>Kuting...</span></div>`;
-      document.body.appendChild(o);
-    }
-    requestAnimationFrame(() => o.classList.add('show'));
-  },
-  hideTransition() {
-    const o = document.getElementById('stepLoading');
-    if (o) o.classList.remove('show');
-  },
-  pickRenew() {
-    this.draft.app_type = 'renew';
-    this.saveDraft();
-    this.go('/new/oldpolicy');
-  },
-
-  // 2. Avto turi
-  flowVehicle() {
-    const d = this.draft;
-    this.root.innerHTML = this.flowHeader('vehicle', 'Avtomobil turi') + `
-      <h2 class="flow-q">${tt("Avtomobil turini tanlang")}</h2>
-      <p class="flow-sub">${tt("Sug'urta narxi turga bog'liq")}</p>
-      <div class="choice-list">
-        ${VEHICLES.map(v => `
-          <div class="choice ${d.vehicle===v.id?'sel':''}" onclick="App.selectAndNext(this,'vehicle','${v.id}','vehicle')">
-            <div class="choice-ic" style="background:var(--green-100);color:var(--green-700)">${v.id==='yuk'?I.truck:I.car}</div>
-            <div class="choice-txt"><h4>${tt(v.name)}</h4><p>${tt(v.desc)}</p></div>
-            <div class="choice-rad"></div>
-          </div>`).join('')}
-      </div>
-      </div></div>`;
-  },
-
-  // 3. Hudud
-  flowRegion() {
-    const d = this.draft;
-    const auto = d.regionAuto && d.region === d.regionAuto;
-    this.root.innerHTML = this.flowHeader('region', 'Hudud') + `
-      <h2 class="flow-q">${tt("Hududingizni tasdiqlang")}</h2>
-      <p class="flow-sub">${tt(auto ? "Davlat raqamidan avtomatik aniqlandi — noto'g'ri bo'lsa o'zgartiring" : "Avtomobil ro'yxatdan o'tgan hudud")}</p>
-      ${auto ? `<div class="region-auto">${I.checkCircle}<span>${tt('Aniqlandi')}: <b>${esc(tt(d.region))}</b></span></div>` : ''}
-      <div class="region-grid">
-        ${REGIONS.map((r, i) => `
-          <div class="region-chip ${d.region===r.name?'sel':''}" data-i="${i}" onclick="App.pickRegion(${i})">
-            ${esc(tt(r.name))}
-          </div>`).join('')}
-      </div>
-      ${d.region ? `<button class="btn btn-primary btn-block btn-lg" style="margin-top:20px" onclick="App.flowNext('region')">${tt('Davom etish')}</button>` : ''}
-      </div></div>`;
-  },
-  pickRegion(i) {
-    const r = REGIONS[i];
-    if (!r) return;
-    const el = document.querySelector('.region-chip[data-i="' + i + '"]');
-    this.selectAndNext(el, 'region', r.name, 'region');
-  },
-
-  // 4. Muddat
-  flowDuration() {
-    const d = this.draft;
-    if (!d.vehicle || !d.region) { this.go('/new/vehicle'); return; }
-    const vehicleName = (VEHICLES.find(v => v.id === d.vehicle) || {}).name || '';
-    const card = dur => {
-      const price = getPrice(d.vehicle, d.region, dur.id);
-      return `
-          <div class="dur-card ${d.duration===dur.id?'sel':''}" onclick="App.selectAndNext(this,'duration','${dur.id}','duration')">
-            ${dur.popular?`<span class="dur-pop">${tt('Mashhur')}</span>`:''}
-            <div class="dur-main">
-              <div class="dur-label">${tt(dur.label)}</div>
-              <div class="dur-sub">${tt(dur.sub)}</div>
-            </div>
-            <div class="dur-price">${fmtSom(price)}</div>
-            <div class="choice-rad"></div>
-          </div>`;
-    };
-    // Ko'pchilik 1 yillik polis oladi — qisqa muddatlar yashirin, bitta tugma bilan ochiladi
-    const main = DURATIONS.filter(x => x.label === '1 yil');
-    const other = DURATIONS.filter(x => x.label !== '1 yil');
-    const otherOpen = other.some(x => x.id === d.duration);
-    this.root.innerHTML = this.flowHeader('duration', 'Muddat') + `
-      <div class="flow-ctx">
-        <button onclick="App.editStep('vehicle','duration')">${d.vehicle==='yuk'?I.truck:I.car}<span>${esc(tt(vehicleName))}</span></button>
-        <button onclick="App.editStep('region','duration')">${I.pin}<span>${esc(tt(d.region))}</span></button>
-        <em>${tt("o'zgartirish uchun bosing")}</em>
-      </div>
-      <h2 class="flow-q">${tt("Sug'urta muddati")}</h2>
-      <p class="flow-sub">${tt("Cheklovsiz — istalgan haydovchi boshqarishi mumkin")}</p>
-      <div class="dur-list">${main.map(card).join('')}</div>
-      <div class="dur-list dur-other" id="durOther" ${otherOpen ? '' : 'hidden'}>${other.map(card).join('')}</div>
-      ${otherOpen ? '' : `<button class="flow-alt" id="durMore" onclick="document.getElementById('durOther').hidden=false;this.remove()">${I.clock}<span>${tt('Qisqa muddat kerakmi? 6 oy yoki 20 kun')}</span></button>`}
-      </div></div>`;
-  },
-
-  // 5. Texpassport ma'lumotlari + rasm (OCR bilan)
-  flowTex() {
-    const d = this.draft;
-    d.tex = d.tex || {};
-    const prefilled = d._prefilled && d.tex.plate;
-    this.root.innerHTML = this.flowHeader('tex', 'Texpassport') + `
-      <div id="prefillSlot"></div>
-      <h2 class="flow-q">${tt("Avtomobil ma'lumotlari")}</h2>
-      <p class="flow-sub">${tt(prefilled
-        ? "Oldingi arizadan to'ldirildi — tekshirib, davom eting. Rasm shart emas"
-        : "Texpassport rasmini oling — ma'lumotlar avtomatik aniqlanadi")}</p>
-
-      <div class="tex-uploads">
-        <div class="upload-zone tex-up" id="texUpload" onclick="document.getElementById('texFile').click()">
-          <input type="file" id="texFile" accept="image/*" hidden onchange="App.onTexPhoto('front', event)">
-          <div id="texPreview">
-            <div class="uz-ic">${I.camera}</div>
-            <div class="uz-title">Old tomoni</div>
-            <div class="uz-hint">Rasmga oling yoki galereyadan tanlang</div>
-          </div>
-          ${this.uzCamButton('texFileCam', "App.onTexPhoto('front', event)", 'texFile')}
-        </div>
-        <div class="upload-zone tex-up" id="texBackUpload" onclick="document.getElementById('texBackFile').click()">
-          <input type="file" id="texBackFile" accept="image/*" hidden onchange="App.onTexPhoto('back', event)">
-          <div id="texBackPreview">
-            <div class="uz-ic">${I.camera}</div>
-            <div class="uz-title">Orqa tomoni</div>
-            <div class="uz-hint">Rasmga oling yoki galereyadan tanlang</div>
-          </div>
-          ${this.uzCamButton('texBackFileCam', "App.onTexPhoto('back', event)", 'texBackFile')}
-        </div>
-      </div>
-
-      <div id="ocrStatus" class="ocr-status" style="display:none"></div>
-
-      <div class="form-grid" style="margin-top:18px">
-        <div class="field"><label>Davlat raqami</label>
-          <input class="inp" id="t_plate" placeholder="01 A 123 BC" value="${esc(d.tex.plate||'')}" oninput="App.texField('plate',this.value)"></div>
-        <div class="field-row">
-          <div class="field"><label>Seriya</label>
-            <input class="inp" id="t_seria" placeholder="AAF1234567" value="${esc(d.tex.seria||'')}" oninput="App.texField('seria',this.value)"></div>
-          <div class="field"><label>Yil</label>
-            <input class="inp" id="t_year" placeholder="2020" inputmode="numeric" value="${esc(d.tex.year||'')}" oninput="App.texField('year',this.value)"></div>
-        </div>
-        <div class="field"><label>Model</label>
-          <input class="inp" id="t_model" placeholder="Chevrolet Cobalt" value="${esc(d.tex.model||'')}" oninput="App.texField('model',this.value)"></div>
-        <div class="field"><label>VIN (kuzov raqami)</label>
-          <input class="inp" id="t_vin" placeholder="XXXXXXXXXXXXXXXXX" value="${esc(d.tex.vin||'')}" oninput="App.texField('vin',this.value)"></div>
-        <div class="field"><label>STIR / JSHSHIR <span class="opt">(ixtiyoriy)</span></label>
-          <input class="inp" id="t_stir" placeholder="000000000" inputmode="numeric" value="${esc(d.tex.stir||'')}" oninput="App.texField('stir',this.value)"></div>
-      </div>
-
-      <div class="owner-sec">
-        <h3 class="owner-title">Avtomobil egasining pasporti</h3>
-        <p class="owner-sub">Avtomobil kimning nomida bo'lsa — o'sha odamning pasporti. Old (rasmli) tomonini yuklang yoki seriyasini kiriting.</p>
-        <div class="upload-zone" id="ownerUpload" onclick="document.getElementById('ownerFile').click()">
-          <input type="file" id="ownerFile" accept="image/*" hidden onchange="App.onOwnerPhoto(event)">
-          <div id="ownerPreview">
-            <div class="uz-ic">${I.camera}</div>
-            <div class="uz-title">Pasport old tomoni</div>
-            <div class="uz-hint">Rasmga oling yoki galereyadan tanlang</div>
-          </div>
-          ${this.uzCamButton('ownerFileCam', "App.onOwnerPhoto(event)", 'ownerFile')}
-        </div>
-        <div id="ownerOcrStatus" class="ocr-status" style="display:none"></div>
-        <div class="field" style="margin-top:12px"><label>Pasport seriyasi <span class="opt">(AA1234567)</span></label>
-          <input class="inp" id="o_seria" placeholder="AA1234567" value="${esc((d.owner&&d.owner.seria)||'')}" oninput="App.ownerField('seria',this.value)"></div>
-      </div>
-
-      <button class="btn btn-primary btn-block btn-lg" style="margin-top:24px" onclick="App.texNext()">Davom etish</button>
-      ${d.app_type === 'new' ? `<button class="flow-alt" onclick="App.startRenew()">${I.refresh}<span>${tt('Eski polisni yangilaysizmi? Eski polis rasmi bilan tezroq')}</span></button>` : ''}
-      </div></div>`;
-    this.renderPrefillOffer();
-    if (d.texPhotoData) this.showTexPreview('front', d.texPhotoData);
-    if (d.texBackPhotoData) this.showTexPreview('back', d.texBackPhotoData);
-    if (d.owner && d.owner.photo) this.showOwnerPreview(d.owner.photo);
-  },
-  ownerField(k, v) {
-    this.draft.owner = this.draft.owner || {};
-    this.draft.owner[k] = v;
-    this.saveDraftSoon();
-  },
-  showOwnerPreview(dataUrl) {
-    const box = document.getElementById('ownerPreview');
-    if (box) box.innerHTML = `<img src="${dataUrl}" class="uz-img" alt="pasport">
-      <div class="uz-change">${I.refresh}<span>Almashtirish</span></div>`;
-  },
-  onOwnerPhoto(e) {
-    const f = e.target.files && e.target.files[0];
-    if (!f) return;
-    const box = document.getElementById('ownerPreview');
-    if (box) box.innerHTML = `<div class="uz-loading"><span class="spinner"></span><span>Yuklanmoqda...</span></div>`;
-    compressImage(f, 1280, 0.7, (dataUrl) => {
-      this.draft.owner = this.draft.owner || {};
-      this.draft.owner.photo = dataUrl;
-      this.saveDraft();
-      this.showOwnerPreview(dataUrl);
-      this.runOwnerOcr(dataUrl);
-    });
-  },
-  async runOwnerOcr(dataUrl) {
-    const status = document.getElementById('ownerOcrStatus');
-    if (status) { status.style.display = 'flex'; status.className = 'ocr-status loading'; status.innerHTML = `<span class="spinner"></span><span>Pasport o'qilmoqda...</span>`; }
-    try {
-      const r = await ClientAPI.ocr(dataUrl, 'auto', 'owner_passport');
-      const f = (r && r.fields) || {};
-      this.draft.owner = this.draft.owner || {};
-      // Seriya (2 harf + 7 raqam) yoki JSHSHIR (14 raqam)
-      // Server seriyani `pasport` nomi bilan qaytaradi (eski nomlar ham qabul qilinadi)
-      const seria = f.pasport || f.seria || f.passport_seria || '';
-      const jshshir = f.jshshir || '';
-      if (seria && !this.draft.owner.seria) {
-        this.draft.owner.seria = seria;
-        const inp = document.getElementById('o_seria'); if (inp) { inp.value = seria; inp.classList.add('ocr-filled'); }
-      }
-      if (jshshir) this.draft.owner.jshshir = jshshir;
-      this.draft.owner._valid = isDocTextValid(r && r.text);
-      this.saveDraft();
-      if (status) {
-        if (seria || jshshir) { status.className = 'ocr-status ok'; status.innerHTML = `${I.check}<span>Pasport ma'lumoti aniqlandi — tekshiring</span>`; }
-        else if (this.draft.owner._valid) { status.className = 'ocr-status warn'; status.innerHTML = `<span>Seriya aniqlanmadi — qo'lda kiriting</span>`; }
-        else { status.className = 'ocr-status warn'; status.innerHTML = `<span>Qayta suratga oling — yaxshi ko'rinmayapti (yoki seriyani qo'lda kiriting)</span>`; }
-      }
-    } catch (err) {
-      if (status) { status.className = 'ocr-status warn'; status.innerHTML = `<span>Avtomatik o'qib bo'lmadi — seriyani qo'lda kiriting</span>`; }
-    }
-  },
-  texField(k, v) {
-    this.draft.tex = this.draft.tex||{};
-    this.draft.tex[k] = v;
-    // Davlat raqamidan viloyatni avtomatik aniqlash (qo'lda kiritilganda ham)
-    if (k === 'plate') {
-      const rg = regionFromPlate(v);
-      if (rg) { this.draft.region = rg; this.draft.regionAuto = rg; }
-    }
-    this.saveDraftSoon();
-  },
-
-  onTexPhoto(side, e) {
-    const f = e.target.files && e.target.files[0];
-    if (!f) return;
-    // Darrov "yuklanmoqda" ko'rsatamiz (siqish bir lahza vaqt oladi)
-    const box = document.getElementById(side === 'back' ? 'texBackPreview' : 'texPreview');
-    if (box) box.innerHTML = `<div class="uz-loading"><span class="spinner"></span><span>Yuklanmoqda...</span></div>`;
-    // Siqish — telefon qotmasligi uchun (xom rasm o'rniga ~200KB JPEG)
-    compressImage(f, 1280, 0.7, (dataUrl) => {
-      if (side === 'back') this.draft.texBackPhotoData = dataUrl;
-      else this.draft.texPhotoData = dataUrl;
-      this.saveDraft();
-      this.showTexPreview(side, dataUrl);
-      this.runOcr(side, dataUrl);
-    });
-  },
-  showTexPreview(side, dataUrl) {
-    const box = document.getElementById(side === 'back' ? 'texBackPreview' : 'texPreview');
-    if (box) box.innerHTML = `<img src="${dataUrl}" class="uz-img" alt="texpassport">
-      <div class="uz-change">${I.refresh}<span>Almashtirish</span></div>`;
-  },
-
-  // OCR — rasmdan ma'lumot o'qish va maydonlarni to'ldirish
-  async runOcr(side, dataUrl) {
-    const status = document.getElementById('ocrStatus');
-    if (status) {
-      status.style.display = 'flex';
-      status.className = 'ocr-status loading';
-      status.innerHTML = `<span class="spinner"></span><span>Rasm o'qilmoqda...</span>`;
-    }
-    try {
-      const r = await ClientAPI.ocr(dataUrl, 'texpassport', side === 'back' ? 'tex_back' : 'tex_front');
-      const f = (r && r.fields) || {};
-      const map = { tex_plate:'plate', tex_seria:'seria', tex_year:'year', tex_vin:'vin', tex_stir:'stir' };
-      let filled = 0;
-      this.draft.tex = this.draft.tex || {};
-      Object.keys(map).forEach(k => {
-        if (f[k]) {
-          const field = map[k];
-          // Faqat bo'sh maydonni to'ldiramiz (foydalanuvchi yozganini buzmaymiz)
-          if (!this.draft.tex[field]) {
-            this.draft.tex[field] = f[k];
-            const inp = document.getElementById('t_' + field);
-            if (inp) { inp.value = f[k]; inp.classList.add('ocr-filled'); }
-            filled++;
-          }
-        }
-      });
-      // Texpasportdagi toifa/turdan avto turini aniqlash (faqat ishonchli bo'lsa keladi)
-      let vehicleMsg = '';
-      if (f.tex_vehicle && VEHICLES.some(v => v.id === f.tex_vehicle) && (!this.draft.vehicle || this.draft.vehicle === this.draft.vehicleAuto)) {
-        this.draft.vehicle = f.tex_vehicle;
-        this.draft.vehicleAuto = f.tex_vehicle;
-        vehicleMsg = ` · ${tt((VEHICLES.find(v => v.id === f.tex_vehicle) || {}).name || '')}`;
-      }
-      // Davlat raqamidan viloyatni avtomatik aniqlash
-      let regionMsg = '';
-      if (this.draft.tex.plate) {
-        const rg = regionFromPlate(this.draft.tex.plate);
-        if (rg) {
-          this.draft.region = rg;
-          this.draft.regionAuto = rg;
-          regionMsg = ` · Hudud: ${rg}`;
-        }
-      }
-      this.saveDraft();
-      if (status) {
-        if (filled > 0) {
-          status.className = 'ocr-status ok';
-          status.innerHTML = `${I.check}<span>${filled} ta ma'lumot aniqlandi${vehicleMsg}${regionMsg} — tekshiring</span>`;
-        } else {
-          status.className = 'ocr-status warn';
-          status.innerHTML = `<span>Ma'lumot aniqlanmadi — qo'lda kiriting</span>`;
-        }
-      }
-    } catch (err) {
-      if (status) {
-        status.className = 'ocr-status warn';
-        status.innerHTML = `<span>Avtomatik o'qib bo'lmadi — ma'lumotlarni qo'lda kiriting</span>`;
-      }
-    }
-  },
-
-  texNext() {
-    // Rasm asosiy: old tomon rasmi majburiy. Ammo takroriy mijozda (oldingi
-    // arizadan to'ldirilgan, raqam bor) rasm qayta talab qilinmaydi.
-    const prefilled = this.draft._prefilled && this.draft.tex && this.draft.tex.plate;
-    if (!this.draft.texPhotoData && !prefilled) {
-      return toast('Texpassport old tomoni rasmini yuklang', 'err');
-    }
-    // Avtomobil egasining pasporti: seriya YOKI rasm bo'lishi shart
-    const o = this.draft.owner || {};
-    const hasOwner = (o.seria && o.seria.trim()) || o.jshshir || o.photo;
-    if (!hasOwner && !prefilled) {
-      return toast("Avtomobil egasining pasport seriyasini yoki rasmini yuklang", 'err');
-    }
-    this.saveDraft();
-    this.flowNext('tex');
-  },
-
-  // 5b. Eski polis (faqat renew)
-  flowOldPolicy() {
-    const d = this.draft;
-    this.root.innerHTML = this.flowHeader('oldpolicy', 'Eski polis') + `
-      <h2 class="flow-q">${tt("Eski polisingiz")}</h2>
-      <p class="flow-sub">${tt("Mavjud polis rasmini yuklang (1 ta rasm)")}</p>
-      <div class="upload-zone" id="oldUpload" onclick="document.getElementById('oldFile').click()">
-        <input type="file" id="oldFile" accept="image/*" hidden onchange="App.onOldPolicy(event)">
-        <div id="oldPreview">
-          <div class="uz-ic">${I.doc}</div>
-          <div class="uz-title">Eski polis rasmini yuklang</div>
-          <div class="uz-hint">Ma'lumotlar tezroq to'ldiriladi</div>
-        </div>
-        ${this.uzCamButton('oldFileCam', "App.onOldPolicy(event)", 'oldFile')}
-      </div>
-      <div id="oldOcrStatus" class="ocr-status" style="display:none;margin-bottom:8px"></div>
-      <div class="field" style="margin-top:12px"><label>${tt('Polis seriyasi va raqami')} <span class="opt">(${tt('QR-kod tagida')})</span></label>
-        <input class="inp" id="op_num" placeholder="EMIL 1234567" autocapitalize="characters" autocomplete="off" value="${esc((d.oldPolicy&&d.oldPolicy.num)||'')}" oninput="App.oldField('num',this.value)"></div>
-      <div class="field" style="margin-top:12px"><label>${tt('Davlat raqami')}</label>
-        <input class="inp" id="op_plate" placeholder="01A123BC" autocapitalize="characters" autocomplete="off" value="${esc((d.oldPolicy&&d.oldPolicy.plate)||'')}" oninput="App.oldField('plate',this.value)"></div>
-      <button class="btn btn-primary btn-block btn-lg" style="margin-top:16px" onclick="App.oldNext()">Davom etish</button>
-      </div></div>`;
-    if (d.oldPolicyData) this.showOldPreview(d.oldPolicyData);
-  },
-  onOldPolicy(e) {
-    const f = e.target.files && e.target.files[0];
-    if (!f) return;
-    const box = document.getElementById('oldPreview');
-    if (box) box.innerHTML = `<div class="uz-loading"><span class="spinner"></span><span>Yuklanmoqda...</span></div>`;
-    // Polisdagi raqam mayda yozilgan: 1280px da o'qilmay qolardi
-    compressImage(f, 2000, 0.82, (dataUrl) => {
-      this.draft.oldPolicyData = dataUrl;
-      this.saveDraft();
-      this.showOldPreview(dataUrl);
-      this.runOldPolicyOcr(dataUrl);
-    });
-  },
-  showOldPreview(dataUrl) {
-    const box = document.getElementById('oldPreview');
-    if (box) box.innerHTML = `<img src="${dataUrl}" class="uz-img" alt="polis">
-      <div class="uz-change">${I.refresh}<span>Rasmni almashtirish</span></div>`;
-  },
-  oldField(k, v) {
-    this.draft.oldPolicy = this.draft.oldPolicy || {};
-    this.draft.oldPolicy[k] = v;
-    this.saveDraftSoon();
-  },
-  // Eski polis rasmidan seriya/raqam va davlat raqamini o'qib, maydonlarga yozadi — mijoz tekshiradi.
-  // Robot polisni aynan shu ma'lumot bo'yicha yozadi, shuning uchun o'qilmasa mijoz qo'lda kiritadi.
-  async runOldPolicyOcr(dataUrl) {
-    const show = (cls, html) => {
-      const el = document.getElementById('oldOcrStatus');
-      if (el) { el.style.display = 'flex'; el.className = 'ocr-status ' + cls; el.innerHTML = html; }
-    };
-    show('loading', `<span class="spinner"></span><span>${tt("Polis o'qilmoqda...")}</span>`);
-    let f = {};
-    try { f = ((await ClientAPI.ocr(dataUrl, 'policy', 'old_policy')) || {}).fields || {}; } catch (e) { /* qo'lda kiritiladi */ }
-    if (!this.draft || this.draft.oldPolicyData !== dataUrl) return; // shu orada boshqa rasm tanlangan
-    const put = (k, id, v) => {
-      this.draft.oldPolicy = this.draft.oldPolicy || {};
-      this.draft.oldPolicy[k] = v || '';
-      const inp = document.getElementById(id);
-      if (inp) { inp.value = v || ''; inp.classList.toggle('ocr-filled', !!v); }
-    };
-    put('num', 'op_num', f.policy_seria);
-    put('plate', 'op_plate', f.policy_plate);
-    this.saveDraft();
-    if (f.policy_seria && f.policy_plate) show('ok', `${I.check}<span>${tt("Polis o'qildi — raqamlarni tekshiring")}</span>`);
-    else show('warn', `<span>${tt("Hammasi o'qilmadi — bo'sh maydonni polisga qarab to'ldiring")}</span>`);
-  },
-  oldNext() {
-    if (!this.draft.oldPolicyData) return toast('Eski polis rasmini yuklang', 'err');
-    const op = this.draft.oldPolicy || {};
-    if (!parsePolicyInput(op.num)) return toast(tt("Polis seriyasi va raqamini to'g'ri kiriting, masalan EMIL 1234567"), 'err');
-    if (!parsePlateInput(op.plate)) return toast(tt("Davlat raqamini to'g'ri kiriting, masalan 01A123BC"), 'err');
-    this.flowNext('oldpolicy');
-  },
-
-  // 6. Haydovchilar
-  isUnlimited() { return /cheklovsiz/i.test(this.draft.duration || ''); },
-
-  flowDrivers() {
-    const d = this.draft;
-    const unlimited = this.isUnlimited();
-    const isRenew = d.app_type === 'renew';
-    d.drivers = d.drivers || [];
-    if (unlimited) { d.drivers = [d.drivers[0] || {}]; }
-    // Yangilashda (renew) haydovchi ixtiyoriy — majburiy bo'sh yozuv qo'shilmaydi
-    else if (d.drivers.length === 0 && !isRenew) { d.drivers.push({}); }
-    const title = unlimited ? 'Avtomobil egasi' : (isRenew ? "Qo'shimcha haydovchilar" : 'Haydovchilar');
-    const sub = unlimited
-      ? "Cheklanmagan sug'urta — avtomobil egasining pasporti (yoki ID kartasi) suratga olinadi"
-      : isRenew
-        ? "Ixtiyoriy — yangi haydovchi qo'shmoqchi bo'lsangiz, hujjatini yuklang (5 tagacha)"
-        : "Cheklangan sug'urta — har bir haydovchi hujjati suratga olinadi (5 tagacha)";
-    this.root.innerHTML = this.flowHeader('drivers', title) + `
-      <h2 class="flow-q">${tt(title)}</h2>
-      <p class="flow-sub">${tt(sub)}</p>
-      <div id="driversList">${this.renderDrivers()}</div>
-      ${(!unlimited && d.drivers.length < 5) ? `<button class="btn btn-ghost btn-block" onclick="App.addDriver()">${I.plus} ${tt("Haydovchi qo'shish")}</button>` : ''}
-      <button class="btn btn-primary btn-block btn-lg" style="margin-top:16px" onclick="App.driversNext()">Davom etish</button>
-      </div></div>`;
-    d.drivers.forEach((dr, i) => {
-      if (dr._frontData) this.showDocPhoto(i, 'front', dr._frontData);
-      if (dr._backData) this.showDocPhoto(i, 'back', dr._backData);
-    });
-  },
-  renderDrivers() {
-    const unlimited = this.isUnlimited();
-    return this.draft.drivers.map((dr, i) => {
-      const isBio = (dr.doc_type || 'id') === 'bio'; // 'id' = ID karta (2 tomon), 'bio' = biometrik pasport (1 tomon)
-      return `
-      <div class="driver-card">
-        <div class="driver-head">
-          <span>${unlimited ? 'Avtomobil egasi' : 'Haydovchi ' + (i+1)}</span>
-          ${(!unlimited && (this.draft.drivers.length > 1 || this.draft.app_type === 'renew')) ? `<button class="driver-del" onclick="App.delDriver(${i})">${I.x}</button>` : ''}
-        </div>
-        <div class="doc-type-toggle">
-          <button class="dt-opt ${!isBio?'sel':''}" onclick="App.setDocType(${i},'id')">ID karta</button>
-          <button class="dt-opt ${isBio?'sel':''}" onclick="App.setDocType(${i},'bio')">Biometrik pasport</button>
-        </div>
-        <p class="doc-hint">${isBio ? "Pasportning rasmi bor sahifasini suratga oling — JSHSHIR va seriya avtomatik o'qiladi" : "ID kartaning ikkala tomonini suratga oling — JSHSHIR va seriya avtomatik o'qiladi"}</p>
-        <div class="doc-uploads ${isBio?'doc-uploads-single':''}">
-          <div class="upload-zone doc-up" id="docUp${i}_front" onclick="document.getElementById('docFile${i}_front').click()">
-            <input type="file" id="docFile${i}_front" accept="image/*" hidden onchange="App.onDocPhoto(${i},'front',event)">
-            <div id="docPrev${i}_front"><div class="uz-ic">${I.camera}</div><div class="uz-title">${isBio?'Rasmi bor sahifa':'Old tomoni'}</div><div class="uz-hint">${isBio?'Biometrik pasport':'ID karta'}</div></div>
-            ${this.uzCamButton(`docFile${i}_front_cam`, `App.onDocPhoto(${i},'front',event)`, `docFile${i}_front`)}
-          </div>
-          ${!isBio ? `
-          <div class="upload-zone doc-up" id="docUp${i}_back" onclick="document.getElementById('docFile${i}_back').click()">
-            <input type="file" id="docFile${i}_back" accept="image/*" hidden onchange="App.onDocPhoto(${i},'back',event)">
-            <div id="docPrev${i}_back"><div class="uz-ic">${I.camera}</div><div class="uz-title">Orqa tomoni</div><div class="uz-hint">ID karta uchun</div></div>
-            ${this.uzCamButton(`docFile${i}_back_cam`, `App.onDocPhoto(${i},'back',event)`, `docFile${i}_back`)}
-          </div>` : ''}
-        </div>
-        <div id="docStatus${i}" class="ocr-status" style="display:none;margin-bottom:14px"></div>
-        <div class="field"><label>JSHSHIR (14 raqam)</label>
-          <input class="inp" id="dr_jshshir${i}" inputmode="numeric" placeholder="00000000000000" value="${esc(dr.jshshir||'')}" oninput="App.driverField(${i},'jshshir',this.value)"></div>
-        <div class="field"><label>Pasport seriya</label>
-          <input class="inp" id="dr_seria${i}" placeholder="AB1234567" value="${esc(dr.seria||'')}" oninput="App.driverField(${i},'seria',this.value)"></div>
-        <div class="field"><label>F.I.Sh <span class="opt">(ixtiyoriy)</span></label>
-          <input class="inp" id="dr_name${i}" placeholder="Familiya Ism Sharif" value="${esc(dr.name||'')}" oninput="App.driverField(${i},'name',this.value)"></div>
-        ${(this.appSettings && this.appSettings.require_driver_license) ? `
-        <div class="field"><label>Haydovchilik guvohnomasi seriyasi</label>
-          <input class="inp" id="dr_license${i}" placeholder="AB1234567" value="${esc(dr.license||'')}" oninput="App.driverField(${i},'license',this.value)"></div>` : ''}
-      </div>`;
-    }).join('');
-  },
-  setDocType(i, type) {
-    this.draft.drivers[i].doc_type = type;
-    if (type === 'bio') {
-      // Biometrik pasportda orqa tomon kerak emas — mavjud bo'lsa tozalaymiz
-      this.draft.drivers[i]._backData = null;
-    }
-    this.saveDraftSoon();
-    this.flowDrivers();
-  },
-  driverField(i, k, v) { this.draft.drivers[i][k] = v; this.saveDraftSoon(); },
-
-  onDocPhoto(i, side, e) {
-    const f = e.target.files && e.target.files[0];
-    if (!f) return;
-    const box = document.getElementById(`docPrev${i}_${side}`);
-    if (box) box.innerHTML = `<div class="uz-loading"><span class="spinner"></span><span>Yuklanmoqda...</span></div>`;
-    compressImage(f, 1280, 0.7, (dataUrl) => {
-      this.draft.drivers[i][side === 'back' ? '_backData' : '_frontData'] = dataUrl;
-      this.saveDraft();
-      this.showDocPhoto(i, side, dataUrl);
-      this.runDocOcr(i, dataUrl);
-    });
-  },
-  showDocPhoto(i, side, dataUrl) {
-    const box = document.getElementById(`docPrev${i}_${side}`);
-    if (box) box.innerHTML = `<img src="${dataUrl}" class="uz-img" alt="hujjat"><div class="uz-change">${I.refresh}<span>Almashtirish</span></div>`;
-  },
-  async runDocOcr(i, dataUrl) {
-    const status = document.getElementById('docStatus' + i);
-    if (status) { status.style.display='flex'; status.className='ocr-status loading'; status.innerHTML=`<span class="spinner"></span><span>Rasm o'qilmoqda...</span>`; }
-    try {
-      const r = await ClientAPI.ocr(dataUrl, 'id_card', 'driver_doc');
-      const f = (r && r.fields) || {};
-      let filled = 0;
-      if (f.jshshir && !this.draft.drivers[i].jshshir) {
-        this.draft.drivers[i].jshshir = f.jshshir;
-        const inp = document.getElementById('dr_jshshir' + i); if (inp){ inp.value=f.jshshir; inp.classList.add('ocr-filled'); }
-        filled++;
-      }
-      if (f.pasport && !this.draft.drivers[i].seria) {
-        this.draft.drivers[i].seria = f.pasport;
-        const inp = document.getElementById('dr_seria' + i); if (inp){ inp.value=f.pasport; inp.classList.add('ocr-filled'); }
-        filled++;
-      }
-      this.saveDraft();
-      if (status) {
-        if (filled > 0) {
-          status.className='ocr-status ok'; status.innerHTML=`${I.check}<span>${filled} ta ma'lumot aniqlandi</span>`;
-        } else if (!isDocTextValid(r && r.text)) {
-          status.className='ocr-status warn';
-          status.innerHTML=`<span>${I.x||''} Hujjat yaxshi ko'rinmayapti — qayta suratga oling</span>`;
-        } else {
-          status.className='ocr-status warn'; status.innerHTML=`<span>Aniqlanmadi — qo'lda kiriting</span>`;
-        }
-      }
-    } catch (err) {
-      if (status) { status.className='ocr-status warn'; status.innerHTML=`<span>Rasm yuklandi — ma'lumotni qo'lda kiriting</span>`; }
-    }
-  },
-
-  addDriver() {
-    if (this.isUnlimited() || this.draft.drivers.length >= 5) return;
-    this.draft.drivers.push({});
-    this.saveDraft();
-    this.flowDrivers();
-  },
-  delDriver(i) {
-    this.draft.drivers.splice(i, 1);
-    this.saveDraft();
-    this.flowDrivers();
-  },
-  driversNext() {
-    // Rasm asosiy: har kishida hujjat rasmi YOKI (JSHSHIR + seriya) bo'lsin
-    const ok = this.draft.drivers.every(d => d._frontData || (d.jshshir && d.seria));
-    if (!ok) return toast('Har bir kishi uchun hujjat rasmini yuklang yoki JSHSHIR va seriyani kiriting', 'err');
-    // Guvohnoma so'rash yoqilgan bo'lsa — majburiy
-    if (this.appSettings && this.appSettings.require_driver_license) {
-      const licOk = this.draft.drivers.every(d => d.license && d.license.trim());
-      if (!licOk) return toast('Har bir haydovchi uchun guvohnoma seriyasini kiriting', 'err');
-    }
-    this.draft.coverage = this.isUnlimited() ? 'unlimited' : 'limited';
-    this.flowNext('drivers');
-  },
-
-  // 7. To'lov usuli
-  flowPayment() {
-    const d = this.draft;
-    this.root.innerHTML = this.flowHeader('payment', "To'lov usuli") + `
-      <h2 class="flow-q">${tt("To'lov usulini tanlang")}</h2>
-      <p class="flow-sub">${tt("Sug'urta kompaniyasiga to'lov")}</p>
-      <div class="choice-list">
-        ${PAY_METHODS.map(p => `
-          <div class="choice ${d.pay_method===p.id?'sel':''}" onclick="App.selectAndNext(this,'pay_method','${p.id}','payment')">
-            <div class="choice-ic" style="background:${p.color}1a;color:${p.color}">${I.card}</div>
-            <div class="choice-txt"><h4>${p.label}</h4><p>${p.id==='card'?'Plastik karta orqali':'Ilova orqali tez to\'lov'}</p></div>
-            <div class="choice-rad"></div>
-          </div>`).join('')}
-      </div>
-      <div class="info-box" style="margin-top:20px">
-        ${I.shieldCheck}
-        <p>To'lov to'g'ridan-to'g'ri sug'urta kompaniyasiga, davlat narxida amalga oshiriladi</p>
-      </div>
-      </div></div>`;
-  },
-
-  // 8. Tasdiqlash
-  flowConfirm() {
-    const d = this.draft;
-    // Qadamlar o'tkazib yuborilishi mumkin — kerakli tanlov yo'q bo'lsa o'sha ekranga qaytamiz
-    if (!d.vehicle || !d.region) return this.go('/new/vehicle');
-    if (!d.duration) return this.go('/new/duration');
-    if (!PAY_METHODS.some(p => p.id === d.pay_method)) { delete d.payAuto; return this.go('/new/payment'); }
-    const price = getPrice(d.vehicle, d.region, d.duration);
-    const vehicleName = (VEHICLES.find(v=>v.id===d.vehicle)||{}).name || '';
-    const durObj = DURATIONS.find(x=>x.id===d.duration) || {};
-    const payObj = PAY_METHODS.find(p=>p.id===d.pay_method) || {};
-    d.price = price;
-    if (d.forSelf === undefined) d.forSelf = true;
-    // Bonus chegirma faqat: o'ziga + karta to'lov. Aks holda tozalaymiz.
-    if (d.forSelf === false || d.pay_method !== 'card') d.bonus_used = 0;
-    this.saveDraft();
-    const myPhone = this.user.phone || '';
-    const edit = step => ` <button class="sum-edit" onclick="App.editStep('${step}')">${tt("o'zgartirish")}</button>`;
-    this.root.innerHTML = this.flowHeader('confirm', 'Tasdiqlash') + `
-      <h2 class="flow-q">${tt('Arizani tasdiqlang')}</h2>
-      <p class="flow-sub">${tt("Ma'lumotlarni tekshiring")}</p>
-
-      <div class="client-card">
-        <div class="cc-title">${tt('Polis kim uchun?')}</div>
-        <div class="cc-toggle">
-          <button class="cc-opt ${d.forSelf?'on':''}" onclick="App.setForSelf(true)">${tt("O'zim uchun")}</button>
-          <button class="cc-opt ${!d.forSelf?'on':''}" onclick="App.setForSelf(false)">${tt('Boshqa odam uchun')}</button>
-        </div>
-        ${d.forSelf ? `
-          <div class="cc-me">${I.phone}<span>${fmtPhone(myPhone)}</span></div>
-        ` : `
-          <div class="field" style="margin-top:12px"><label>${tt('Mijoz telefon raqami')}</label>
-            <div class="phone-input">
-              <span class="phone-prefix">+998</span>
-              <input id="otherPhone" type="tel" inputmode="numeric" maxlength="9" placeholder="90 123 45 67"
-                value="${esc(d.otherPhoneRaw||'')}" oninput="App.onOtherPhone(this)">
-            </div>
-          </div>
-          <div class="field"><label>${tt('Mijoz ismi')} <span class="opt">(${tt('ixtiyoriy')})</span></label>
-            <input class="inp" id="otherName" placeholder="Ism Familiya" value="${esc(d.otherName||'')}" oninput="App.draft.otherName=this.value;App.saveDraftSoon()">
-          </div>
-          <p class="cc-hint">${tt("Do'stingiz yoki boshqa odam uchun polis — uning raqamini kiriting")}</p>
-          <div id="directBonusPreview"></div>
-        `}
-      </div>
-
-      <div class="summary-card">
-        <div class="sum-row"><span>${tt('Ariza turi')}</span><b>${d.app_type==='renew'?tt('Yangilash'):tt('Yangi polis')}</b></div>
-        <div class="sum-row"><span>${tt('Avtomobil')}</span><b>${esc(tt(vehicleName))}${edit('vehicle')}</b></div>
-        <div class="sum-row"><span>${tt('Hudud')}</span><b>${esc(tt(d.region||''))}${edit('region')}</b></div>
-        <div class="sum-row"><span>${tt('Muddat')}</span><b>${tt(durObj.label||'')} · ${tt(durObj.sub||'')}${edit('duration')}</b></div>
-        <div class="sum-row"><span>${tt('Davlat raqami')}</span><b>${esc(fmtPlate((d.tex&&d.tex.plate)||''))}</b></div>
-        <div class="sum-row"><span>${this.isUnlimited()?tt('Avtomobil egasi'):tt('Haydovchilar')}</span><b>${this.isUnlimited()?'1':(d.drivers||[]).length} ${tt('ta')}</b></div>
-        <div class="sum-row"><span>${tt("To'lov")}</span><b>${payObj.label||''}${edit('payment')}</b></div>
-        ${d.bonus_used ? `<div class="sum-row"><span>${tt('Bonus chegirma')}</span><b style="color:var(--green-700)">−${fmtSom(d.bonus_used)}</b></div>` : ''}
-        <div class="sum-divider"></div>
-        <div class="sum-total"><span>${tt('Jami narx')}</span><b>${fmtSom(Math.max(0, price - (d.bonus_used||0)))}</b></div>
-      </div>
-
-      <div id="bonusDiscount"></div>
-
-      <button class="btn btn-primary btn-block btn-lg" id="submitBtn" style="margin-top:20px" onclick="App.submitApplication()">
-        ${tt('Arizani yuborish')}
-      </button>
-      <p class="confirm-note">${tt("Yuborish orqali siz ma'lumotlaringiz to'g'riligini tasdiqlaysiz")}</p>
-      </div></div>`;
-    this.renderBonusDiscount();
-    this.renderDirectBonusPreview();
-  },
-  // "Boshqa odam uchun" tanlanganda — shu ariza uchun olinadigan bonusni yorqin ko'rsatish
-  async renderDirectBonusPreview() {
-    const d = this.draft;
-    const box = document.getElementById('directBonusPreview');
-    if (!box) return;
-    if (d.forSelf !== false) return;
-    try {
-      const est = await ClientAPI.refEstimate(d.region, d.vehicle, d.price, 'direct', d.duration);
-      if (!box.isConnected) return; // foydalanuvchi "O'zim uchun"ga qaytgan bo'lishi mumkin
-      if (!est.enabled || !est.amount) { box.innerHTML = ''; return; }
-      box.innerHTML = `
-        <div class="bonus-amount-card ac-gold">
-          <div class="dbc-badge"><span class="ic-i">${I.gift}</span> SIZGA BONUS</div>
-          <div class="dbc-top">
-            <div class="dbc-ic">${I.trophy}</div>
-            <div class="dbc-txt">
-              <span class="dbc-lab">Bu sug'urta uchun sizga</span>
-              <b class="dbc-amt">${fmtSom(est.amount)}</b>
-              <span class="dbc-sub">polis tayyor bo'lgach bonus balansingizga qo'shiladi</span>
-            </div>
-          </div>
-        </div>`;
-    } catch { box.innerHTML = ''; }
-  },
-  // Karta to'lovda bonusni chegirma sifatida taklif qilish
-  async renderBonusDiscount() {
-    const d = this.draft;
-    const box = document.getElementById('bonusDiscount');
-    if (!box) return;
-    if (d.forSelf === false || d.pay_method !== 'card') { box.innerHTML = ''; return; }
-    try {
-      const [cfg, ub] = await Promise.all([
-        this._refCfg ? Promise.resolve(this._refCfg) : ClientAPI.refConfig(),
-        ClientAPI.refUser(this.user.phone),
-      ]);
-      this._refCfg = cfg;
-      if (!cfg.enabled || !cfg.allow_discount || !(ub.balance > 0)) { box.innerHTML = ''; return; }
-      const on = (d.bonus_used || 0) > 0;
-      box.innerHTML = `
-        <div class="bonus-use-card">
-          <div class="buc-txt"><b>Bonusdan foydalanish</b><span>Balans: ${fmtSom(ub.balance)}</span></div>
-          <button class="toggle ${on?'on':''}" onclick="App.toggleBonusUse(${!on}, ${ub.balance})"><span class="toggle-knob"></span></button>
-        </div>`;
-    } catch (e) { box.innerHTML = ''; }
-  },
-  toggleBonusUse(on, balance) {
-    const price = this.draft.price || 0;
-    this.draft.bonus_used = on ? Math.min(balance, price) : 0;
-    this.saveDraft();
-    this.flowConfirm();
-  },
-  setForSelf(v) { this.draft.forSelf = v; this.saveDraft(); this.flowConfirm(); },
-  onOtherPhone(el) {
-    let v = el.value.replace(/\D/g, '').slice(0, 9);
-    el.value = v;
-    this.draft.otherPhoneRaw = v;
-    this.saveDraftSoon();
-  },
-
-  async submitApplication() {
-    const btn = document.getElementById('submitBtn');
-    setLoading(btn, true, 'Yuborilmoqda...');
-    const d = this.draft;
-    try {
-      const fd = new FormData();
-      // Mijoz — o'zi yoki boshqa odam (do'st) uchun
-      let clientPhone = this.user.phone;
-      let clientName = (this.user.name || this.user.full_name || '');
-      if (d.forSelf === false) {
-        const raw = (d.otherPhoneRaw || '').replace(/\D/g, '');
-        if (raw.length !== 9) { setLoading(btn, false); return toast('Mijoz telefon raqamini to\'liq kiriting (9 raqam)', 'err'); }
-        clientPhone = '+998' + raw;
-        clientName = d.otherName || '';
-      }
-      fd.append('client_phone', clientPhone);
-      fd.append('client_name', clientName);
-      // Referral: do'st uchun qilinsa — men referrerman; yoki havola (?ref=) orqali kelgan
-      let referredBy = null;
-      if (d.forSelf === false) referredBy = this.user.phone;
-      else {
-        const rl = localStorage.getItem('oson_ref');
-        if (rl && rl !== clientPhone) referredBy = rl;
-      }
-      if (referredBy && referredBy !== clientPhone) {
-        fd.append('referred_by', referredBy);
-        fd.append('referred_via', d.forSelf === false ? 'direct' : 'link');
-      }
-      // Bonusni chegirma sifatida (faqat karta to'lovda)
-      if (d.forSelf !== false && d.bonus_used > 0 && d.pay_method === 'card') {
-        fd.append('bonus_used', String(d.bonus_used));
-      }
-      fd.append('app_type', d.app_type || 'new');
-      fd.append('vehicle', d.vehicle || '');
-      fd.append('region', d.region || '');
-      fd.append('duration', d.duration || '');
-      fd.append('price', String(d.price || 0));
-      fd.append('pay_method', d.pay_method || '');
-      fd.append('owner_doc', this.isUnlimited() ? 'passport' : (d.owner_doc || ''));
-      fd.append('driver_count', String((d.drivers||[]).length));
-      // drivers — faqat MATN (rasmlar alohida fayl sifatida ketadi)
-      const driversText = (d.drivers || []).map(dr => ({
-        jshshir: dr.jshshir || '', seria: dr.seria || '', name: dr.name || '',
-        license: dr.license || '', doc_type: dr.doc_type || 'id',
-      }));
-      fd.append('drivers', JSON.stringify(driversText));
-      const t = d.tex || {};
-      fd.append('tex_plate', t.plate || '');
-      fd.append('tex_seria', t.seria || '');
-      fd.append('tex_model', t.model || '');
-      fd.append('tex_year', t.year || '');
-      fd.append('tex_vin', t.vin || '');
-      fd.append('tex_stir', t.stir || '');
-      // Avtomobil egasining pasporti (Gross portali uchun shart)
-      const own = d.owner || {};
-      fd.append('owner_seria', own.seria || '');
-      fd.append('owner_jshshir', own.jshshir || '');
-      if (own.photo) {
-        fd.append('photo_owner_passport', dataURLtoBlob(own.photo), 'owner_passport.jpg');
-      }
-      // rasmlar — dataURL -> Blob
-      if (d.texPhotoData) {
-        fd.append('photo_tex_front', dataURLtoBlob(d.texPhotoData), 'tex_front.jpg');
-      }
-      if (d.texBackPhotoData) {
-        fd.append('photo_tex_back', dataURLtoBlob(d.texBackPhotoData), 'tex_back.jpg');
-      }
-      if (d.oldPolicyData) {
-        fd.append('photo_renew_policy', dataURLtoBlob(d.oldPolicyData), 'policy.jpg');
-      }
-      if (d.app_type === 'renew' && d.oldPolicy) {
-        const op = parsePolicyInput(d.oldPolicy.num);
-        if (op) { fd.append('old_policy_seria', op.seria); fd.append('old_policy_number', op.number); }
-        fd.append('old_policy_plate', parsePlateInput(d.oldPolicy.plate) || '');
-      }
-      // Haydovchi/egasi hujjat rasmlari (oldi va orqasi) — backend kutgan nomlar bilan
-      (d.drivers || []).forEach((dr, i) => {
-        if (dr._frontData) fd.append('driver_photo_' + i, dataURLtoBlob(dr._frontData), 'doc_' + i + '_front.jpg');
-        if (dr._backData)  fd.append('driver_photo_back_' + i, dataURLtoBlob(dr._backData), 'doc_' + i + '_back.jpg');
-      });
-      // Cheklanmagan sug'urtada — egasi pasporti maydonlariga ham
-      if (this.isUnlimited() && d.drivers[0]) {
-        if (d.drivers[0]._frontData) fd.append('photo_owner_front', dataURLtoBlob(d.drivers[0]._frontData), 'owner_front.jpg');
-        if (d.drivers[0]._backData)  fd.append('photo_owner_back', dataURLtoBlob(d.drivers[0]._backData), 'owner_back.jpg');
-      }
-      const res = await ClientAPI.submitApp(fd);
-      const appId = (res && (res.id || (res.app && res.app.id))) || null;
-      try { if (d.pay_method) localStorage.setItem('oson_last_pay', d.pay_method); } catch (e) {}
-      this.clearDraft();
-      this.go('/status/' + (appId || ''));
-      setTimeout(()=>toast('Ariza muvaffaqiyatli yuborildi!', 'ok'), 300);
-    } catch (e) {
-      setLoading(btn, false);
-      toast(e.message || 'Yuborishda xatolik', 'err');
-    }
   },
 
   // ============================================================
@@ -2285,7 +1057,7 @@ const App = {
       const list = Array.isArray(r) ? r : (r.items || r.apps || r.applications || []);
       const box = document.getElementById('appsList');
       if (!list.length) {
-        box.innerHTML = this.emptyBlock(I.doc, 'Arizalar yo\'q', 'Birinchi arizangizni yuboring', 'Yangi ariza', 'App.startNewApp()');
+        box.innerHTML = this.emptyBlock(I.doc, 'Arizalar yo\'q', 'Birinchi arizangizni yuboring', 'Ariza boshlash', "App.go('/dashboard')");
         return;
       }
       list.sort((a,b)=> new Date(b.created_at||b.createdAt||0) - new Date(a.created_at||a.createdAt||0));
@@ -2376,17 +1148,18 @@ const App = {
       ${isRejected ? `<div class="ch-ask err"><b>${tt('Rad etildi')}</b>${esc(a.reject_reason||a.reason||tt('Iltimos, qaytadan ariza yuboring'))}</div>` : ''}
       ${st === 'need_more_info' ? `<div class="ch-ask"><b>${tt('Hujjat kerak')}</b>${tt("Operator qo'shimcha hujjat so'radi — quyidagi tugma orqali bog'laning")}</div>` : ''}`;
 
-    const STEP_ALIAS = { assigned:'in_review', need_more_info:'in_review', policy_preparing:'paid' };
-    // Mijozga bitta "Polis tayyor" bosqichi yetarli — policy_ready va completed bitta nuqta.
-    const steps = FLOW_STEPS.filter(s => s !== 'completed');
-    const curStep = isReady ? steps.length - 1 : steps.indexOf(STEP_ALIAS[st] || st);
-    const timeline = steps.map((s, i) => {
-      const cls = isRejected ? '' : (i < curStep || (isReady && i === curStep)) ? 'done' : i === curStep ? 'now' : '';
-      return `<div class="ch-tl-row ${cls}"><span class="ch-tl-dot"></span><div class="ch-tl-t">${tt(STATUS_LABEL[s])}</div></div>`;
+    // Mijozga 4 ta tushunarli bosqich yetarli (ichki holatlar shularga yig'iladi)
+    const STAGES = ['Ariza qabul qilindi', 'Polis yozilmoqda', "To'lov", 'Polis tayyor'];
+    const cur = isReady ? 4 : (st === 'paid' || st === 'policy_preparing') ? 3 : (st === 'payment_pending' || (a.payment_links || []).length) ? 2 : 1;
+    const timeline = STAGES.map((lab, i) => {
+      const cls = isRejected ? '' : i < cur ? 'done' : i === cur ? 'now' : '';
+      return `<div class="ch-tl-row ${cls}"><span class="ch-tl-dot"></span><div class="ch-tl-t">${tt(lab)}</div></div>`;
     }).join('');
+    const waiting = ['new', 'in_review', 'assigned', 'approved'].includes(st) && !a.price_offer && !(a.payment_links || []).length;
 
     const box = document.getElementById('statusBox');
     if (!box) return;
+    box.dataset.key = [a.status, a.ersp_status, (a.payment_links || []).length].join();
     box.innerHTML = `
       ${card}
 
@@ -2399,6 +1172,7 @@ const App = {
 
       ${(() => {
         if (!['new','in_review','assigned','approved'].includes(st)) return '';
+        if (waiting) return `<div class="hint-row info">${I.clock}<span>${tt("Arizangiz qabul qilindi. Polis yozilgach shu yerda to'lov tugmalari chiqadi va sizga xabar beramiz")}</span></div>`;
         if (a.ersp_status === 'price_accepted') return `<div class="ch-ask"><b>${tt('Polis yozilmoqda')}</b>${tt("Roziligingiz qabul qilindi. Bir necha daqiqada shu yerda to'lov tugmasi chiqadi")}</div>`;
         const o = a.price_offer;
         if (a.ersp_status !== 'price_confirm' || !o || !(+o.amount > 0)) return '';
@@ -2425,7 +1199,7 @@ const App = {
         const NAMES = { click: 'Click', payme: 'Payme', paynet: 'Paynet' };
         return group.map(l => `
         <a class="pay-link-btn" href="${esc(l.link)}" target="_blank" rel="noopener">
-          ${I.card}<span>${group.length > 1 ? esc(NAMES[l.provider] || l.provider || '') + ' — ' : ''}${tt("To'lovni amalga oshirish")} — ${fmtSom(l.amount||a.price||0)}</span>
+          ${I.card}<span>${NAMES[l.provider] ? `${NAMES[l.provider]} ${tt("orqali to'lash")}` : tt("To'lovni amalga oshirish")}</span><b>${fmtSom(l.amount||a.price||0)}</b>
         </a>`).join('');
       })()}
 
@@ -2446,6 +1220,25 @@ const App = {
         ${I.chat} ${tt("Operator bilan bog'lanish")}
       </button>`;
     this._reviewRating = 0;
+    // To'lov tugmasi chiqishini mijoz sahifani yangilamasdan ko'rsin (socket uzilgan bo'lsa ham)
+    clearTimeout(this._stT);
+    if (!isReady && !isRejected) this.pollStatus(appId, 20);
+  },
+  pollStatus(id, left) {
+    clearTimeout(this._stT);
+    if (left <= 0) return;
+    const here = () => location.hash === `#/status/${id}`;
+    this._stT = setTimeout(async () => {
+      if (!here()) return;
+      const box = document.getElementById('statusBox');
+      const busy = document.hidden || document.querySelector('#priceAsk button:disabled');
+      const r = busy ? null : await ClientAPI.appDetail(id).catch(() => null);
+      if (!here()) return;
+      const a = r && (r.app || r), key = a && [a.status, a.ersp_status, (a.payment_links || []).length].join();
+      // Faqat holat o'zgarsa qayta chizamiz — sahifa bekorga sakramasin
+      if (a && box && box.dataset.key !== key) return this.renderStatus(a);
+      this.pollStatus(id, left - 1);
+    }, 15000);
   },
   async priceConsent(id, amount, accept, btn) {
     document.querySelectorAll('#priceAsk button').forEach(b => { b.disabled = true; });
@@ -2609,11 +1402,6 @@ const App = {
             <div class="psi-body"><h4>${tt("Ma'lumotlarni tahrirlash")}</h4><p>${tt('Ism va aloqa')}</p></div>
             ${I.arrowRight}
           </div>
-          <div class="ps-item" onclick="App.go('/apps')">
-            <div class="psi-ic" style="background:#DBEAFE;color:#1E40AF">${I.doc}</div>
-            <div class="psi-body"><h4>${tt('Arizalarim')}</h4><p>${tt('Barcha arizalar')}</p></div>
-            ${I.arrowRight}
-          </div>
           <div class="ps-item" onclick="App.openSupport()">
             <div class="psi-ic" style="background:#F3E8FF;color:#6B21A8">${I.help}</div>
             <div class="psi-body"><h4>${tt('Yordam')}</h4><p>${tt('Savol va aloqa')}</p></div>
@@ -2721,8 +1509,8 @@ const App = {
   // camId endi ishlatilmaydi (moslik uchun parametr qoldirildi).
   uzCamButton(camId, onchangeExpr, galId) {
     return `<div class="uz-actions">
-        <button type="button" class="uz-act-btn cam" onclick="event.stopPropagation();App.openCamera(function(event){ ${onchangeExpr} })">${I.camera}<span>Kamera</span></button>
-        <button type="button" class="uz-act-btn gal" onclick="event.stopPropagation();document.getElementById('${galId}').click()">${I.upload}<span>Galereya</span></button>
+        <button type="button" class="uz-act-btn cam" onclick="event.stopPropagation();App.openCamera(function(event){ ${onchangeExpr} })">${I.camera}<span>${tt("Kamera")}</span></button>
+        <button type="button" class="uz-act-btn gal" onclick="event.stopPropagation();document.getElementById('${galId}').click()">${I.upload}<span>${tt("Galereya")}</span></button>
       </div>`;
   },
 
