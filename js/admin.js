@@ -6,7 +6,7 @@ const Admin = {
   root: null,
   admin: null,
   apps: [],
-  filter: 'all',
+  filter: 'act',
   pollTimer: null,
 
   init() {
@@ -40,7 +40,7 @@ const Admin = {
       const io = await loadSocketIO();
       const socket = io(SOCKET, { transports: ['websocket', 'polling'] });
       this._socket = socket;
-      socket.on('connect', () => socket.emit('join_admin'));
+      socket.on('connect', () => socket.emit('join_admin', adminToken()));
 
       socket.on('new_application', (app) => {
         playNotifSound();
@@ -67,6 +67,9 @@ const Admin = {
     localStorage.removeItem(LS.ADMIN_TOKEN);
     localStorage.removeItem(LS.ADMIN_USER);
     this.admin = null;
+    // Boshqa xodim shu brauzerda kirsa, oldingisining ma'lumoti qolmasin
+    this.apps = []; this.curApp = null; this._actCount = 0; this.filter = 'act'; this._appsSearch = '';
+    if (this._socket) { try { this._socket.close(); } catch (e) {} this._socket = null; }
     this.go('/login');
   },
 
@@ -85,11 +88,11 @@ const Admin = {
       case 'app':     return this.viewAppDetail(rest[0]);
       case 'payroll': return this.viewPayroll();
       case 'staff':   return this.viewStaff();
-      case 'paymethods': return this.viewPayMethods();
       case 'bonus':   return this.viewBonus();
       case 'broadcast': return this.viewBroadcast();
       case 'errors':  return this.viewErrors();
       case 'settings': return this.viewSettings();
+      case 'manage':  return this.viewManage();
       case 'profile': return this.viewProfile();
       default:        return this.go('/apps');
     }
@@ -217,69 +220,67 @@ const Admin = {
   perms() { return (this.admin && this.admin.permissions) || []; },
   can(p) { return this.admin && (this.admin.role === 'head' || this.perms().includes(p)); },
 
+  // Boshqaruv sahifasidagi bo'limlar (kundalik ishda kerak emaslari shu yerda)
+  manageItems() {
+    const head = this.admin.role === 'head', it = [];
+    if (head || this.can('manage_employees')) it.push({ k: 'staff', ic: I.users, lab: 'Xodimlar', sub: "Qo'shish, bo'shatish, natijalar" });
+    if (head || this.can('view_payroll') || this.can('manage_payroll')) it.push({ k: 'payroll', ic: I.wallet, lab: 'Ish haqi', sub: "Hisoblangan va to'lanmagan" });
+    if (head) it.push(
+      { k: 'bonus', ic: I.gift, lab: 'Mijoz bonuslari', sub: "To'lash, stavkalar, darajalar" },
+      { k: 'broadcast', ic: I.bell, lab: 'Ommaviy xabar', sub: 'Barcha mijozlarga yuborish' },
+      { k: 'settings', ic: I.settings, lab: 'Sozlamalar', sub: 'Ish vaqti, xavfsizlik, sharhlar' },
+      { k: 'errors', ic: I.warn, lab: 'Texnik xatolar', sub: 'Mijoz ilovasidagi xatolar' });
+    return it;
+  },
   shell(active, content) {
+    const items = this.manageItems(), sub = items.find(x => x.k === active);
     const nav = [
-      { k:'apps', ic:I.inbox, lab:'Arizalar', path:'/apps' },
-      { k:'dashboard', ic:I.chart, lab:'Statistika', path:'/dashboard' },
+      { k: 'apps', ic: I.inbox, lab: 'Arizalar', path: '/apps' },
+      { k: 'dashboard', ic: I.chart, lab: 'Statistika', path: '/dashboard' },
     ];
-    if (this.can('view_payroll') || this.admin.role === 'head' || this.admin.role === 'worker')
-      nav.push({ k:'payroll', ic:I.wallet, lab:'Ish haqi', path:'/payroll' });
-    // Faqat rahbar (head) uchun boshqaruv bo'limlari
-    if (this.admin.role === 'head' || this.can('manage_employees')) {
-      nav.push({ k:'staff', ic:I.users, lab:'Xodimlar', path:'/staff' });
-    }
-    if (this.admin.role === 'head') {
-      nav.push({ k:'paymethods', ic:I.card, lab:"To'lov usullari", path:'/paymethods' });
-      nav.push({ k:'bonus', ic:I.trophy, lab:'Bonuslar', path:'/bonus' });
-      nav.push({ k:'broadcast', ic:I.bell, lab:'Xabarnoma', path:'/broadcast' });
-      nav.push({ k:'errors', ic:I.warn, lab:'Xatolar', path:'/errors' });
-      nav.push({ k:'settings', ic:I.settings, lab:'Sozlamalar', path:'/settings' });
-    }
-    nav.push({ k:'profile', ic:I.user, lab:'Profil', path:'/profile' });
-
-    const name = this.admin.full_name || this.admin.username;
+    if (items.length) nav.push({ k: 'manage', ic: I.settings, lab: 'Boshqaruv', path: '/manage' });
+    else if (this.admin.role === 'worker') nav.push({ k: 'payroll', ic: I.wallet, lab: 'Ish haqi', path: '/payroll' });
+    nav.push({ k: 'profile', ic: I.user, lab: 'Profil', path: '/profile' });
+    const on = sub ? 'manage' : active, name = this.admin.full_name || this.admin.username;
     const work = this.admin.work_status || 'offline';
-
+    const workSel = `<label class="adm-work"><span class="adm-work-dot ${work}"></span>
+      <select class="adm-work-sel" aria-label="Ish holati" onchange="Admin.setWork(this.value)">
+        ${[['online', 'Ishdaman'], ['busy', 'Bandman'], ['offline', 'Dam olmoqdaman']].map(([v, l]) => `<option value="${v}" ${work === v ? 'selected' : ''}>${l}</option>`).join('')}
+      </select></label>`;
     return `
       <div class="adm-layout">
-        <aside class="adm-sidebar">
-          <div class="adm-brand">
-            <div class="adm-brand-logo">${logoMarkSVG()}</div>
-            <div class="adm-brand-txt"><b>Oson Sug'urtam</b><span>Admin</span></div>
-          </div>
-          <nav class="adm-nav">
-            ${nav.map(n => `
-              <a class="adm-nav-item ${active===n.k?'active':''}" onclick="Admin.go('${n.path}')">
-                ${n.ic}<span>${n.lab}</span>
-              </a>`).join('')}
+        <aside class="adm-side">
+          <div class="adm-brand"><div class="adm-brand-logo">${logoMarkSVG()}</div><b>Oson Sug'urtam</b></div>
+          ${workSel}
+          <nav class="adm-nav" aria-label="Asosiy bo'limlar">
+            ${nav.map(n => `<a href="#${n.path}" class="${on === n.k ? 'on' : ''}"${on === n.k ? ' aria-current="page"' : ''}>${n.ic}<span>${n.lab}</span>${n.k === 'apps' ? `<i class="nav-count">${this._actCount || ''}</i>` : ''}</a>`).join('')}
           </nav>
-          <div class="adm-user">
-            <div class="adm-user-av">${initials(name)}</div>
-            <div class="adm-user-info">
-              <b>${esc(name)}</b>
-              <span class="adm-role">${this.roleLabel(this.admin.role)}</span>
-            </div>
-          </div>
-          <button class="adm-logout" onclick="Admin.logout()">${I.logout}<span>Chiqish</span></button>
+          <div class="adm-user"><div class="adm-user-av">${esc(initials(name))}</div><div><b>${esc(name)}</b><span>${this.roleLabel(this.admin.role)}</span></div></div>
         </aside>
-
-        <div class="adm-main">
-          <header class="adm-topbar">
-            <button class="adm-burger" onclick="document.querySelector('.adm-sidebar').classList.toggle('open')">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18" stroke-linecap="round"/></svg>
-            </button>
-            <div class="adm-work-toggle">
-              <span class="adm-work-dot ${work}"></span>
-              <select class="adm-work-sel" onchange="Admin.setWork(this.value)">
-                <option value="online" ${work==='online'?'selected':''}>Onlayn</option>
-                <option value="busy" ${work==='busy'?'selected':''}>Band</option>
-                <option value="offline" ${work==='offline'?'selected':''}>Oflayn</option>
-              </select>
-            </div>
-          </header>
-          <main class="adm-content">${content}</main>
-        </div>
+        <main class="adm-content ${sub || active === 'profile' ? 'narrow' : ''}">
+          ${sub ? `<button class="adm-back" onclick="Admin.go('/manage')">${I.arrowLeft}<span>Boshqaruv</span></button>` : ''}
+          ${content}
+        </main>
       </div>`;
+  },
+  viewManage() {
+    document.body.className = 'admin-body';
+    this.root.innerHTML = this.shell('manage', `
+      <h1 class="adm-h1">Boshqaruv</h1>
+      <div class="mg-list">${this.manageItems().map(x => `
+        <a class="mg-row" href="#/${x.k}"><span class="mg-ic">${x.ic}</span><span class="mg-t"><b>${x.lab}</b><span>${x.sub}</span></span>${I.arrowRight}</a>`).join('')}</div>`);
+  },
+  // Uzun sahifani bo'limlarga ajratish: kartada data-g, tanlangani ko'rinadi
+  _tab: {},
+  tabs(page, items, content) {
+    if (!items.some(([k]) => k === this._tab[page])) this._tab[page] = items[0][0];
+    return `<div class="q-tabs" id="pgTabs">${items.map(([k, l]) => `<button data-k="${k}" class="${this._tab[page] === k ? 'on' : ''}" onclick="Admin.setTab('${page}','${k}')">${l}</button>`).join('')}</div>
+      <div id="pgBox" data-tab="${this._tab[page]}">${content}</div>`;
+  },
+  setTab(page, k) {
+    this._tab[page] = k;
+    document.querySelectorAll('#pgTabs button').forEach(b => b.classList.toggle('on', b.dataset.k === k));
+    document.getElementById('pgBox').dataset.tab = k;
   },
 
   roleLabel(r) {
@@ -303,7 +304,7 @@ const Admin = {
       await AdminAPI.setWorkStatus(status);
       this.admin.work_status = status;
       localStorage.setItem(LS.ADMIN_USER, JSON.stringify(this.admin));
-      document.querySelector('.adm-work-dot').className = 'adm-work-dot ' + status;
+      document.querySelectorAll('.adm-work-dot').forEach(d => { d.className = 'adm-work-dot ' + status; });
       toast('Holat yangilandi', 'ok');
     } catch (e) { toast(e.message, 'err'); }
   },
@@ -317,83 +318,41 @@ const Admin = {
     try {
       const s = await req('/stats', { token: adminToken() });
       const funnel = await req('/analytics/funnel', { token: adminToken() }).catch(() => null);
-      let owedCards = '';
+      let owed = '';
       if (this.admin.role === 'head') {
-        try {
-          const [pr, rb] = await Promise.all([
-            req('/payroll', { token: adminToken() }).catch(()=>null),
-            req('/referral/admin/overview', { token: adminToken() }).catch(()=>null),
-          ]);
-          const unpaidPayroll = pr && pr.totals ? (pr.totals.total_unpaid||0) : 0;
-          const unpaidBonus = rb ? (rb.total_unpaid||0) : 0;
-          if (pr || rb) {
-            owedCards = `
-              <div class="stat-grid">
-                ${this.statCard(I.wallet, "Hodimlarga to'lanmagan", unpaidPayroll, '#B91C1C', '#FEE2E2', true)}
-                ${this.statCard(I.trophy, "Mijozlarga to'lanmagan bonus", unpaidBonus, '#B91C1C', '#FEE2E2', true)}
-              </div>`;
-          }
-        } catch (e) {}
+        const [pr, rb] = await Promise.all([
+          req('/payroll', { token: adminToken() }).catch(() => null),
+          req('/referral/admin/overview', { token: adminToken() }).catch(() => null),
+        ]);
+        const line = (path, lab, v) => v > 0 ? `<a class="mg-row" href="#${path}"><span class="mg-t"><b>${lab}</b></span><b class="owed">${fmtSom(v)}</b>${I.arrowRight}</a>` : '';
+        const rows = line('/payroll', "Xodimlarga to'lanmagan", (pr && pr.totals && pr.totals.total_unpaid) || 0)
+          + line('/bonus', "Mijozlarga to'lanmagan bonus", (rb && rb.total_unpaid) || 0);
+        if (rows) owed = `<div class="mg-list" style="margin-bottom:18px">${rows}</div>`;
       }
       // Umumiy tushum/daromad — faqat bosh admin (backend shunga qarab yuboradi)
       const hasFinance = s.totalRevenue !== undefined;
       const content = `
         <h1 class="adm-h1">Statistika</h1>
         <div class="stat-grid">
-          ${this.statCard(I.inbox, 'Jami arizalar', s.total||0, 'var(--green-600)', 'var(--green-50)')}
-          ${this.statCard(I.clock, 'Bugun', s.todayCount||0, '#1E40AF', '#DBEAFE')}
-          ${hasFinance ? this.statCard(I.wallet, 'Tushum', s.totalRevenue||0, 'var(--gold)', 'var(--gold-l)', true) : ''}
-          ${hasFinance ? this.statCard(I.chart, 'Daromad', s.totalIncome||0, '#6B21A8', '#F3E8FF', true) : ''}
+          ${this.statCard('Bugungi arizalar', s.todayCount || 0)}
+          ${this.statCard('Jami arizalar', s.total || 0)}
+          ${hasFinance ? this.statCard('Jami tushum', s.totalRevenue || 0, true) + this.statCard('Jami daromad', s.totalIncome || 0, true) : ''}
         </div>
-        ${owedCards}
-
-        <div class="adm-card">
-          <h3 class="adm-card-title">Status bo'yicha</h3>
-          <div class="status-bars">
-            ${this.renderStatusBars(s.byStatus || {}, s.total || 1)}
-          </div>
-        </div>
-
-        ${s.byDay && s.byDay.length ? `
-        <div class="adm-card">
-          <h3 class="adm-card-title">So'nggi kunlar</h3>
-          <div class="day-chart">${this.renderDayChart(s.byDay)}</div>
-        </div>` : ''}
-
+        ${owed}
+        ${s.byDay && s.byDay.length ? `<div class="adm-card"><h3 class="adm-card-title">So'nggi 7 kun, arizalar soni</h3><div class="day-chart">${this.renderDayChart(s.byDay)}</div></div>` : ''}
+        ${funnel ? this.renderReachCard(funnel) : ''}
+        <details class="adm-card ad-more"><summary>Holatlar bo'yicha</summary><div class="status-bars">${this.renderStatusBars(s.byStatus || {}, s.total || 1)}</div></details>
         ${funnel ? this.renderFunnelCard(funnel) : ''}`;
       this.root.innerHTML = this.shell('dashboard', content);
-      this.animateCounts();
     } catch (e) {
       this.root.innerHTML = this.shell('dashboard', this.errorBlock(e.message));
     }
   },
-  statCard(ic, label, value, color, bg, isCurrency) {
-    const shown = isCurrency ? fmtSom(value) : value;
-    return `<div class="stat-card">
-      <div class="sc-ic" style="background:${bg};color:${color}">${ic}</div>
-      <div class="sc-val" data-target="${value}" data-cur="${isCurrency?1:0}">${shown}</div>
-      <div class="sc-lab">${label}</div>
-    </div>`;
-  },
-  animateCounts() {
-    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    document.querySelectorAll('.sc-val[data-target]').forEach(el => {
-      const target = parseFloat(el.getAttribute('data-target')) || 0;
-      if (target <= 0) return;
-      const cur = el.getAttribute('data-cur') === '1';
-      const dur = 850, start = performance.now();
-      const step = (now) => {
-        const p = Math.min((now - start) / dur, 1);
-        const eased = 1 - Math.pow(1 - p, 3);
-        const val = Math.round(target * eased);
-        el.textContent = cur ? fmtSom(val) : val.toLocaleString('ru-RU');
-        if (p < 1) requestAnimationFrame(step);
-      };
-      requestAnimationFrame(step);
-    });
+  statCard(label, value, isCurrency) {
+    return `<div class="stat-card"><div class="sc-lab">${label}</div><div class="sc-val">${isCurrency ? fmtSom(value) : value}</div></div>`;
   },
   renderStatusBars(byStatus, total) {
-    const order = ['new','in_review','approved','payment_pending','paid','policy_ready','completed','rejected'];
+    const order = Object.keys(STATUS_LABEL);
     return order.filter(s => byStatus[s]).map(s => {
       const count = byStatus[s] || 0;
       const pct = Math.round((count/total)*100);
@@ -406,51 +365,24 @@ const Admin = {
     }).join('') || '<p class="muted-text">Ma\'lumot yo\'q</p>';
   },
   renderDayChart(byDay) {
-    const max = Math.max(...byDay.map(d => d.count || d.total || 0), 1);
-    return byDay.slice(-14).map((d, i) => {
-      const v = d.count || d.total || 0;
-      const h = Math.round((v/max)*100);
-      const label = (d.date || d.day || '').slice(5);
-      return `<div class="dc-col">
-        <div class="dc-bar-wrap"><div class="dc-bar" style="height:${Math.max(h,4)}%;animation-delay:${i*45}ms" title="${v}"></div></div>
-        <div class="dc-label">${label}</div>
+    const max = Math.max(...byDay.map(d => d.count || 0), 1);
+    return byDay.slice(-14).map(d => {
+      const v = d.count || 0;
+      return `<div class="dc-col"><b>${v}</b>
+        <div class="dc-bar-wrap"><div class="dc-bar${v ? '' : ' zero'}" style="height:${Math.round((v / max) * 100)}%"></div></div>
+        <div class="dc-label">${esc(d.date || d.day || '')}</div>
       </div>`;
     }).join('');
   },
   renderFunnelCard(f) {
-    const started = f.started || 1;
-    const stages = [
-      { label: 'Boshlangan', count: f.started },
-      { label: 'Yuborilgan', count: f.submitted },
-      { label: 'Yakunlangan', count: f.completed },
-    ];
-    const funnelRows = stages.map((s) => {
-      const pct = Math.round((s.count / started) * 100);
-      return `<div class="funnel-row">
-        <div class="funnel-lab"><span>${s.label}</span><b>${s.count} <span class="muted-text">(${pct}%)</span></b></div>
-        <div class="funnel-track"><div class="funnel-fill" style="width:${pct}%"></div></div>
-      </div>`;
-    }).join('');
-
-    const maxStep = Math.max(...(f.abandoned_by_step||[]).map(x=>x.count), 1);
-    const stepRows = (f.abandoned_by_step||[]).length
-      ? f.abandoned_by_step.map((x) => `
-        <div class="funnel-row">
-          <div class="funnel-lab"><span>${esc(x.label)}</span><b>${x.count}</b></div>
-          <div class="funnel-track"><div class="funnel-fill amber" style="width:${Math.round((x.count/maxStep)*100)}%"></div></div>
-        </div>`).join('')
-      : `<p class="muted-text">Hozircha tashlab ketilgan ariza yo'q</p>`;
-
-    return `
-      <div class="adm-card">
-        <h3 class="adm-card-title">Konversiya voronkasi</h3>
-        ${funnelRows}
-      </div>
-      ${this.renderReachCard(f)}
-      <div class="adm-card">
-        <h3 class="adm-card-title">Qaysi bosqichda ko'p tashlab ketishadi (${f.abandoned_in_progress||0} ta jarayonda)</h3>
-        ${stepRows}
-      </div>`;
+    const rows = f.abandoned_by_step || [], max = Math.max(...rows.map(x => x.count), 1);
+    if (!rows.length) return '';
+    return `<details class="adm-card ad-more"><summary>Tugallanmagan arizalar (${f.abandoned_in_progress || 0})</summary>
+      <p class="muted-text" style="margin-bottom:12px">Mijoz qaysi qadamda to'xtagan</p>
+      ${rows.map(x => `<div class="funnel-row">
+        <div class="funnel-lab"><span>${esc(x.label)}</span><b>${x.count}</b></div>
+        <div class="funnel-track"><div class="funnel-fill" style="width:${Math.round((x.count / max) * 100)}%"></div></div>
+      </div>`).join('')}</details>`;
   },
 
   // Har bir qadamga nechta mijoz yetdi — qayerda ko'p to'xtashayotgani shu yerdan ko'rinadi
@@ -481,25 +413,53 @@ const Admin = {
   },
 
   // ============================================================
-  // ARIZALAR ro'yxati (real-time polling)
+  // ARIZALAR — navbat: kim harakat qilishi kerakligiga qarab
   // ============================================================
+  _shown: 60,
+  oneYear(a) { return /^\s*1\s*yil/i.test(String(a.duration || '')); },
+  robotOn() { const s = this._erspSt; return !!(s && s.configured && !s.dryRun); },
+
+  // Ariza qaysi navbatda: act — operator ishi, wait — mijoz yoki robot navbati, done — tugagan
+  queueOf(a) {
+    const st = a.status || 'new', es = a.ersp_status;
+    const q = (g, t, c) => ({ g, t, c: c || (g === 'act' ? 'act' : g) });
+    if (st === 'completed' || st === 'policy_ready') return q('done', 'Polis tayyor');
+    if (st === 'rejected' || st === 'cancelled') return q('done', 'Rad etilgan', 'off');
+    if (st === 'paid' || st === 'policy_preparing') return q('act', "To'landi — polis faylini yuklang");
+    if (st === 'payment_pending') return q('wait', "Mijoz to'lashi kutilmoqda");
+    if (es === 'created_no_links') return q('act', "Shartnoma yozildi, to'lov havolasi olinmadi", 'bad');
+    if (es === 'price_confirm') return q('wait', 'Mijoz yangi narxni tasdiqlashi kerak');
+    if (st === 'need_more_info') return q('wait', 'Mijozdan hujjat kutilmoqda');
+    if (es === 'price_declined') return q('act', 'Mijoz yangi narxga rozi emas', 'bad');
+    if (st === 'approved') return q('act', "To'lov havolasini yuboring");
+    if (es === 'error') return q('act', `Robot to'xtadi: ${a.ersp_error || "noma'lum xato"}`, 'bad');
+    if (!this.oneYear(a)) return q('act', `${a.duration || 'Muddat noma\'lum'} — qo'lda yoziladi`);
+    if (es === 'dry_run_ok') return q('act', "Sinovdan o'tdi — polisni yozing");
+    if (es === 'dry_run_price_mismatch') return q('act', 'Sinovda narx mos kelmadi');
+    const since = es === 'price_accepted' ? a.price_consent_at : (a.created_at || a.createdAt);
+    const fresh = Date.now() - new Date(since || 0).getTime() < 10 * 60000;
+    if (fresh && this._erspSt && this._erspSt.auto && this.robotOn()) return q('wait', 'Robot polisni yozmoqda');
+    return q('act', 'Yangi ariza');
+  },
+  appNum(a) { return a.app_number || a.number || ('#' + String(a.id || a._id || '').slice(-5)); },
+  appPlate(a) { return a.tex_plate || a.old_policy_plate || ''; },
+  vehicleName(a) { return (VEHICLES.find(v => v.id === a.vehicle) || {}).name || a.vehicle || ''; },
+
   async viewApps() {
     document.body.className = 'admin-body';
     this._animateApps = true;
     this._appsSig = null;
+    this._shown = 60;
     if (!document.getElementById('admAppsList')) {
       this.root.innerHTML = this.shell('apps', `
         <div class="adm-apps-head">
           <h1 class="adm-h1">Arizalar</h1>
-          <div style="display:flex;gap:8px">
-            <button class="btn btn-ghost btn-sm" onclick="Admin.exportAppsCSV()"><span class="ic-i">${I.download}</span> Excel</button>
-            <button class="btn btn-ghost btn-sm" onclick="Admin.loadApps(true)">${I.refresh} Yangilash</button>
-          </div>
+          <button class="btn btn-ghost btn-sm" onclick="Admin.exportAppsCSV()">${I.download} Excel</button>
         </div>
-        <div class="adm-apps-search">
-          <input class="inp" id="appsSearch" value="${esc(this._appsSearch||'')}" placeholder="Qidirish: ism, telefon, avto raqami, ariza №..." oninput="Admin.onAppsSearch(this.value)">
+        <div class="q-search">${I.search}
+          <input class="inp" id="appsSearch" type="search" aria-label="Ariza qidirish" value="${esc(this._appsSearch || '')}" placeholder="Raqam, ism yoki telefon" oninput="Admin.onAppsSearch(this.value)">
         </div>
-        <div class="adm-filters" id="admFilters"></div>
+        <div class="q-tabs" id="admFilters"></div>
         <div id="admAppsList">${this.loadingBlock()}</div>`);
     }
     await this.loadApps(true);
@@ -515,62 +475,70 @@ const Admin = {
   stopPolling() { if (this.pollTimer) { clearInterval(this.pollTimer); this.pollTimer = null; } },
 
   async loadApps(showLoad) {
-    const listBox = document.getElementById('admAppsList');
-    if (showLoad && listBox) listBox.innerHTML = this.loadingBlock();
+    const box = () => document.getElementById('admAppsList');
+    if (showLoad && box() && !this.apps.length) box().innerHTML = this.loadingBlock();
     try {
-      const r = await AdminAPI.allApps();
-      this.apps = (r.items || r.apps || (Array.isArray(r)?r:[]));
+      const [r, srv] = await Promise.all([
+        AdminAPI.allApps(),
+        this._erspSt || AdminAPI.erspStatus().catch(() => null),
+      ]);
+      this._erspSt = srv;
+      this.apps = (r.items || r.apps || (Array.isArray(r) ? r : []));
       this.renderFilters();
       this.renderApps();
     } catch (e) {
-      if (listBox) listBox.innerHTML = this.errorBlock(e.message);
+      // Fon yangilanishi uzilsa — ko'rinib turgan ro'yxat saqlanadi
+      if (box() && !box().querySelector('.q-list')) box().innerHTML = this.errorBlock(e.message);
     }
   },
 
   renderFilters() {
-    const counts = { all: this.apps.length };
-    this.apps.forEach(a => { counts[a.status] = (counts[a.status]||0)+1; });
-    const filters = [
-      { k:'all', lab:'Hammasi' },
-      { k:'new', lab:'Yangi' },
-      { k:'in_review', lab:"Ko'rilmoqda" },
-      { k:'approved', lab:'Tasdiqlangan' },
-      { k:'payment_pending', lab:"To'lov" },
-      { k:'paid', lab:"To'langan" },
-      { k:'policy_ready', lab:'Tayyor' },
-      { k:'completed', lab:'Yakunlangan' },
-    ];
+    const n = { act: 0, wait: 0, done: 0, all: this.apps.length };
+    this.apps.forEach(a => { n[this.queueOf(a).g]++; });
+    this._actCount = n.act;
+    document.querySelectorAll('.nav-count').forEach(el => { el.textContent = n.act || ''; });
     const box = document.getElementById('admFilters');
     if (!box) return;
-    box.innerHTML = filters.map(f => `
-      <button class="filter-chip ${this.filter===f.k?'active':''}" onclick="Admin.setFilter('${f.k}')">
-        ${f.lab}${counts[f.k]?`<span class="fc-count">${counts[f.k]}</span>`:''}
-      </button>`).join('');
+    box.innerHTML = [['act', 'Sizning ishingiz'], ['wait', 'Kutilmoqda'], ['done', 'Tugagan'], ['all', 'Hammasi']].map(([k, lab]) => `
+      <button class="${this.filter === k ? 'on' : ''}" aria-pressed="${this.filter === k}" onclick="Admin.setFilter('${k}')">${lab}<i>${n[k]}</i></button>`).join('');
   },
-  setFilter(f) { this.filter = f; this._animateApps = true; this.renderFilters(); this.renderApps(); },
-  onAppsSearch(v) { this._appsSearch = v; this._appsSig = null; this.renderApps(); },
-  // SLA — ariza qancha vaqtdan beri ochiq turibdi (faqat yakunlanmagan holatlar).
-  // Yashil: yangi; sariq: 3+ soat; qizil: 1+ kun (e'tibor kerak).
+  setFilter(f) { this.filter = f; this._shown = 60; this._animateApps = true; this.renderFilters(); this.renderApps(); },
+  onAppsSearch(v) { this._appsSearch = v; this._shown = 60; this._appsSig = null; this.renderApps(); },
+  showMore() { this._shown += 60; this._appsSig = null; this.renderApps(); },
+
+  // Tanlangan navbat + qidiruv. Qidirilganda navbatdan qat'i nazar hamma arizadan izlanadi.
+  appsList() {
+    const q = (this._appsSearch || '').trim().toLowerCase();
+    let list = this.apps.slice();
+    if (q) {
+      const dq = /[a-z]/.test(q) ? '' : q.replace(/\D/g, ''), cq = q.replace(/[\s-]/g, '');
+      list = list.filter(a => {
+        const hay = [a.client_name, a.region, this.appNum(a), a.id || a._id, a.policy_number].map(x => String(x || '').toLowerCase()).join(' ');
+        return hay.includes(q) || this.appPlate(a).toLowerCase().replace(/\s/g, '').includes(cq)
+          || (dq && String(a.client_phone || '').replace(/\D/g, '').includes(dq));
+      });
+    } else if (this.filter !== 'all') list = list.filter(a => this.queueOf(a).g === this.filter);
+    return list.sort((a, b) => new Date(b.created_at || b.createdAt || 0) - new Date(a.created_at || a.createdAt || 0));
+  },
+
+  // Qancha vaqtdan beri kutmoqda (faqat tugamagan arizalar)
   slaAge(a) {
-    const st = a.status || 'new';
-    if (['completed', 'policy_ready', 'rejected', 'cancelled'].includes(st)) return '';
     const t = new Date(a.created_at || a.createdAt || 0).getTime();
     if (!t) return '';
-    const mins = Math.floor((Date.now() - t) / 60000);
-    let cls = 'sla-ok', txt;
-    if (mins < 60) txt = mins + ' daq';
-    else if (mins < 1440) { txt = Math.floor(mins / 60) + ' soat'; if (mins >= 180) cls = 'sla-warn'; }
-    else { txt = Math.floor(mins / 1440) + ' kun'; cls = 'sla-late'; }
-    return `<span class="sla-badge ${cls}" title="Ariza ochilganidan beri kutmoqda"><span class="ic-i">${I.clock}</span> ${txt}</span>`;
+    const m = Math.max(0, Math.floor((Date.now() - t) / 60000));
+    if (this.queueOf(a).g === 'done') return `<span class="q-age">${fmtDay(t)}</span>`;
+    const txt = m < 60 ? `${m} daq` : m < 1440 ? `${Math.floor(m / 60)} soat` : `${Math.floor(m / 1440)} kun`;
+    return `<span class="q-age ${m >= 1440 ? 'late' : m >= 180 ? 'warn' : ''}">${txt}</span>`;
   },
 
   // === CSV EKSPORT (Excel'da ochiladi) — buxgalteriya uchun ===
   _csvDownload(filename, headers, rows) {
-    const q = (v) => { const s = String(v == null ? '' : v); return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    // Mijoz yozgan matn "=" yoki "+" bilan boshlansa, Excel uni formula deb bajarmasin
+    const q = (v) => { let s = String(v == null ? '' : v); if (/^[=@\t]|^[+-](?!\d)/.test(s)) s = "'" + s; return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     const lines = [headers.map(q).join(',')];
     rows.forEach(r => lines.push(r.map(q).join(',')));
     // BOM — Excel UTF-8 (kirill/lotin) to'g'ri ochishi uchun
-    const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url; a.download = filename;
@@ -578,21 +546,12 @@ const Admin = {
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   },
   exportAppsCSV() {
-    let list = this.apps.slice();
-    if (this.filter !== 'all') list = list.filter(a => a.status === this.filter);
-    const s = (this._appsSearch || '').trim().toLowerCase();
-    if (s) {
-      const dq = s.replace(/\D/g, '');
-      list = list.filter(a => {
-        const hay = [a.client_name, a.tex_plate, a.region, a.app_number || a.number].map(x => String(x || '').toLowerCase()).join(' ');
-        return hay.includes(s) || (dq && String(a.client_phone || '').replace(/\D/g, '').includes(dq));
-      });
-    }
+    const list = this.appsList();
     if (!list.length) return toast('Eksport uchun ariza yo\'q', 'err');
     const headers = ['Sana', 'Mijoz', 'Telefon', 'Avto raqami', 'Avto turi', 'Hudud', 'Muddat', 'Narx', 'Daromad', 'Holat', 'Polis raqami'];
     const rows = list.map(a => [
-      fmtDate(a.created_at || a.createdAt), a.client_name || '', a.client_phone || '', a.tex_plate || '',
-      (VEHICLES.find(v => v.id === a.vehicle) || {}).name || a.vehicle || '', a.region || '', a.duration || '',
+      fmtDate(a.created_at || a.createdAt), a.client_name || '', a.client_phone || '', this.appPlate(a),
+      this.vehicleName(a), a.region || '', a.duration || '',
       a.price || 0, a.income || 0, (STATUS_LABEL[a.status] || a.status || ''), a.policy_number || '',
     ]);
     this._csvDownload(`arizalar_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
@@ -613,61 +572,32 @@ const Admin = {
   renderApps() {
     const box = document.getElementById('admAppsList');
     if (!box) return;
-    let list = this.apps.slice();
-    if (this.filter !== 'all') list = list.filter(a => a.status === this.filter);
-    const q = (this._appsSearch || '').trim().toLowerCase();
-    if (q) {
-      const dq = q.replace(/\D/g, '');
-      list = list.filter(a => {
-        const hay = [a.client_name, a.tex_plate, a.region, a.app_number || a.number, a.id || a._id]
-          .map(x => String(x || '').toLowerCase()).join(' ');
-        const phoneMatch = dq && String(a.client_phone || '').replace(/\D/g, '').includes(dq);
-        return hay.includes(q) || phoneMatch;
-      });
-    }
-    list.sort((a,b)=> new Date(b.created_at||b.createdAt||0) - new Date(a.created_at||a.createdAt||0));
-    // Aqlli render: ma'lumot o'zgarmagan bo'lsa qayta chizmaymiz (poll'da miltilamasligi uchun)
-    const sig = this.filter + '|' + q + '|' + list.map(a => `${a.id||a._id}:${a.status}:${a.updated_at||a.updatedAt||''}`).join(',');
-    if (sig === this._appsSig && box.querySelector('.adm-app-grid')) return;
+    const list = this.appsList();
+    const q = (this._appsSearch || '').trim();
+    // Ma'lumot o'zgarmagan bo'lsa qayta chizmaymiz (yangilanishda miltillamasligi uchun)
+    const sig = [this.filter, q, this._shown].concat(list.map(a => `${a.id || a._id}:${this.queueOf(a).t}:${a.price}:${this.slaAge(a)}`)).join('|');
+    if (sig === this._appsSig && box.children.length) return;
     this._appsSig = sig;
     if (!list.length) {
-      box.innerHTML = this.emptyBlock(I.inbox, 'Arizalar yo\'q', 'Bu turkumda ariza topilmadi');
+      box.innerHTML = q ? this.emptyBlock(I.inbox, 'Topilmadi', 'Boshqa raqam, ism yoki telefon yozib ko\'ring')
+        : this.filter === 'act' ? this.emptyBlock(I.checkCircle, 'Hammasi bajarilgan', 'Sizdan ish kutayotgan ariza yo\'q. Yangi ariza kelsa, shu yerda chiqadi')
+        : this.emptyBlock(I.inbox, 'Arizalar yo\'q', 'Bu bo\'limda hozircha ariza yo\'q');
       return;
     }
-    // Animatsiya faqat foydalanuvchi harakatida (sahifa ochish/filtr), poll'da emas
     const anim = this._animateApps ? ' anim' : '';
     this._animateApps = false;
-    box.innerHTML = `<div class="adm-app-grid${anim}">${list.map((a,i) => this.adminAppCard(a, i)).join('')}</div>`;
+    box.innerHTML = `<div class="q-list${anim}">${list.slice(0, this._shown).map(a => this.appRow(a)).join('')}</div>
+      ${list.length > this._shown ? `<button class="btn btn-ghost btn-block" style="margin-top:12px" onclick="Admin.showMore()">Yana ko'rsatish (${list.length - this._shown})</button>` : ''}`;
   },
-  adminAppCard(a, i) {
-    const st = a.status || 'new';
-    const vehicleName = (VEHICLES.find(v=>v.id===a.vehicle)||{}).name || a.vehicle || '';
-    const num = a.app_number || a.number || ('#'+String(a.id||a._id||'').slice(-5));
-    const name = a.client_name || 'Mijoz';
-    const delay = (typeof i === 'number' && i < 14) ? ` style="animation-delay:${i*35}ms"` : '';
+  appRow(a) {
+    const q = this.queueOf(a), plate = this.appPlate(a);
     return `
-      <div class="adm-app-card"${delay} onclick="Admin.go('/app/${a.id||a._id}')">
-        <div class="aac-top">
-          <span class="aac-num">${esc(String(num))}</span>
-          <div class="aac-top-r">${this.slaAge(a)}${statusBadge(st)}</div>
-        </div>
-        <div class="aac-client">
-          <div class="aac-av">${initials(name, a.client_phone)}</div>
-          <div class="aac-cinfo">
-            <b>${esc(name)}</b>
-            <span>${fmtPhone(a.client_phone||'')}</span>
-          </div>
-        </div>
-        <div class="aac-details">
-          <div class="aac-d"><span>Avto</span><b>${esc(vehicleName)}</b></div>
-          <div class="aac-d"><span>Hudud</span><b>${esc(a.region||'')}</b></div>
-          <div class="aac-d"><span>Narx</span><b>${fmtSom(a.price||0)}</b></div>
-        </div>
-        <div class="aac-foot">
-          <span>${fmtDate(a.created_at||a.createdAt)}</span>
-          ${I.arrowRight}
-        </div>
-      </div>`;
+      <button class="q-row" onclick="Admin.go('/app/${esc(a.id || a._id)}')">
+        <span class="q-plate">${plate ? plateTag(plate, true) : `<span class="q-noplate">${esc(this.appNum(a))}</span>`}</span>
+        <span class="q-who"><b>${esc(a.client_name || 'Mijoz')}</b><span>${esc(fmtPhone(a.client_phone || ''))}</span></span>
+        <span class="q-why ${q.c}">${esc(q.t)}</span>
+        <span class="q-end"><b>${fmtSom(a.price || 0)}</b>${this.slaAge(a)}</span>
+      </button>`;
   },
 
   // helper bloklar
@@ -681,148 +611,187 @@ const Admin = {
   },
 
   // ============================================================
-  // ARIZA DETALI (asosiy ish maydoni)
+  // ARIZA SAHIFASI: keyingi qadam → ma'lumot → chat → boshqa amallar
   // ============================================================
   async viewAppDetail(id) {
-    document.body.className = 'admin-body';
-    this.stopPolling();
-    this.root.innerHTML = this.shell('apps', `
-      <div class="adm-detail-back" onclick="Admin.go('/apps')">${I.arrowLeft}<span>Arizalar ro'yxati</span></div>
-      <div id="admDetail">${this.loadingBlock()}</div>`);
-    if (!id) { setHTML('admDetail', this.errorBlock('Ariza topilmadi')); return; }
-    this.curAppId = id;
+    // Shu ariza ochiq turibdi — faqat o'zgargan joylari yangilanadi (yozilayotgan xabar o'chib ketmaydi)
+    const open = document.getElementById('nextBox');
+    const silent = !!(open && this.curAppId === id && this.curApp);
+    if (!silent) {
+      document.body.className = 'admin-body';
+      this.stopPolling();
+      this.curApp = null;
+      this.root.innerHTML = this.shell('apps', `
+        <button class="adm-back" onclick="Admin.go('/apps')">${I.arrowLeft}<span>Arizalar</span></button>
+        <div id="admDetail">${this.loadingBlock()}</div>`);
+      if (!id) { setHTML('admDetail', this.errorBlock('Ariza topilmadi')); return; }
+      this.curAppId = id;
+    }
     // Javob kelguncha admin boshqa arizaga o'tgan bo'lsa — eski javobni chizmaymiz. Aks holda
-    // bir arizaning ma'lumoti ko'rinib, "Tasdiqlash" boshqasiga (curAppId) ta'sir qilardi.
+    // bir arizaning ma'lumoti ko'rinib, tugma boshqasiga (curAppId) ta'sir qilardi.
     const stillHere = () => this.curAppId === id && location.hash === `#/app/${id}`;
     try {
-      const r = await AdminAPI.appDetail(id);
+      const [r, srv] = await Promise.all([AdminAPI.appDetail(id), AdminAPI.erspStatus().catch(() => this._erspSt || null)]);
       if (!stillHere()) return;
       this.curApp = r.app || r;
+      this._erspSt = srv;
+      if (silent && document.getElementById('nextBox')) return this.paintDetail(this.curApp);
       this.renderAppDetail(this.curApp);
-      if (this.erspVisible(this.curApp, this.curApp.status || 'new')) this.erspLoad();
       // Maxfiylik auditi — kim mijoz hujjatlarini ochganini yozib qo'yamiz (fon)
       AdminAPI.logView(id).catch(() => {});
     } catch (e) {
-      if (stillHere()) setHTML('admDetail', this.errorBlock(e.message));
+      if (!stillHere()) return;
+      if (silent) toast(e.message, 'err'); else setHTML('admDetail', this.errorBlock(e.message));
     }
   },
 
   renderAppDetail(a) {
-    const st = a.status || 'new';
-    const vehicleName = (VEHICLES.find(v=>v.id===a.vehicle)||{}).name || a.vehicle || '';
-    const durObj = DURATIONS.find(x=>x.id===a.duration) || {};
-    const payObj = PAY_METHODS.find(p=>p.id===a.pay_method) || {};
-    const num = a.app_number || a.number || ('#'+String(a.id||a._id||'').slice(-5));
-    const name = a.client_name || 'Mijoz';
-    const tex = a.tex || a;
-    const drivers = a.drivers || [];
-    const photos = this.collectPhotos(a);
-
     const box = document.getElementById('admDetail');
     if (!box) return;
+    const phone = a.client_phone || '';
     box.innerHTML = `
-      <div class="adm-detail-head">
-        <div>
-          <div class="adh-num">${esc(String(num))}</div>
-          <div class="adh-date">${fmtDate(a.created_at||a.createdAt)}</div>
-        </div>
-        ${statusBadge(st)}
+      <div class="ad-head">
+        ${this.appPlate(a) ? plateTag(this.appPlate(a)) : `<b class="ad-num">${esc(this.appNum(a))}</b>`}
+        <div class="ad-who"><b>${esc(a.client_name || 'Mijoz')}</b><span>${esc(fmtPhone(phone))} · ${fmtDate(a.created_at || a.createdAt)}</span></div>
+        ${phone ? `<a class="btn btn-ghost btn-sm" href="tel:${esc(phone)}">${I.phone} Qo'ng'iroq</a>` : ''}
       </div>
-
+      <div id="nextBox"></div>
       <div class="adm-detail-grid">
-        <!-- chap: ma'lumotlar -->
+        <div class="adm-detail-col" id="dataBox"></div>
         <div class="adm-detail-col">
           <div class="adm-card">
-            <h3 class="adm-card-title">Mijoz</h3>
-            <div class="detail-client">
-              <div class="dc-av">${initials(name, a.client_phone)}</div>
-              <div>
-                <b>${esc(name)}</b>
-                <a href="tel:${esc(a.client_phone||'')}" class="dc-phone">${fmtPhone(a.client_phone||'')}</a>
-              </div>
-            </div>
-          </div>
-
-          <div class="adm-card">
-            <h3 class="adm-card-title">Ariza tafsilotlari</h3>
-            <div class="detail-rows">
-              <div class="dr"><span>Turi</span><b>${a.app_type==='renew'?'Yangilash':'Yangi polis'}</b></div>
-              <div class="dr"><span>Avtomobil</span><b>${esc(vehicleName)}</b></div>
-              <div class="dr"><span>Hudud</span><b>${esc(a.region||'')}</b></div>
-              <div class="dr"><span>Muddat</span><b>${durObj.label||''} ${durObj.sub||''}</b></div>
-              <div class="dr"><span>To'lov usuli</span><b>${payObj.label||esc(a.pay_method||'')}</b></div>
-              <div class="dr"><span>Narx</span><b class="dr-price">${fmtSom(a.price||0)}</b></div>
-            </div>
-          </div>
-
-          <div class="adm-card">
-            <h3 class="adm-card-title">Avtomobil ma'lumotlari</h3>
-            <div class="detail-rows">
-              <div class="dr"><span>Davlat raqami</span><b>${esc(tex.tex_plate||tex.plate||'—')}</b></div>
-              <div class="dr"><span>Seriya</span><b>${esc(tex.tex_seria||tex.seria||'—')}</b></div>
-              <div class="dr"><span>Model</span><b>${esc(tex.tex_model||tex.model||'—')}</b></div>
-              <div class="dr"><span>Yil</span><b>${esc(tex.tex_year||tex.year||'—')}</b></div>
-              <div class="dr"><span>VIN</span><b>${esc(tex.tex_vin||tex.vin||'—')}</b></div>
-              <div class="dr"><span>STIR</span><b>${esc(tex.tex_stir||tex.stir||'—')}</b></div>
-              <div class="dr"><span>Egasi pasport seriyasi</span><b>${esc(a.owner_seria||a.owner_jshshir||'—')}</b></div>
-            </div>
-          </div>
-
-          ${drivers.length ? `
-          <div class="adm-card">
-            <h3 class="adm-card-title">Haydovchilar (${drivers.length})</h3>
-            <div class="detail-drivers">
-              ${drivers.map((d,i)=>`<div class="dd-item">
-                <span class="dd-num">${i+1}</span>
-                <div><b>${esc(d.name||'Haydovchi '+(i+1))}</b>
-                  <span>${[d.jshshir?`JSHSHIR: ${esc(d.jshshir)}`:'', d.seria?`Seriya: ${esc(d.seria)}`:'', d.license?`Guvohnoma: ${esc(d.license)}`:'', d.doc_type==='bio'?'Biometrik pasport':''].filter(Boolean).join(' · ') || 'Ma\'lumot kiritilmagan'}</span>
-                </div>
-              </div>`).join('')}
-            </div>
-          </div>` : ''}
-
-          ${photos.length ? `
-          <div class="adm-card">
-            <h3 class="adm-card-title">Hujjatlar (${photos.length})</h3>
-            <div class="detail-photos">
-              ${photos.map(p=>`<a href="${p.url}" target="_blank" class="dp-thumb">
-                <img src="${p.url}" alt="${p.label}" loading="lazy">
-                <span>${p.label}</span>
-              </a>`).join('')}
-            </div>
-          </div>` : ''}
-        </div>
-
-        <!-- o'ng: amallar -->
-        <div class="adm-detail-col">
-          <div class="adm-card adm-actions-card">
-            <h3 class="adm-card-title">Amallar</h3>
-            ${this.renderActions(a, st)}
-          </div>
-
-          ${this.erspVisible(a, st) ? `<div class="adm-card" id="erspCard"><h3 class="adm-card-title">ERSP</h3><div id="erspBox">${this.renderErsp(a, st, this._erspSt)}</div></div>` : ''}
-
-          <div class="adm-card">
-            <h3 class="adm-card-title">Operator chat</h3>
+            <h3 class="adm-card-title">Mijoz bilan yozishuv</h3>
             <div class="adm-chat" id="admChat">${this.loadingBlock()}</div>
             <div class="adm-chat-canned">
               ${[
                 'Assalomu alaykum! Arizangiz ko\'rib chiqilmoqda.',
                 'Hujjat rasmi aniq chiqmagan — iltimos, qayta suratga oling.',
-                'To\'lov ma\'lumotlari yuborildi.',
+                'To\'lov havolasi yuborildi.',
                 'Polisingiz tayyor bo\'ldi ✅',
-                'Rahmat! Yana savolingiz bo\'lsa, yozing.',
               ].map(t => `<button class="canned-chip" data-t="${esc(t)}" onclick="Admin.insertCanned(this)">${esc(t.length > 26 ? t.slice(0, 26) + '…' : t)}</button>`).join('')}
             </div>
             <div class="adm-chat-input">
-              <input class="inp" id="admChatInp" placeholder="Mijozga xabar..." onkeydown="if(event.key==='Enter')Admin.sendMsg()">
-              <button class="btn btn-primary btn-sm" onclick="Admin.sendMsg()">${I.send}</button>
+              <input class="inp" id="admChatInp" aria-label="Mijozga xabar" placeholder="Mijozga xabar..." onkeydown="if(event.key==='Enter')Admin.sendMsg()">
+              <button class="btn btn-primary btn-sm" aria-label="Yuborish" onclick="Admin.sendMsg()">${I.send}</button>
             </div>
           </div>
+          <details class="adm-card ad-more"><summary>Boshqa amallar</summary><div id="moreBox"></div></details>
         </div>
       </div>`;
-
+    this.paintDetail(a);
     this.loadAdminChat();
+  },
+  // Holat o'zgarganda qayta chiziladigan qismlar
+  paintDetail(a) {
+    setHTML('nextBox', this.renderNext(a));
+    setHTML('dataBox', this.renderData(a));
+    setHTML('moreBox', this.renderMore(a, a.status || 'new'));
+  },
+
+  // === KEYINGI QADAM — operatorga bitta aniq ish ===
+  canRobot(a) {
+    return this.robotOn() && this.can('change_app_status') && this.oneYear(a) && !a.ersp_contract_id
+      && ['new', 'in_review', 'assigned', 'approved'].includes(a.status || 'new');
+  },
+  renderNext(a) {
+    const st = a.status || 'new', es = a.ersp_status, q = this.queueOf(a);
+    const B = (cls, on, ic, lab) => `<button class="btn ${cls}" onclick="Admin.${on}">${ic} ${lab}</button>`;
+    const robot = (lab) => this.canRobot(a) ? B('btn-primary', 'erspRun(false)', I.sparkle, lab) : '';
+    const byHand = (main) => B(main ? 'btn-primary' : 'btn-ghost', 'openPaymentLink()', I.card, "To'lov havolasini yuborish");
+    const shot = a.ersp_screenshot ? B('btn-ghost', `erspShot('${esc(a.ersp_screenshot)}')`, I.eye, "Robot ekranini ko'rish") : '';
+    let title = q.t, text = '', btns = '', ic = I.clock;
+
+    if (this._erspRun === (a.id || a._id)) {
+      return `<div class="next wait"><span class="next-ic"><span class="spinner dark"></span></span><div class="next-b"><h2>Robot polisni yozmoqda</h2><p>1–2 daqiqa davom etadi. Sahifani yopmang.</p></div></div>`;
+    }
+    if (st === 'completed' || st === 'policy_ready') {
+      ic = I.checkCircle; text = `Mijozga yuborilgan${a.policy_number ? `. Polis raqami: ${esc(a.policy_number)}` : ''}.`;
+    } else if (q.g === 'done') {
+      ic = I.x; text = a.reject_reason || a.reason ? `Sabab: ${esc(a.reject_reason || a.reason)}` : '';
+    } else if (st === 'paid' || st === 'policy_preparing') {
+      ic = I.upload; title = 'Polis faylini yuklang'; text = "To'lov qabul qilindi. Tayyor polisni yuklasangiz, mijozga o'zi yuboriladi.";
+      btns = B('btn-primary', 'openFinalize()', I.upload, 'Polisni yuklash');
+    } else if (st === 'payment_pending') {
+      text = "Mijozga to'lov tugmalari yuborilgan. Pul tushganini tekshirgach, belgilang.";
+      btns = B('btn-primary', 'markPaid()', I.check, "To'landi") + this.payLinks(a);
+    } else if (es === 'created_no_links') {
+      ic = I.warn; text = "Shartnoma ERSP da bor, robotni qayta ishga tushirmang. Havolani portaldan olib, shu yerdan yuboring.";
+      btns = byHand(true) + shot;
+    } else if (es === 'price_confirm') {
+      const o = a.price_offer || {};
+      text = `Portaldagi narx boshqacha chiqdi: ${fmtSom(o.old || a.price)} o'rniga <b>${fmtSom(o.amount)}</b>. Mijoz rozi bo'lsa, robot o'zi davom etadi.`;
+    } else if (st === 'need_more_info') {
+      text = "Mijoz hujjatni yuborgach, davom etasiz. Pastdagi yozishuvdan eslatishingiz mumkin.";
+    } else if (es === 'price_declined') {
+      ic = I.warn; text = "Mijoz bilan bog'laning yoki arizani rad eting.";
+      btns = B('btn-outline-danger', 'rejectApp()', I.x, 'Rad etish');
+    } else if (st === 'approved') {
+      ic = I.card; text = "Polis hali yozilmagan bo'lsa, robot yozadi va havolani o'zi yuboradi.";
+      if (!this.canRobot(a)) text = "Click yoki Payme havolasini kiriting, mijozga o'zi boradi.";
+      btns = robot('Robot yozsin') + byHand(!this.canRobot(a));
+    } else if (es === 'error') {
+      ic = I.warn; title = "Robot to'xtadi"; text = esc(a.ersp_error || "Noma'lum xato");
+      btns = robot('Qayta urinish') + byHand(!this.canRobot(a)) + shot;
+    } else if (!this.oneYear(a)) {
+      ic = I.edit; title = "Qo'lda yoziladi"; text = `Robot faqat 1 yillik polisni yozadi, bu ariza — ${esc(a.duration || "muddati noma'lum")}. Polisni portalda yozib, to'lov havolasini yuboring.`;
+      btns = byHand(true);
+    } else if (q.g === 'wait') {
+      text = 'Odatda 1–2 daqiqa. Natija shu yerda o\'zi chiqadi.';
+    } else {
+      ic = I.inbox; title = es === 'dry_run_price_mismatch' ? q.t : 'Polisni yozish kerak';
+      text = this.canRobot(a) ? "Robot shartnomani ERSP da yozadi va mijozga to'lov tugmalarini yuboradi." : this._erspSt && !this._erspSt.configured ? "Robot sozlanmagan. Polisni portalda yozib, to'lov havolasini yuboring." : "Polisni portalda yozib, to'lov havolasini yuboring.";
+      btns = robot('Robot yozsin') + byHand(!this.canRobot(a));
+    }
+    return `<div class="next ${q.c}"><span class="next-ic">${ic}</span><div class="next-b"><h2>${esc(title)}</h2>${text ? `<p>${text}</p>` : ''}${btns ? `<div class="next-btns">${btns}</div>` : ''}</div></div>`;
+  },
+  payLinks(a) {
+    const last = {};
+    (Array.isArray(a.payment_links) ? a.payment_links : []).forEach(l => { if (l && /^https:\/\//.test(l.link || '')) last[l.provider] = l.link; });
+    return Object.keys(last).map(k => `<a class="btn btn-ghost" href="${esc(last[k])}" target="_blank" rel="noopener">${esc({ click: 'Click', payme: 'Payme', card: 'Karta' }[k] || k)}</a>`).join('');
+  },
+
+  // === MA'LUMOT — bosilsa nusxa olinadi (portalga ko'chirish uchun) ===
+  kv(label, value, copy) {
+    if (value == null || value === '') return '';
+    const v = esc(value);
+    return copy ? `<button class="kv" data-c="${v}" title="Nusxa olish" onclick="Admin.copy(this)"><span>${label}</span><b>${v}</b>${I.copy}</button>`
+      : `<div class="kv"><span>${label}</span><b>${v}</b></div>`;
+  },
+  async copy(el) {
+    const v = el.getAttribute('data-c');
+    try { await navigator.clipboard.writeText(v); el.classList.add('ok'); setTimeout(() => el.classList.remove('ok'), 1200); toast('Nusxa olindi', 'ok'); }
+    catch (e) { toast('Nusxa olinmadi — qo\'lda belgilang', 'err'); }
+  },
+  renderData(a) {
+    const drivers = a.drivers || [], photos = this.collectPhotos(a), renew = a.app_type === 'renew';
+    const free = /cheklovsiz/i.test(a.duration || '');
+    const sec = (t, rows) => rows ? `<h4 class="kv-h">${t}</h4>${rows}` : '';
+    return `
+      <div class="adm-card">
+        <h3 class="adm-card-title">Ariza</h3>
+        ${this.kv('Turi', renew ? 'Eski polisni yangilash' : 'Yangi polis')}
+        ${this.kv('Muddat', fmtTerm(a.duration))}
+        ${this.kv('Narx', fmtSom(a.price || 0))}
+        ${a.ersp_premium ? this.kv('ERSP narxi', a.ersp_premium) : ''}
+        ${this.kv('ERSP shartnoma', a.ersp_contract_id, true)}
+        ${sec('Mashina', [
+          this.kv('Davlat raqami', this.appPlate(a), true),
+          this.kv('Texpasport', a.tex_seria, true),
+          this.kv('Eski polis', [a.old_policy_seria, a.old_policy_number].filter(Boolean).join(' '), true),
+          this.kv('Eski polis tugashi', a.old_policy_end ? fmtDay(a.old_policy_end) : ''),
+          this.kv('Mashina turi', this.vehicleName(a)),
+          this.kv('Hudud', a.region),
+          this.kv('Model', a.tex_model), this.kv('Yil', a.tex_year), this.kv('VIN', a.tex_vin, true),
+        ].join(''))}
+        ${sec('Egasi', this.kv('Pasport', a.owner_seria, true) + this.kv('JSHSHIR', a.owner_jshshir, true) + this.kv('STIR', a.tex_stir, true))}
+        ${sec('Haydovchilar', drivers.length ? drivers.map((d, i) => `<div class="kv-drv"><i>${i + 1}</i><div>
+            ${this.kv('Ism', d.name)}${this.kv('Pasport', d.seria, true)}${this.kv('JSHSHIR', d.jshshir, true)}${this.kv('Guvohnoma', d.license, true)}</div></div>`).join('')
+          : `<p class="muted-text">${free ? 'Cheklanmagan — istalgan odam haydaydi' : renew ? 'Eski polisdagi haydovchilar qoladi' : 'Kiritilmagan'}</p>`)}
+      </div>
+      ${photos.length ? `<div class="adm-card">
+        <h3 class="adm-card-title">Hujjat rasmlari</h3>
+        <div class="detail-photos">${photos.map(p => `<a href="${esc(p.url)}" target="_blank" rel="noopener" class="dp-thumb"><img src="${esc(p.url)}" alt="${esc(p.label)}" loading="lazy"><span>${esc(p.label)}</span></a>`).join('')}</div>
+      </div>` : ''}`;
   },
 
   collectPhotos(a) {
@@ -846,138 +815,49 @@ const Admin = {
     return out;
   },
 
-  renderActions(a, st) {
-    const id = a.id || a._id;
-    let html = '';
-
-    if (st === 'new' || st === 'in_review' || st === 'assigned') {
-      html += `<button class="btn btn-primary btn-block" onclick="Admin.approveApp()">${I.check} Tasdiqlash</button>`;
-      html += `<button class="btn btn-outline-danger btn-block" onclick="Admin.rejectApp()">${I.x} Rad etish</button>`;
+  // === BOSHQA AMALLAR — kamdan-kam kerak bo'ladiganlari yig'ilgan ===
+  renderMore(a, st) {
+    const b = (on, ic, lab, cls) => `<button class="btn ${cls || 'btn-ghost'} btn-block" onclick="Admin.${on}">${ic} ${lab}</button>`;
+    const early = ['new', 'in_review', 'assigned'].includes(st);
+    const srv = this._erspSt;
+    let h = '';
+    if (early) h += b('approveApp()', I.check, 'Tasdiqlandi deb belgilash');
+    if (st === 'payment_pending') h += b('openPaymentLink()', I.edit, "To'lov havolasini o'zgartirish");
+    if (st === 'completed' || st === 'policy_ready') h += b('openFinalize()', I.refresh, 'Polisni qayta yuklash');
+    if (srv && srv.configured && this.oneYear(a) && this.can('change_app_status') && (early || st === 'approved')) h += b('erspRun(true)', I.shieldCheck, 'Robot sinovi (saqlamaydi)');
+    if (a.ersp_screenshot && a.ersp_status !== 'error' && a.ersp_status !== 'created_no_links') h += b(`erspShot('${esc(a.ersp_screenshot)}')`, I.eye, 'Robot skrinshoti');
+    if (['approved', 'payment_pending', 'paid', 'policy_preparing', 'policy_ready'].includes(st)) {
+      h += b('openGross()', I.shieldCheck, a.gross_status === 'confirmed' ? "Gross'da qayta yozish" : "Gross portalida yozish");
+      if (a.gross_status === 'error' && a.gross_error) h += `<div class="gross-inline-err">${I.x} ${esc(a.gross_error)}</div>`;
+      else if (a.gross_status === 'confirmed' && a.gross_policy_number) h += `<div class="gross-inline-ok">${I.checkCircle} Gross polisi: ${esc(a.gross_policy_number)}</div>`;
     }
-    if (st === 'approved') {
-      html += `<button class="btn btn-primary btn-block" onclick="Admin.openPaymentLink()">${I.card} To'lov havolasi yuborish</button>`;
-    }
-    if (st === 'payment_pending') {
-      html += `<button class="btn btn-primary btn-block" onclick="Admin.markPaid()">${I.check} To'landi deb belgilash</button>`;
-      html += `<button class="btn btn-ghost btn-block" onclick="Admin.openPaymentLink()">${I.edit} To'lov havolasini o'zgartirish</button>`;
-    }
-    if (st === 'paid' || st === 'policy_preparing') {
-      html += `<button class="btn btn-primary btn-block" onclick="Admin.openFinalize()">${I.upload} Polisni yuklash (yakunlash)</button>`;
-    }
-    if (st === 'policy_ready') {
-      html += `<div class="action-done">${I.checkCircle} Polis tayyor — mijozga yuborildi</div>`;
-      html += `<button class="btn btn-ghost btn-block" onclick="Admin.openFinalize()">${I.refresh} Polisni qayta yuklash</button>`;
-    }
-    if (st === 'completed') {
-      html += `<div class="action-done">${I.checkCircle} Ariza yakunlandi</div>`;
-    }
-    if (st === 'rejected') {
-      html += `<div class="action-rejected">${I.x} Rad etilgan: ${esc(a.reject_reason||a.reason||'')}</div>`;
-    }
-
-    // Gross robot — polisni portalda rasmiylashtirish
-    if (['approved','payment_pending','paid','policy_preparing','policy_ready'].includes(st)) {
-      const gs = a.gross_status;
-      const label = gs === 'confirmed' ? "Gross'da qayta rasmiylashtirish" : "Gross'da rasmiylashtirish";
-      html += `<button class="btn btn-gross btn-block" onclick="Admin.openGross()">${I.shieldCheck} ${label}</button>`;
-      if (gs === 'error' && a.gross_error) {
-        html += `<div class="gross-inline-err">${I.x} ${esc(a.gross_error)}</div>`;
-      } else if (gs === 'confirmed' && a.gross_policy_number) {
-        html += `<div class="gross-inline-ok">${I.checkCircle} Gross polisi: ${esc(a.gross_policy_number)}</div>`;
-      }
-    }
-
-    // status o'zgartirish (qo'lda)
-    // Odatda yuqoridagi asosiy tugma yetarli — qo'lda o'zgartirish faqat kerak bo'lsa ochiladi
-    html += `<details class="status-change">
-      <summary>Boshqa holatga o'tkazish (qo'lda)</summary>
+    h += `<div class="field"><label for="stSelect">Holatni qo'lda o'zgartirish</label>
       <select class="inp" id="stSelect" onchange="Admin.changeStatus(this.value)">
-        ${Object.keys(STATUS_LABEL).filter(s=>s!=='pending').map(s=>
-          `<option value="${s}" ${s===st?'selected':''}>${STATUS_LABEL[s]}</option>`).join('')}
-      </select>
-    </details>`;
-    return html;
+        ${Object.keys(STATUS_LABEL).filter(s => s !== 'pending').map(s => `<option value="${s}" ${s === st ? 'selected' : ''}>${STATUS_LABEL[s]}</option>`).join('')}
+      </select></div>`;
+    if (early || st === 'approved') h += b('rejectApp()', I.x, 'Arizani rad etish', 'btn-outline-danger');
+    return h;
   },
 
-  // ============================================================
-  // ERSP robot (online.myinsurance.uz) — shartnomani portalda avtomatik yaratish
-  // Robot serverda ishlaydi (login/parol faqat u yerda); bu yerda faqat boshqaruv va natija ko'rinadi.
-  // ============================================================
-  erspVisible(a, st) {
-    if (!this.can('change_app_status')) return false;
-    return !!a.ersp_status || ['new', 'in_review', 'assigned', 'approved', 'payment_pending'].includes(st);
-  },
-  erspLoad() {
-    // Server rejimi (sozlanganmi / sinov / haqiqiy) — har safar yangi o'qiladi, so'ng blok qayta chiziladi
-    AdminAPI.erspStatus().then((s) => {
-      this._erspSt = s;
-      const box = document.getElementById('erspBox');
-      if (box && this.curApp) box.innerHTML = this.renderErsp(this.curApp, this.curApp.status || 'new', s);
-    }).catch(() => {});
-  },
-  renderErsp(a, st, srv) {
-    const cid = a.ersp_contract_id;
-    const ES = {
-      dry_run_ok:             ['ok',   "Sinov o'tdi — shartnoma yaratilmadi"],
-      dry_run_price_mismatch: ['warn', "Sinovda narx ariza narxiga mos kelmadi"],
-      created:                ['ok',   'Shartnoma yaratildi'],
-      created_no_links:       ['err',  "Shartnoma yaratildi, to'lov havolasi olinmadi"],
-      error:                  ['err',  'Xato'],
-      price_confirm:          ['warn', 'Mijozdan narx roziligi kutilmoqda'],
-      price_accepted:         ['ok',   'Mijoz yangi narxga rozi'],
-      price_declined:         ['err',  'Mijoz yangi narxni rad etdi'],
-    };
-    const [cls, label] = ES[a.ersp_status] || ['', 'Hali yuborilmagan'];
-    const oneYear = /^\s*1\s*yil/i.test(String(a.duration || ''));
-
-    let banner = '';
-    if (!srv) banner = `<div class="ersp-mode">Holat tekshirilmoqda…</div>`;
-    else if (!srv.configured) banner = `<div class="ersp-mode warn">ERSP sozlanmagan — Railway'da <b>ERSP_USER</b> va <b>ERSP_PASS</b> kiritilmagan.</div>`;
-    else if (srv.dryRun) banner = `<div class="ersp-mode">Sinov rejimi: robot hamma narsani tekshiradi, lekin <b>shartnomani saqlamaydi</b>.</div>`;
-    else banner = `<div class="ersp-mode live">Haqiqiy rejim: shartnoma ERSP da yaratiladi va mijozga to'lov havolasi yuboriladi.</div>`;
-    if (srv && srv.auto) banner += `<div class="ersp-mode">Avto-rejim yoqilgan: tizimga kirgan mijozning arizasi o'zi yuboriladi.</div>`;
-
-    const rows = [];
-    rows.push(`<div class="ersp-row"><span>Holat</span><b class="ersp-pill ${cls}">${esc(label)}</b></div>`);
-    if (cid) rows.push(`<div class="ersp-row"><span>Shartnoma ID</span><b>${esc(String(cid))}</b></div>`);
-    if (a.ersp_premium) rows.push(`<div class="ersp-row"><span>ERSP narxi</span><b>${esc(String(a.ersp_premium))}</b></div>`);
-    const links = a.ersp_links || {};
-    const linkHtml = Object.keys(links).map((k) => /^https:\/\//.test(links[k])
-      ? `<a class="btn btn-ghost btn-sm" href="${esc(links[k])}" target="_blank" rel="noopener">${esc(k === 'payme' ? 'Payme' : k === 'click' ? 'Click' : k)}</a>` : '').join('');
-    if (linkHtml) rows.push(`<div class="ersp-row"><span>To'lov havolalari</span><div class="ersp-links">${linkHtml}</div></div>`);
-    if (a.ersp_status === 'created_no_links') {
-      rows.push(`<div class="ersp-note err">Mijozga havola yuborilmadi. Shartnoma allaqachon yaratilgan — <b>qayta bosmang</b>, to'lov havolasini ERSP portalidan qo'lda oling.</div>`);
-    } else if (a.ersp_error) {
-      rows.push(`<div class="ersp-note err">${esc(String(a.ersp_error))}</div>`);
-    }
-    if (a.ersp_screenshot) rows.push(`<div class="ersp-row"><span>Robot skrinshoti</span><button class="btn btn-ghost btn-sm" onclick="Admin.erspShot('${esc(a.ersp_screenshot)}')">Ko'rish</button></div>`);
-    if (!oneYear) rows.push(`<div class="ersp-note">Robot hozircha faqat <b>1 yillik</b> polis uchun (bu arizada: ${esc(String(a.duration || '-'))}) — qo'lda rasmiylashtiring.</div>`);
-
-    // Tugmalar: sinov rejimida faqat "Sinov"; haqiqiy rejimda ikkalasi. Shartnoma bor bo'lsa — qayta yaratish yo'q.
-    const ready = !!(srv && srv.configured) && oneYear;
-    const dis = ready ? '' : 'disabled';
-    let btns = `<button class="btn btn-ghost btn-block" id="erspDry" ${dis} onclick="Admin.erspRun(true)">${I.shieldCheck} Sinov — saqlamasdan tekshirish</button>`;
-    if (srv && !srv.dryRun && !cid) {
-      btns += `<button class="btn btn-gross btn-block" id="erspReal" ${dis} onclick="Admin.erspRun(false)">${I.upload} ERSP ga yozish (shartnoma yaratish)</button>`;
-    }
-    return `${banner}<div class="ersp-rows">${rows.join('')}</div><div class="ersp-btns">${btns}</div><div id="erspWait"></div>`;
-  },
+  // ERSP robot (online.myinsurance.uz): login/parol faqat serverda, bu yerda ishga tushirish va natija
   async erspRun(dry) {
     const id = this.curAppId;
+    if (this._erspRun) return toast('Robot hozir band — natijani kuting', 'err');
     if (!dry && !confirm("ERSP da HAQIQIY shartnoma yaratiladi va mijozga to'lov havolasi yuboriladi.\n\nDavom etasizmi?")) return;
-    const wait = document.getElementById('erspWait');
-    document.querySelectorAll('#erspBox .ersp-btns button').forEach((b) => { b.disabled = true; });
-    if (wait) wait.innerHTML = `<div class="ersp-wait"><span class="spinner dark"></span><span>Robot ERSP da ishlayapti… (1–2 daqiqa, sahifani yopmang)</span></div>`;
+    this._erspRun = id;
+    if (this.curApp) this.paintDetail(this.curApp);
     try {
       const r = await AdminAPI.erspCreate(id, dry);
       if (r.busy) toast(r.error, 'err');
       else if (r.partial) toast(r.error, 'err');
+      else if (r.priceOffer) toast('Narx boshqacha chiqdi — mijozdan rozilik so\'raldi', 'ok');
       else if (!r.ok) toast(r.error || 'ERSP xatosi', 'err');
       else if (r.dryRun) toast(r.priceOk === false ? 'Sinov o\'tdi, lekin narx ariza narxiga mos kelmadi' : `Sinov o'tdi${r.premium ? ' — narx ' + r.premium : ''}`, r.priceOk === false ? 'err' : 'ok');
       else toast(r.duplicate ? 'Shartnoma allaqachon yaratilgan' : "Shartnoma yaratildi, mijozga to'lov havolasi yuborildi", 'ok');
     } catch (e) {
       toast(e.message, 'err');
     }
+    this._erspRun = null;
     if (this.curAppId === id && location.hash === `#/app/${id}`) this.viewAppDetail(id);
   },
   // Skrinshotda mijoz pasport ma'lumotlari ko'rinadi — shuning uchun u faqat admin tokeni bilan olinadi
@@ -1359,19 +1239,18 @@ const Admin = {
         <h1 class="adm-h1">Ish haqi${data.period ? ` — ${esc(data.period)}` : ''}</h1>
         ${myBonus && !isHead ? `
         <div class="stat-grid">
-          ${this.statCard(I.wallet, 'Joriy oy', fmtSom(myBonus.total||myBonus.amount||0), 'var(--green-600)', 'var(--green-50)')}
-          ${this.statCard(I.checkCircle, 'Yakunlangan', (myBonus.completed_count||myBonus.count||0)+' ta', '#1E40AF', '#DBEAFE')}
-          ${this.statCard(I.trophy, 'Bonus', fmtSom(myBonus.bonus||0), 'var(--gold)', 'var(--gold-l)')}
+          ${this.statCard('Joriy oy', fmtSom(myBonus.total||myBonus.amount||0))}
+          ${this.statCard('Yakunlangan', (myBonus.completed_count||myBonus.count||0)+' ta')}
+          ${this.statCard('Bonus', fmtSom(myBonus.bonus||0))}
         </div>` : ''}
         ${isHead ? `
         <div class="stat-grid">
-          ${this.statCard(I.wallet, 'Jami hisoblangan', fmtSom(data.totals?.total_payroll||0), 'var(--green-600)', 'var(--green-50)')}
-          ${this.statCard(I.bell, "To'lanmagan", fmtSom(data.totals?.total_unpaid||0), '#B91C1C', '#FEE2E2')}
+          ${this.statCard('Jami hisoblangan', fmtSom(data.totals?.total_payroll||0))}
+          ${this.statCard("To'lanmagan", fmtSom(data.totals?.total_unpaid||0))}
         </div>` : ''}
         ${this.renderPayrollTable(data, isHead)}
         ${isHead && this._bonusRateCfg ? this.renderBonusRatesCard(this._bonusRateCfg) : ''}`;
       this.root.innerHTML = this.shell('payroll', content);
-      this.animateCounts();
     } catch (e) {
       this.root.innerHTML = this.shell('payroll', this.errorBlock(e.message));
     }
@@ -1390,7 +1269,7 @@ const Admin = {
       <div class="bonus-rates-grid">
         <div class="brg-row brg-head"><span></span>${ROLES.map(([,l])=>`<span>${l}</span>`).join('')}</div>
         ${ZONES.map(([key,label]) => `
-        <div class="brg-row">
+        <div class="brg-row${key.startsWith('tsh_') ? ' off' : ''}">
           <span class="brg-lab">${label}</span>
           ${ROLES.map(([rk]) => `<input class="inp" id="bcr_${key}_${rk}" inputmode="numeric" value="${(cfg[key]&&cfg[key][rk])||0}">`).join('')}
         </div>`).join('')}
@@ -1582,90 +1461,6 @@ const Admin = {
     catch (e) { toast(e.message, 'err'); }
   },
 
-  // ============================================================
-  // TO'LOV USULLARI
-  // ============================================================
-  async viewPayMethods() {
-    document.body.className = 'admin-body';
-    this.root.innerHTML = this.shell('paymethods', `
-      <div class="adm-apps-head">
-        <h1 class="adm-h1">To'lov usullari</h1>
-        <button class="btn btn-primary btn-sm" onclick="Admin.openPayMethodForm()">${I.plus} Qo'shish</button>
-      </div>
-      <div id="pmList">${this.loadingBlock()}</div>`);
-    try {
-      const r = await AdminAPI.payMethods();
-      const list = r.items || (Array.isArray(r)?r:[]);
-      const box = document.getElementById('pmList');
-      if (!list.length) { box.innerHTML = this.emptyBlock(I.card, 'To\'lov usullari yo\'q', 'Birinchisini qo\'shing'); return; }
-      box.innerHTML = `<div class="pm-grid">${list.map(m=>this.pmCard(m)).join('')}</div>`;
-    } catch (e) {
-      setHTML('pmList', this.errorBlock(e.message));
-    }
-  },
-  pmCard(m) {
-    return `
-      <div class="pm-card" style="--pm-bg:${m.bg_color||'#E1F5EE'};--pm-fg:${m.color||'#0F6E56'}">
-        <div class="pm-icon">${esc(m.icon||'💳')}</div>
-        <div class="pm-body">
-          <b>${esc(m.name)}</b>
-          <span>${esc(m.code)}${m.type?' · '+esc(m.type):''}</span>
-          ${m.payment_link?`<span class="pm-link">${esc(m.payment_link)}</span>`:''}
-        </div>
-        <div class="pm-side">
-          <span class="pm-active ${m.is_active!==false?'on':'off'}">${m.is_active!==false?'Faol':'O\'chiq'}</span>
-          <div class="pm-actions">
-            <button class="icon-btn" onclick='Admin.openPayMethodForm(${JSON.stringify(m).replace(/'/g,"&#39;")})'>${I.edit}</button>
-            <button class="icon-btn danger" onclick="Admin.deletePayMethod('${m.id||m._id}')">${I.x}</button>
-          </div>
-        </div>
-      </div>`;
-  },
-  openPayMethodForm(m) {
-    const edit = !!m;
-    m = m || {};
-    showModal(`
-      <h3 class="modal-title">${edit?'To\'lov usulini tahrirlash':'Yangi to\'lov usuli'}</h3>
-      <div class="field-row">
-        <div class="field"><label>Kod</label>
-          <input class="inp" id="pm_code" value="${esc(m.code||'')}" placeholder="payme" ${edit?'disabled':''}></div>
-        <div class="field"><label>Ikona (emoji)</label>
-          <input class="inp" id="pm_icon" value="${esc(m.icon||'💳')}" placeholder="💳"></div>
-      </div>
-      <div class="field"><label>Nomi</label>
-        <input class="inp" id="pm_name" value="${esc(m.name||'')}" placeholder="Payme"></div>
-      <div class="field"><label>To'lov havolasi (ixtiyoriy)</label>
-        <input class="inp" id="pm_link" value="${esc(m.payment_link||'')}" placeholder="https://payme.uz/..."></div>
-      <div class="field"><label>Izoh (ixtiyoriy)</label>
-        <input class="inp" id="pm_desc" value="${esc(m.description||'')}" placeholder="Tavsif"></div>
-      <div class="modal-actions">
-        <button class="btn btn-ghost" onclick="closeModal()">Bekor</button>
-        <button class="btn btn-primary" id="pmBtn" onclick="Admin.savePayMethod('${edit?(m.id||m._id):''}')">Saqlash</button>
-      </div>`);
-  },
-  async savePayMethod(id) {
-    const code = document.getElementById('pm_code').value.trim();
-    const name = document.getElementById('pm_name').value.trim();
-    const icon = document.getElementById('pm_icon').value.trim() || '💳';
-    const payment_link = document.getElementById('pm_link').value.trim();
-    const description = document.getElementById('pm_desc').value.trim();
-    if (!name) return toast('Nomini kiriting', 'err');
-    const btn = document.getElementById('pmBtn');
-    setLoading(btn, true);
-    try {
-      if (id) await AdminAPI.payMethodUpdate(id, { name, icon, payment_link, description });
-      else {
-        if (!code) { setLoading(btn,false); return toast('Kod kiriting', 'err'); }
-        await AdminAPI.payMethodCreate({ code, name, icon, payment_link, description });
-      }
-      closeModal(); toast('Saqlandi', 'ok'); this.viewPayMethods();
-    } catch (e) { setLoading(btn, false); toast(e.message, 'err'); }
-  },
-  async deletePayMethod(id) {
-    if (!confirm('To\'lov usulini o\'chirasizmi?')) return;
-    try { await AdminAPI.payMethodDelete(id); toast('O\'chirildi', 'ok'); this.viewPayMethods(); }
-    catch (e) { toast(e.message, 'err'); }
-  },
 
   // ============================================================
   // SOZLAMALAR
@@ -1766,11 +1561,10 @@ const Admin = {
       const twofa = s.admin_2fa_enabled === true;
       this._backups = backups.items || [];
       const pendingReviews = (reviews.items || []).filter(r => r.status === 'pending');
-      const content = `
-        <h1 class="adm-h1">Sozlamalar</h1>
+      const content = `<h1 class="adm-h1">Sozlamalar</h1>` + this.tabs('settings', [['work', 'Ish tartibi'], ['cli', 'Mijozlar'], ['sec', 'Xavfsizlik']], `
 
         ${this.admin && this.admin.role === 'head' ? `
-        <div class="adm-card setting-card" style="max-width:600px">
+        <div class="adm-card setting-card" data-g="sec">
           <div class="setting-row">
             <div class="setting-txt">
               <h3><span class="ic-i">${I.lock}</span> Ikki bosqichli kirish (2FA)</h3>
@@ -1782,7 +1576,7 @@ const Admin = {
           </div>
         </div>
 
-        <div class="adm-card setting-card" style="max-width:600px">
+        <div class="adm-card setting-card" data-g="sec">
           <div class="setting-row">
             <div class="setting-txt">
               <h3><span class="ic-i">${I.archive}</span> Hujjatlarni avtomatik o'chirish</h3>
@@ -1796,7 +1590,7 @@ const Admin = {
           <button class="btn btn-primary btn-sm" style="margin-top:10px" onclick="Admin.saveDocRetention()">Saqlash</button>
         </div>` : ''}
 
-        <div class="adm-card setting-card" style="max-width:600px">
+        <div class="adm-card setting-card" data-g="work">
           <div class="setting-row">
             <div class="setting-txt">
               <h3>Haydovchilik guvohnomasini so'rash</h3>
@@ -1808,7 +1602,7 @@ const Admin = {
           </div>
         </div>
 
-        <div class="adm-card setting-card" style="max-width:600px">
+        <div class="adm-card setting-card" data-g="work">
           <div class="setting-row">
             <div class="setting-txt">
               <h3>Texnik ish rejimi</h3>
@@ -1818,13 +1612,10 @@ const Admin = {
               <span class="toggle-knob"></span>
             </button>
           </div>
-          <div class="field" style="margin-top:14px">
-            <label>Texnik xizmat xabari</label>
-            <input class="inp" id="maintMsg" value="${esc(s.maintenance_message||'')}" placeholder="Ilova vaqtincha texnik xizmatda...">
-          </div>
+          <details class="mini"><summary>Texnik xizmat xabari</summary><input class="inp" id="maintMsg" value="${esc(s.maintenance_message||'')}" placeholder="Ilova vaqtincha texnik xizmatda..."></details>
         </div>
 
-        <div class="adm-card setting-card" style="max-width:600px">
+        <div class="adm-card setting-card" data-g="work">
           <div class="setting-row">
             <div class="setting-txt">
               <h3>Ish vaqti jadvali</h3>
@@ -1854,7 +1645,7 @@ const Admin = {
           </div>
         </div>
 
-        <div class="adm-card setting-card" style="max-width:600px">
+        <div class="adm-card setting-card" data-g="work">
           <div class="setting-row">
             <div class="setting-txt">
               <h3>Polisni yangilash</h3>
@@ -1864,13 +1655,10 @@ const Admin = {
               <span class="toggle-knob"></span>
             </button>
           </div>
-          <div class="field" style="margin-top:14px">
-            <label>O'chirilgan holatdagi xabar</label>
-            <input class="inp" id="renewMsg" value="${esc(s.renewal_disabled_message||'')}" placeholder="Yangilash vaqtincha mavjud emas">
-          </div>
+          <details class="mini"><summary>O'chirilgan holatdagi xabar</summary><input class="inp" id="renewMsg" value="${esc(s.renewal_disabled_message||'')}" placeholder="Yangilash vaqtincha mavjud emas"></details>
         </div>
 
-        <div class="adm-card setting-card" style="max-width:600px">
+        <div class="adm-card setting-card" data-g="cli">
           <div class="setting-txt" style="margin-bottom:12px">
             <h3>Yordam — Telegram havolasi</h3>
             <p>Mijoz "Yordam" bo'limida shu Telegram orqali murojaat qiladi (masalan, https://t.me/online_sugurtambot)</p>
@@ -1882,7 +1670,7 @@ const Admin = {
           <button class="btn btn-primary btn-sm" style="margin-top:12px" onclick="Admin.saveSupportTg()">Saqlash</button>
         </div>
 
-        <div class="adm-card setting-card" style="max-width:600px">
+        <div class="adm-card setting-card" data-g="cli">
           <div class="setting-txt" style="margin-bottom:12px">
             <h3>Yangi sharhlar (tasdiqlash kutmoqda) ${pendingReviews.length ? `<span class="flag-badge">${pendingReviews.length}</span>` : ''}</h3>
             <p>Mijozlar polis tayyor bo'lgach avtomatik so'ralgan sharhlar. Tasdiqlansa, pastdagi ro'yxatga qo'shiladi.</p>
@@ -1890,7 +1678,7 @@ const Admin = {
           <div id="pendingReviewsList">${this.renderPendingReviews(pendingReviews)}</div>
         </div>
 
-        <div class="adm-card setting-card" style="max-width:600px">
+        <div class="adm-card setting-card" data-g="cli">
           <div class="setting-txt" style="margin-bottom:12px">
             <h3>Mijoz sharhlari (saytda ko'rinadi)</h3>
             <p>Faqat haqiqiy mijozlardan olingan sharhlarni qo'shing — bosh sahifada ishonch bloki sifatida chiqadi</p>
@@ -1900,14 +1688,14 @@ const Admin = {
           <button class="btn btn-primary btn-sm" style="margin-top:10px" onclick="Admin.saveTestimonials()">Saqlash</button>
         </div>
 
-        <div class="adm-card setting-card" style="max-width:600px">
+        <div class="adm-card setting-card" data-g="sec">
           <div class="setting-txt" style="margin-bottom:12px">
             <h3>Zaxira nusxa (backup)</h3>
             <p>Ma'lumotlar bazasi har kuni avtomatik serverning o'z diskiga saqlanadi (oxirgi 14 kun). Tashqi joyga (kompyuteringizga) saqlab qo'yish uchun quyidagidan yuklab oling.</p>
           </div>
           <button class="btn btn-outline btn-sm" id="bkRunBtn" onclick="Admin.backupRun()">${I.refresh} Hozir zaxira olish</button>
           <div id="bkList" style="margin-top:14px">${this.renderBackupList()}</div>
-        </div>`;
+        </div>`);
       this.root.innerHTML = this.shell('settings', content);
     } catch (e) {
       this.root.innerHTML = this.shell('settings', this.errorBlock(e.message));
@@ -2125,7 +1913,7 @@ const Admin = {
       this._sameRates = sameRates;
       const rateRow = (table, prefix) => ([key, lab]) => {
         const r = (table && table[key]) || { mode:'percent', value:0 };
-        return `<div class="bonus-rate-row${isBsh(key) ? ' brr-bsh' : ''}">
+        return `<div class="bonus-rate-row${isBsh(key) ? ' brr-bsh' : ' brr-tsh'}">
           <span class="brr-lab">${zoneLab(key, lab)}</span>
           <select class="inp brr-mode" id="${prefix}mode_${key}">
             <option value="percent" ${r.mode==='percent'?'selected':''}>Foiz %</option>
@@ -2136,16 +1924,15 @@ const Admin = {
       };
       const limitRow = ([key, lab]) => {
         const v = (cfg.link_limits && cfg.link_limits[key]) || 0;
-        return `<div class="bonus-limit-row${isBsh(key) ? ' brr-bsh' : ''}">
+        return `<div class="bonus-limit-row${isBsh(key) ? ' brr-bsh' : ' brr-tsh'}">
           <span class="brr-lab">${zoneLab(key, lab)}</span>
           <input class="inp" id="rlimit_${key}" inputmode="numeric" value="${v}" placeholder="0 = cheklovsiz">
         </div>`;
       };
 
-      const content = `
-        <h1 class="adm-h1">Bonuslar (referral)</h1>
+      const content = `<h1 class="adm-h1">Mijoz bonuslari</h1>` + this.tabs('bonus', [['pay', "To'lash"], ['rates', 'Stavkalar'], ['tier', 'Darajalar']], `
 
-        <div class="adm-card setting-card" style="max-width:640px">
+        <div class="adm-card setting-card" data-g="rates" style="max-width:640px">
           <div class="setting-row">
             <div class="setting-txt"><h3>Bonus tizimi</h3><p>Mijoz do'stiga sug'urta qildirsa bonus oladi</p></div>
             <button class="toggle ${cfg.enabled?'on':''}" id="tgBonus" onclick="Admin.bonusToggle('enabled',${!cfg.enabled})"><span class="toggle-knob"></span></button>
@@ -2160,7 +1947,7 @@ const Admin = {
           </div>
         </div>
 
-        <div id="bonusCfg" class="${sameRates ? 'same-rates' : ''}">
+        <div data-g="rates" id="bonusCfg" class="${sameRates ? 'same-rates' : ''}">
         <div class="adm-card setting-card" style="max-width:640px">
           <div class="setting-row">
             <div class="setting-txt"><h3>Viloyatlar uchun ham Toshkent stavkalari</h3><p>Yoqilsa har bir jadvalda faqat bitta ro'yxat qoladi — saqlanganda viloyatga ham shu qiymatlar yoziladi</p></div>
@@ -2220,7 +2007,7 @@ const Admin = {
         </div>
 
         </div>
-        <div class="adm-card" style="max-width:640px">
+        <div class="adm-card" data-g="pay">
           <div class="adm-card-title-row">
             <h3 class="adm-card-title">To'lanadigan bonuslar (<span id="bonusOvCount">${ov.items.length}</span>)</h3>
             <div style="display:flex;align-items:center;gap:10px">
@@ -2234,7 +2021,7 @@ const Admin = {
           <div class="bonus-list" id="bonusOvList">${this.renderBonusOvRows(ov.items)}</div>
         </div>
 
-        <div class="adm-card setting-card" style="max-width:640px">
+        <div class="adm-card setting-card" data-g="tier">
           <h3 class="adm-card-title"><span class="ic-i">${I.levels}</span> Darajalar tizimi (viloyat oboroti bo'yicha)</h3>
           <p style="color:var(--ink-2);font-size:13px;margin-bottom:12px">Mijoz darajasi u keltirgan <b>viloyat</b> oboroti bo'yicha ko'tariladi (Toshkent hisobga <b>olinmaydi</b>; taklif havolasi + do'stiga to'g'ridan-to'g'ri qilingan sug'urta <b>birga</b>). Har bir daraja uchun kerakli oborot va shu darajaga birinchi marta erishilganda beriladigan bonusni belgilang (so'm).</p>
           <div class="tier-cfg-head"><span>Daraja</span><span>Kerakli oborot</span><span>Daraja bonusi</span></div>
@@ -2247,10 +2034,10 @@ const Admin = {
           <button class="btn btn-primary" style="margin-top:12px" onclick="Admin.saveTiers()">Saqlash</button>
         </div>
 
-        <div class="adm-card" style="max-width:640px">
+        <div class="adm-card" data-g="tier">
           <h3 class="adm-card-title"><span class="ic-i">${I.trophy}</span> Reyting (viloyat oboroti bo'yicha)</h3>
           <div class="bonus-list" id="bonusRtList">${this.renderBonusRtRows(rt.items)}</div>
-        </div>`;
+        </div>`);
       this.root.innerHTML = this.shell('bonus', content);
     } catch (e) {
       this.root.innerHTML = this.shell('bonus', this.errorBlock(e.message));
@@ -2506,11 +2293,7 @@ const Admin = {
           <div class="aph-av">${initials(a.full_name||a.username)}</div>
           <div><b>${esc(a.full_name||a.username)}</b><span>${this.roleLabel(a.role)}</span></div>
         </div>
-        <div class="detail-rows" style="margin-top:16px">
-          <div class="dr"><span>Login</span><b>${esc(a.username)}</b></div>
-          <div class="dr"><span>Rol</span><b>${this.roleLabel(a.role)}</b></div>
-          <div class="dr"><span>Holat</span><b>${a.account_status==='active'?'Faol':a.account_status||'—'}</b></div>
-        </div>
+        <div style="margin-top:16px">${this.kv('Login', a.username)}${this.kv('Lavozim', this.roleLabel(a.role))}</div>
         <button class="btn btn-ghost btn-block btn-danger" style="margin-top:20px" onclick="Admin.logout()">${I.logout} Chiqish</button>
       </div>`;
     this.root.innerHTML = this.shell('profile', content);

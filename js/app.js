@@ -181,7 +181,7 @@ const App = {
       const io = await loadSocketIO();
       const socket = io(SOCKET, { transports: ['websocket', 'polling'] });
       this._socket = socket;
-      socket.on('connect', () => socket.emit('join_client', this.user.phone));
+      socket.on('connect', () => socket.emit('join_client', this.user.phone, clientToken()));
 
       socket.on('status_updated', (d) => {
         playNotifSound();
