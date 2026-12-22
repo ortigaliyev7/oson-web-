@@ -1081,7 +1081,7 @@ const App = {
   appListItem(a) {
     const st = a.status || 'new';
     const vehicleName = (VEHICLES.find(v=>v.id===a.vehicle)||{}).name || a.vehicle || '';
-    const title = a.tex_plate ? fmtPlate(a.tex_plate) : (a.app_number || ('#' + String(a.id||'').slice(-5)));
+    const title = a.tex_plate ? plateTag(a.tex_plate, true) : esc(String(a.app_number || ('#' + String(a.id||'').slice(-5))));
     const exp = policyExpiry(a);
     let sub;
     if ((st === 'policy_ready' || st === 'completed') && exp) {
@@ -1091,9 +1091,9 @@ const App = {
     }
     return `
       <button class="ch-row" onclick="App.go('/status/${a.id}')">
-        <span class="ch-row-chip">${a.vehicle==='yuk'?I.truck:I.car}</span>
+        <span class="ch-row-chip v-${a.vehicle==='yuk'?'yuk':'yengil'}">${a.vehicle==='yuk'?I.truck:I.car}</span>
         <span class="ch-row-b">
-          <span class="ch-row-t">${esc(String(title))}</span>
+          <span class="ch-row-t">${title}</span>
           <span class="ch-row-s">${esc(a.tex_model || vehicleName)} · ${esc(sub)}</span>
           <span class="ch-row-st">${statusBadge(st)}</span>
         </span>

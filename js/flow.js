@@ -420,7 +420,7 @@ Object.assign(App, {
     this.saveDraft();
     const [term, cov] = d.duration.match(/^(.*) (\S+)$/).slice(1);
     const seg = (name, items, cur) => `<div class="seg" role="group">${items.map(([v, lab, sub, ic]) =>
-      `<button class="${cur === v ? 'on' : ''}" aria-pressed="${cur === v}" onclick="App.pickPlan('${name}','${v}')">${ic || ''}<b>${tt(lab)}</b>${sub ? `<i>${tt(sub)}</i>` : ''}</button>`).join('')}</div>`;
+      `<button class="v-${v.replace(/\s/g, '')}${cur === v ? ' on' : ''}" aria-pressed="${cur === v}" onclick="App.pickPlan('${name}','${v}')">${ic || ''}<b>${tt(lab)}</b>${sub ? `<i>${tt(sub)}</i>` : ''}</button>`).join('')}</div>`;
     this.root.innerHTML = this.flowHeader('duration', 'Qanday polis kerak?') + `
       <div class="q-lab">${tt('Kim haydaydi?')}</div>
       ${seg('cov', [['cheklovli', 'Aniq haydovchilar', '5 kishigacha, arzonroq'], ['cheklovsiz', 'Istalgan odam', 'Haydovchi cheklanmaydi']], cov)}
