@@ -104,7 +104,7 @@ const AdminAPI = {
   me:    () => req('/auth/me', { token: adminToken() }),
   setWorkStatus: (status) => req('/auth/work-status', { method:'PATCH', body:{ status }, token: adminToken() }),
 
-  allApps:  () => req('/apps', { token: adminToken() }),
+  allApps:  () => req('/apps?limit=5000', { token: adminToken(), timeout: 30000 }),
   appDetail:(id) => req(`/apps/${id}`, { token: adminToken() }),
   approve:  (id) => req(`/apps/${id}/approve`, { method:'POST', token: adminToken() }),
   reject:   (id, reason) => req(`/apps/${id}/reject`, { method:'POST', body:{ reason }, token: adminToken() }),
@@ -135,12 +135,6 @@ const AdminAPI = {
   // --- Xodim bonus stavkalari (hudud x avto) ---
   bonusRatesConfig:    () => req('/payroll/commission-config', { token: adminToken() }),
   bonusRatesSave:      (config) => req('/payroll/commission-config', { method:'PUT', body:{ config }, token: adminToken() }),
-
-  // --- To'lov usullari ---
-  payMethods:      () => req('/payment-methods/admin', { token: adminToken() }),
-  payMethodCreate: (data) => req('/payment-methods', { method:'POST', body:data, token: adminToken() }),
-  payMethodUpdate: (id, data) => req(`/payment-methods/${id}`, { method:'PATCH', body:data, token: adminToken() }),
-  payMethodDelete: (id) => req(`/payment-methods/${id}`, { method:'DELETE', token: adminToken() }),
 
   // --- Referral bonus (admin) ---
   refConfig:     () => req('/referral/admin/config', { token: adminToken() }),
