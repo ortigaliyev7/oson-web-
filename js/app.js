@@ -1279,9 +1279,9 @@ const App = {
             ${ROWS.map(([ic, lab], i) => `<div class="live-row ${i + 1 < step ? 'ok' : i + 1 === step ? 'on' : ''}"><span class="live-ic">${ic}</span><span class="live-l"><b>${lab}</b><i></i></span><span class="live-ok">${I.check}</span></div>`).join('')}
           </div>
         </div>
-        ${this.tasbeh()}
         <p class="live-tip" id="liveTip">${TIPS[0]}</p>
-      </section>`;
+      </section>
+      ${this.tasbeh()}`;
   },
   liveStep(n) {
     document.querySelectorAll('#liveDoc .live-row').forEach((el, i) => {
@@ -1289,23 +1289,70 @@ const App = {
       el.classList.toggle('on', i + 1 === +n);
     });
   },
-  // Tasbeh: donalar o'zi sekin suriladi, bosilsa har bosishda bittadan o'tadi
+  // Mashinali tasbeh: har bosishda navbatdagi mashina yo'ldan o'tadi, har 33-mashina oltin. Yozuvsiz.
   tasbeh() {
-    const loop = 'M42 176C18 150 8 112 8 76 8 34 22 10 42 10s34 24 34 66c0 36-10 74-34 100Z';
-    return `<button type="button" class="tsb auto" onclick="App.tasbehTap(this)" aria-label="${tt('Tasbeh')}">
-      <svg viewBox="0 0 84 236" aria-hidden="true">
-        <path class="tsb-ip" d="${loop}"/>
-        <path class="tsb-d" d="${loop}" pathLength="330"/><path class="tsb-n" d="${loop}" pathLength="330"/>
-        <circle class="tsb-i" cx="42" cy="180" r="8"/><rect class="tsb-i" x="38.5" y="187" width="7" height="14" rx="3.5"/>
-        <path class="tsb-p" d="M42 201v28M42 201c-2 10-5 18-8 26M42 201c2 10 5 18 8 26"/>
-      </svg></button>`;
+    setTimeout(() => this.tasbehInit(), 0);
+    return `<div class="tsb" id="tsb">
+      <button type="button" class="tsb-tap" aria-label="${tt('Tasbeh')}">
+        <b class="tsb-n" data-raw></b>
+        <svg viewBox="0 0 360 150" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+          <path class="tsb-hill" d="M-60 150V92Q10 40 90 84T230 66T420 96V150Z"/>
+          <path class="tsb-road" d="M-90 182Q180 6 450 182"/><path class="tsb-dash" d="M-90 182Q180 6 450 182"/>
+          <g id="tsbCars"></g>
+        </svg>
+      </button>
+      <button type="button" class="tsb-rst" aria-label="${tt('Qaytadan')}">${I.refresh}</button>
+    </div>`;
   },
-  tasbehTap(el) {
-    el.classList.remove('auto');
-    const n = (+el.dataset.n || 0) + 1;
-    el.dataset.n = n;
-    el.style.setProperty('--n', -10 * n);
-    try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) { /* tebranish ixtiyoriy */ }
+  tasbehInit() {
+    const box = document.getElementById('tsb');
+    if (!box || box.dataset.on) return;
+    box.dataset.on = 1;
+    const COLORS = ['#22A67F', '#3E82F0', '#E8674A', '#EDEFF3', '#8C6BEB'], SLOTS = 9;
+    const cars = document.getElementById('tsbCars'), num = box.querySelector('.tsb-n');
+    let n = 0;
+    try { n = Math.max(0, parseInt(localStorage.getItem('oson_tasbeh'), 10) || 0); } catch (e) { /* xotira yopiq bo'lsa 0 dan */ }
+    const car = '<path class="b" d="M-27 5V-3q0-4 4-5l8-1 7-8q2-2 5-2H8q3 0 5 2l7 8 5 1q4 1 4 5v8q0 2-2 2h-52q-2 0-2-2Z"/><path class="w" d="M-12-9l5-6q1-1 2-1h4v7ZM2-9v-7h5q2 0 3 1l5 6Z"/><path class="l" d="M25-4h4v4h-3q-1 0-1-1Z"/>'
+      + [-15, 15].map(x => `<g transform="translate(${x} 7)"><g class="r"><circle r="6.5" fill="#0D1320"/><circle r="3" fill="#C9D1DE"/><path d="M0-3V3" stroke="#5B6679" stroke-width="1.4"/></g></g>`).join('');
+    cars.innerHTML = Array.from({ length: SLOTS }, () => `<g>${car}</g>`).join('');
+    // Yo'l yoyi: y(x) — SVG dagi egri chiziqning o'zi (t = (x+90)/540)
+    const yOf = x => { const t = (x + 90) / 540; return 182 * (1 - t) * (1 - t) + 12 * t * (1 - t) + 182 * t * t; };
+    // u <= 0: navbatda; 0..1: yo'lni kesib o'tyapti; u >= 1: o'tib ketgan
+    const xOf = u => (u <= 0 ? 122 + u * 64 : u >= 1 ? 262 + (u - 1) * 64 : 122 + u * 140);
+    let pos = n, raf = 0, last = 0;
+    const draw = () => {
+      const base = Math.floor(pos);
+      for (let i = base - 4; i < base - 4 + SLOTS; i++) {
+        const g = cars.children[((i % SLOTS) + SLOTS) % SLOTS], x = xOf(pos - i);
+        const deg = Math.atan((yOf(x + 1) - yOf(x - 1)) / 2) * 57.3;
+        g.setAttribute('transform', `translate(${x.toFixed(1)} ${(yOf(x) - 21).toFixed(1)}) rotate(${deg.toFixed(1)})`);
+        g.style.color = (((i % 33) + 33) % 33) === 32 ? '#F2BE3C' : COLORS[((i % 5) + 5) % 5];
+        g.querySelectorAll('.r').forEach(r => r.setAttribute('transform', `rotate(${(x * 8.8).toFixed(0)})`));
+      }
+    };
+    const tick = (now) => {
+      if (!document.body.contains(box)) return;
+      const dt = Math.min(50, now - last); last = now;
+      pos += (n - pos) * (1 - Math.exp(-dt / 85));
+      if (Math.abs(n - pos) < .002) pos = n;
+      draw();
+      raf = pos === n ? 0 : requestAnimationFrame(tick);
+    };
+    const run = () => {
+      num.textContent = n;
+      try { localStorage.setItem('oson_tasbeh', n); } catch (e) { /* ixtiyoriy */ }
+      if (matchMedia('(prefers-reduced-motion:reduce)').matches) { pos = n; return draw(); }
+      if (n - pos > 3) pos = n - 3;
+      if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); }
+    };
+    const add = () => {
+      n++; run();
+      try { if (navigator.vibrate) navigator.vibrate(n % 33 ? 12 : [40, 50, 40]); } catch (e) { /* ixtiyoriy */ }
+    };
+    box.querySelector('.tsb-tap').addEventListener('click', add);
+    box.querySelector('.tsb-rst').addEventListener('click', () => { n = 0; pos = 0; run(); draw(); });
+    num.textContent = n;
+    draw();
   },
   async priceConsent(id, amount, accept, btn) {
     document.querySelectorAll('#priceAsk button').forEach(b => { b.disabled = true; });
