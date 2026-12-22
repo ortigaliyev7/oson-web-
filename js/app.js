@@ -1809,6 +1809,10 @@ const App = {
         ${this.uzCamButton('oldFileCam', "App.onOldPolicy(event)", 'oldFile')}
       </div>
       <div id="oldOcrStatus" class="ocr-status" style="display:none;margin-bottom:8px"></div>
+      <div class="field" style="margin-top:12px"><label>${tt('Polis seriyasi va raqami')} <span class="opt">(${tt('QR-kod tagida')})</span></label>
+        <input class="inp" id="op_num" placeholder="EMIL 1234567" autocapitalize="characters" autocomplete="off" value="${esc((d.oldPolicy&&d.oldPolicy.num)||'')}" oninput="App.oldField('num',this.value)"></div>
+      <div class="field" style="margin-top:12px"><label>${tt('Davlat raqami')}</label>
+        <input class="inp" id="op_plate" placeholder="01A123BC" autocapitalize="characters" autocomplete="off" value="${esc((d.oldPolicy&&d.oldPolicy.plate)||'')}" oninput="App.oldField('plate',this.value)"></div>
       <button class="btn btn-primary btn-block btn-lg" style="margin-top:16px" onclick="App.oldNext()">Davom etish</button>
       </div></div>`;
     if (d.oldPolicyData) this.showOldPreview(d.oldPolicyData);
@@ -1818,7 +1822,8 @@ const App = {
     if (!f) return;
     const box = document.getElementById('oldPreview');
     if (box) box.innerHTML = `<div class="uz-loading"><span class="spinner"></span><span>Yuklanmoqda...</span></div>`;
-    compressImage(f, 1280, 0.7, (dataUrl) => {
+    // Polisdagi raqam mayda yozilgan: 1280px da o'qilmay qolardi
+    compressImage(f, 2000, 0.82, (dataUrl) => {
       this.draft.oldPolicyData = dataUrl;
       this.saveDraft();
       this.showOldPreview(dataUrl);
@@ -1830,33 +1835,39 @@ const App = {
     if (box) box.innerHTML = `<img src="${dataUrl}" class="uz-img" alt="polis">
       <div class="uz-change">${I.refresh}<span>Rasmni almashtirish</span></div>`;
   },
-  // Eski polis rasmi to'g'ri tushganini tekshirish (JSHSHIR yoki pasport seriya bor-yo'qligi)
+  oldField(k, v) {
+    this.draft.oldPolicy = this.draft.oldPolicy || {};
+    this.draft.oldPolicy[k] = v;
+    this.saveDraftSoon();
+  },
+  // Eski polis rasmidan seriya/raqam va davlat raqamini o'qib, maydonlarga yozadi — mijoz tekshiradi.
+  // Robot polisni aynan shu ma'lumot bo'yicha yozadi, shuning uchun o'qilmasa mijoz qo'lda kiritadi.
   async runOldPolicyOcr(dataUrl) {
-    const status = document.getElementById('oldOcrStatus');
-    if (status) { status.style.display='flex'; status.className='ocr-status loading'; status.innerHTML=`<span class="spinner"></span><span>Rasm tekshirilmoqda...</span>`; }
-    try {
-      const r = await ClientAPI.ocr(dataUrl, 'auto', 'old_policy');
-      this.draft._oldPolicyValid = isDocTextValid(r && r.text);
-      this.saveDraft();
-      if (status) {
-        if (this.draft._oldPolicyValid) {
-          status.className='ocr-status ok'; status.innerHTML=`${I.check}<span>Hujjat qabul qilindi</span>`;
-        } else {
-          status.className='ocr-status warn';
-          status.innerHTML=`<span>Hujjat yaxshi ko'rinmayapti — qayta suratga oling</span>`;
-        }
-      }
-    } catch (err) {
-      // OCR ishlamasa ham arizani to'sib qo'ymaymiz — faqat ogohlantirmiz
-      this.draft._oldPolicyValid = true;
-      if (status) { status.style.display = 'none'; }
-    }
+    const show = (cls, html) => {
+      const el = document.getElementById('oldOcrStatus');
+      if (el) { el.style.display = 'flex'; el.className = 'ocr-status ' + cls; el.innerHTML = html; }
+    };
+    show('loading', `<span class="spinner"></span><span>${tt("Polis o'qilmoqda...")}</span>`);
+    let f = {};
+    try { f = ((await ClientAPI.ocr(dataUrl, 'policy', 'old_policy')) || {}).fields || {}; } catch (e) { /* qo'lda kiritiladi */ }
+    if (!this.draft || this.draft.oldPolicyData !== dataUrl) return; // shu orada boshqa rasm tanlangan
+    const put = (k, id, v) => {
+      this.draft.oldPolicy = this.draft.oldPolicy || {};
+      this.draft.oldPolicy[k] = v || '';
+      const inp = document.getElementById(id);
+      if (inp) { inp.value = v || ''; inp.classList.toggle('ocr-filled', !!v); }
+    };
+    put('num', 'op_num', f.policy_seria);
+    put('plate', 'op_plate', f.policy_plate);
+    this.saveDraft();
+    if (f.policy_seria && f.policy_plate) show('ok', `${I.check}<span>${tt("Polis o'qildi — raqamlarni tekshiring")}</span>`);
+    else show('warn', `<span>${tt("Hammasi o'qilmadi — bo'sh maydonni polisga qarab to'ldiring")}</span>`);
   },
   oldNext() {
     if (!this.draft.oldPolicyData) return toast('Eski polis rasmini yuklang', 'err');
-    if (this.draft._oldPolicyValid === false) {
-      return toast("Hujjat yaxshi ko'rinmayapti — qayta suratga oling", 'err');
-    }
+    const op = this.draft.oldPolicy || {};
+    if (!parsePolicyInput(op.num)) return toast(tt("Polis seriyasi va raqamini to'g'ri kiriting, masalan EMIL 1234567"), 'err');
+    if (!parsePlateInput(op.plate)) return toast(tt("Davlat raqamini to'g'ri kiriting, masalan 01A123BC"), 'err');
     this.flowNext('oldpolicy');
   },
 
@@ -2232,6 +2243,11 @@ const App = {
       }
       if (d.oldPolicyData) {
         fd.append('photo_renew_policy', dataURLtoBlob(d.oldPolicyData), 'policy.jpg');
+      }
+      if (d.app_type === 'renew' && d.oldPolicy) {
+        const op = parsePolicyInput(d.oldPolicy.num);
+        if (op) { fd.append('old_policy_seria', op.seria); fd.append('old_policy_number', op.number); }
+        fd.append('old_policy_plate', parsePlateInput(d.oldPolicy.plate) || '');
       }
       // Haydovchi/egasi hujjat rasmlari (oldi va orqasi) — backend kutgan nomlar bilan
       (d.drivers || []).forEach((dr, i) => {
