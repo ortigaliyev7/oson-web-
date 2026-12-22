@@ -143,11 +143,8 @@ function getPrice(vehicle, region, duration) {
 }
 
 // === TO'LOV USULLARI ===
-const PAY_METHODS = [
-  { id: 'payme', label: 'Payme',        color: '#00BFEE' },
-  { id: 'click', label: 'Click',        color: '#0052FF' },
-  { id: 'card',  label: 'Bank kartasi', color: '#0F6E56' },
-];
+// Ranglar css/style.css da: .p-click, .p-payme, .p-paynet (kompaniyalarning o'z saytidan olingan)
+const PAY_NAMES = { click: 'Click', payme: 'Payme', paynet: 'Paynet' };
 
 // === HUJJAT TURLARI (egasi) ===
 const OWNER_DOCS = [

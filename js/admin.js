@@ -754,7 +754,7 @@ const Admin = {
       btns = B('btn-outline-danger', 'rejectApp()', I.x, 'Rad etish');
     } else if (st === 'approved') {
       ic = I.card; text = "Polis hali yozilmagan bo'lsa, robot yozadi va havolani o'zi yuboradi.";
-      if (!this.canRobot(a)) text = "Click yoki Payme havolasini kiriting, mijozga o'zi boradi.";
+      if (!this.canRobot(a)) text = "Click, Payme yoki Paynet havolasini kiriting, mijozga o'zi boradi.";
       btns = robot('Robot yozsin') + byHand(!this.canRobot(a));
     } else if (es === 'error' && a.ersp_retry_at) {
       text = 'Hech narsa qilish shart emas. Kutmasangiz, hozir ishga tushiring.';
@@ -777,7 +777,7 @@ const Admin = {
   payLinks(a) {
     const last = {};
     (Array.isArray(a.payment_links) ? a.payment_links : []).forEach(l => { if (l && /^https:\/\//.test(l.link || '')) last[l.provider] = l.link; });
-    return Object.keys(last).map(k => `<a class="btn btn-ghost" href="${esc(last[k])}" target="_blank" rel="noopener">${esc({ click: 'Click', payme: 'Payme', card: 'Karta' }[k] || k)}</a>`).join('');
+    return Object.keys(last).map(k => `<a class="btn ${PAY_NAMES[k] ? 'p-' + k : 'btn-ghost'}" href="${esc(last[k])}" target="_blank" rel="noopener">${esc(PAY_NAMES[k] || (k === 'card' ? 'Karta' : k))}</a>`).join('');
   },
 
   // === MA'LUMOT — bosilsa nusxa olinadi (portalga ko'chirish uchun) ===
@@ -932,13 +932,14 @@ const Admin = {
         <select class="inp" id="payProvider">
           <option value="payme">Payme</option>
           <option value="click">Click</option>
+          <option value="paynet">Paynet</option>
           <option value="card">Bank kartasi</option>
           <option value="sms">SMS to'lov</option>
         </select></div>
       <div class="field"><label>To'lov summasi (so'm)</label>
         <input class="inp" id="payAmount" inputmode="numeric" value="${a.price||0}"></div>
       <div class="field"><label>To'lov havolasi (link)</label>
-        <input class="inp" id="payLink" placeholder="https://payme.uz/... yoki click.uz/..." oninput="Admin.detectPayProvider(this.value)"></div>
+        <input class="inp" id="payLink" placeholder="https://click.uz/..., payme.uz/... yoki paynet.uz/..." oninput="Admin.detectPayProvider(this.value)"></div>
       <div class="field"><label>Izoh (ixtiyoriy)</label>
         <input class="inp" id="payNote" placeholder="To'lov haqida"></div>
       <div class="modal-actions">
@@ -949,8 +950,9 @@ const Admin = {
   detectPayProvider(link) {
     const sel = document.getElementById('payProvider');
     if (!sel) return;
-    if (/payme/i.test(link)) sel.value = 'payme';
+    if (/payme|paycom/i.test(link)) sel.value = 'payme';
     else if (/click/i.test(link)) sel.value = 'click';
+    else if (/paynet/i.test(link)) sel.value = 'paynet';
   },
   async sendPaymentLink() {
     const provider = document.getElementById('payProvider').value;

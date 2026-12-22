@@ -1631,8 +1631,15 @@ button.bp-card:focus-visible, button.line-card:focus-visible, button.switch-row:
 .price-box { background:var(--blue-d); }
 .flow .sum-edit { background:var(--blue-l); color:var(--blue); }
 .pay-link-btn { min-height:64px; font-size:17px; }
-.pay-link-btn.p-click { background:#0067E0; }
-.pay-link-btn.p-payme { background:#0B7F86; }
+/* To'lov tizimlarining o'z ranglari (click.uz, payme.uz, paynet.uz). Feruza va yashilda oq yozuv o'qilmaydi, shuning uchun to'q */
+.p-click { background:#0264FF; color:#fff; }
+.p-payme { background:#00C0C9; color:#06282B; }
+.p-paynet { background:#1EB863; color:#082E12; }
+.pay-link-btn svg { flex-shrink:0; }
+.pay-link-btn small { display:block; font-size:14px; font-weight:600; }
+.pay-brands { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:10px 0 14px; }
+.pay-brands span { padding:6px 11px; border-radius:10px; font-size:15px; font-weight:700; }
+.pay-brands small { flex-basis:100%; font-size:14px; color:var(--ink-2, inherit); }
 .ch-tl-row.done .ch-tl-dot { background:var(--green-600); border-color:var(--green-600); }
 .ch-tl-row.done::before { background:var(--green-300); }
 .ch-tl-row.now .ch-tl-dot { background:var(--blue); border-color:var(--blue); }
