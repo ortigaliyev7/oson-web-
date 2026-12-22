@@ -1549,10 +1549,11 @@ const Admin = {
     document.body.className = 'admin-body';
     this.root.innerHTML = this.shell('settings', this.loadingBlock());
     try {
-      const [s, backups, reviews] = await Promise.all([
+      const [s, backups, reviews, ai] = await Promise.all([
         AdminAPI.settings(),
         AdminAPI.backupList().catch(() => ({ items: [] })),
         AdminAPI.reviewsList().catch(() => ({ items: [] })),
+        AdminAPI.aiAdmin().catch(() => null),
       ]);
       const maintenance = !!s.maintenance_mode;
       const renewal = s.renewal_enabled !== false;
@@ -1658,6 +1659,17 @@ const Admin = {
           <details class="mini"><summary>O'chirilgan holatdagi xabar</summary><input class="inp" id="renewMsg" value="${esc(s.renewal_disabled_message||'')}" placeholder="Yangilash vaqtincha mavjud emas"></details>
         </div>
 
+        ${ai ? `<div class="adm-card setting-card" data-g="cli">
+          <div class="setting-row">
+            <div class="setting-txt">
+              <h3>AI operator</h3>
+              <p>${ai.configured ? `Mijoz bilan yozishib, arizani to'ldirib beradi. Bugun ${ai.today} ta xabar.` : "Hali ulanmagan: Railway'da ANTHROPIC_API_KEY qo'shing. Ungacha ilova mijozni tugmalar bilan yo'naltiradi."}</p>
+            </div>
+            <button class="toggle ${ai.enabled?'on':''}" id="tgAI" aria-label="AI operator" onclick="Admin.toggleAI(${!ai.enabled})"><span class="toggle-knob"></span></button>
+          </div>
+          ${ai.blocked.map(b => `<div class="kv"><span>${esc(b.name || fmtPhone(b.phone))} — ${fmtDay(b.until)} gacha o'chirilgan</span><b><button class="btn btn-ghost btn-sm" onclick="Admin.unblockAI('${b.id}')">Yoqish</button></b></div>`).join('')}
+        </div>` : ''}
+
         <div class="adm-card setting-card" data-g="cli">
           <div class="setting-txt" style="margin-bottom:12px">
             <h3>Yordam — Telegram havolasi</h3>
@@ -1762,6 +1774,14 @@ const Admin = {
       await AdminAPI.setSetting('doc_retention_days', days);
       toast(days ? `Hujjatlar polisdan ${days} kun keyin o\'chiriladi` : 'Avtomatik o\'chirish o\'chirildi', 'ok');
     } catch (e) { toast(e.message, 'err'); }
+  },
+  async toggleAI(on) {
+    try { await AdminAPI.setSetting('ai_operator_enabled', on); toast(on ? 'AI operator yoqildi' : "AI operator o'chirildi", 'ok'); this.viewSettings(); }
+    catch (e) { toast(e.message, 'err'); }
+  },
+  async unblockAI(id) {
+    try { await AdminAPI.aiUnblock(id); toast('AI bu mijoz uchun yoqildi', 'ok'); this.viewSettings(); }
+    catch (e) { toast(e.message, 'err'); }
   },
   async toggleRenewal(enabled) {
     const msg = document.getElementById('renewMsg').value.trim();

@@ -361,7 +361,7 @@ const App = {
     if (path !== 'login') this.stopSessionPoll();
 
     // Himoyalangan sahifalar
-    const protectedViews = ['dashboard','new','apps','status','profile','notifications','chat','bonus'];
+    const protectedViews = ['dashboard','new','apps','status','profile','notifications','chat','bonus','ai'];
     if (protectedViews.includes(path) && !this.isAuthed()) {
       return this.go('/login');
     }
@@ -380,6 +380,7 @@ const App = {
       case 'apps':     return this.viewMyApps();
       case 'status':   return this.viewStatus(rest[0]);
       case 'chat':     return this.viewChat(rest[0]);
+      case 'ai':       return this.viewAI();
       case 'notifications': return this.viewNotifications();
       case 'bonus':    return this.viewBonusClient();
       case 'profile':  return this.viewProfile();
@@ -610,8 +611,9 @@ const App = {
     <nav class="nav"><div class="wrap nav-inner">
       <div class="logo"><div class="logo-mark">${logoMarkSVG()}</div>Oson Sug'urtam</div>
       <div class="nav-lang-switch">
-        <button class="${getLang() !== 'ru' ? 'on' : ''}" onclick="App.setLang('uz')">UZ</button>
-        <button class="${getLang() === 'ru' ? 'on' : ''}" onclick="App.setLang('ru')">RU</button>
+        <button class="${getLang() === 'uz' ? 'on' : ''}" onclick="App.setLang('uz')" data-raw>O'z</button>
+        <button class="${getLang() === 'uzc' ? 'on' : ''}" onclick="App.setLang('uzc')" data-raw>Ўз</button>
+        <button class="${getLang() === 'ru' ? 'on' : ''}" onclick="App.setLang('ru')" data-raw>Ру</button>
       </div>
       <button class="btn btn-ghost btn-sm" onclick="App.go(App.isAuthed()?'/dashboard':'/login')">${tt('Kirish')}</button>
     </div></nav>
@@ -1414,8 +1416,9 @@ const App = {
           <div class="appear-row">
             <span class="appear-lab">${tt('Til')}</span>
             <div class="cc-toggle lang-pills">
-              <button class="cc-opt ${getLang()!=='ru'?'on':''}" onclick="App.setLang('uz')">O'zbek</button>
-              <button class="cc-opt ${getLang()==='ru'?'on':''}" onclick="App.setLang('ru')">Русский</button>
+              <button class="cc-opt ${getLang()==='uz'?'on':''}" onclick="App.setLang('uz')" data-raw>O'zbek</button>
+              <button class="cc-opt ${getLang()==='uzc'?'on':''}" onclick="App.setLang('uzc')" data-raw>Ўзбек</button>
+              <button class="cc-opt ${getLang()==='ru'?'on':''}" onclick="App.setLang('ru')" data-raw>Русский</button>
             </div>
           </div>
           <div class="appear-row">

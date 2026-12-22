@@ -18,7 +18,8 @@ const EARLY_DAYS  = 30; // eski polis tugashiga shundan ko'p qolsa, yangilash ha
 Object.assign(App, {
   // ---------- BOSHLASH ----------
   // type: 'renew' — eski polisni yangilash, 'new' — yangi polis
-  begin(type) {
+  // stay=true — AI operator ichida: qoralama ochiladi, sahifa almashmaydi
+  begin(type, stay) {
     if (!this.isAuthed()) {
       try { sessionStorage.setItem('oson_intent', type); } catch (e) {}
       return this.go('/login');
@@ -38,15 +39,16 @@ Object.assign(App, {
     this._prefillOffer = null;
     this._reading = 0;
     this.saveDraft();
+    if (type !== 'renew') this.offerPrefill();
+    if (stay) return;
     const first = '/new/' + this.flowSteps()[0];
     if (location.hash === '#' + first) this.route(); else this.go(first);
-    if (type !== 'renew') this.offerPrefill();
   },
   // Kirishdan oldin tanlangan niyat (bosh sahifadagi katta tugmalar)
   afterLogin() {
     let intent = '';
     try { intent = sessionStorage.getItem('oson_intent') || ''; sessionStorage.removeItem('oson_intent'); } catch (e) {}
-    if (intent) this.begin(intent); else this.go('/dashboard');
+    if (intent === 'ai') this.go('/ai'); else if (intent) this.begin(intent); else this.go('/dashboard');
   },
   // Ikki katta tanlov — bosh sahifa va kirishdan oldingi sahifada bir xil
   bigChoice() {
@@ -62,7 +64,8 @@ Object.assign(App, {
           <span class="bp-t"><b>${tt('Yangi polis olish')}</b><i>${tt('Texpasport va pasport rasmi kerak')}</i></span>
           <span class="bp-go">${I.arrowRight}</span>
         </button>
-      </div>`;
+      </div>
+      ${this.aiCard()}`;
   },
 
   // ---------- QADAMLAR ----------
@@ -190,7 +193,8 @@ Object.assign(App, {
         <h2 class="flow-q">${tt(title)}</h2>`;
   },
   nextBtn(step, label) {
-    return `<div class="flow-foot"><button class="btn btn-primary btn-block btn-lg" onclick="App.tryNext('${step}')">${label || tt('Davom etish')} ${I.arrowRight}</button></div></div></div>`;
+    return `<div class="flow-foot"><button class="btn btn-primary btn-block btn-lg" onclick="App.tryNext('${step}')">${label || tt('Davom etish')} ${I.arrowRight}</button></div>
+      <button class="flow-alt ai-help" onclick="App.openAI()">${I.sparkle} ${tt("Qiynalyapsizmi? AI operator to'ldirib beradi")}</button></div></div>`;
   },
 
   // ---------- HUDUD (davlat raqamidan) ----------
@@ -210,13 +214,14 @@ Object.assign(App, {
   },
 
   // ---------- RASM + OCR (hamma hujjat uchun bitta yo'l) ----------
-  photoBox(id, title, dataUrl, handler) {
+  photoBox(id, title, dataUrl, handler, kind) {
     return `
       <div class="shot ${dataUrl ? 'has' : ''}" id="${id}">
         <input type="file" id="${id}File" accept="image/*" hidden onchange="${handler}">
-        <div class="shot-pic">${dataUrl ? `<img src="${dataUrl}" alt="">` : I.camera}</div>
+        <div class="shot-pic">${dataUrl ? `<img src="${dataUrl}" alt="">` : kind ? docSample(kind) : I.camera}</div>
         <div class="shot-b">
           <b>${tt(title)}</b>
+          ${kind ? `<button type="button" class="smp-btn" onclick="App.showSample('${kind}')">${tt("Namunani ko'rish")}</button>` : ''}
           ${this.uzCamButton('', handler, id + 'File')}
         </div>
       </div>`;
@@ -248,6 +253,7 @@ Object.assign(App, {
       if (this.draft !== draft) return;
       const ok = read((r && r.fields) || {});
       this.saveDraft();
+      if (document.getElementById('aiMsgs')) return this.aiPhotoDone(box, ok, dataUrl);
       if (typeof ok === 'string') return status('ok', `${I.check}<span>${tt(ok)}</span>`);
       status(ok ? 'ok' : 'bad', ok
         ? `${I.check}<span>${tt("O'qildi — quyidagi ma'lumotni tekshiring")}</span>`
@@ -270,7 +276,7 @@ Object.assign(App, {
   flowOldPolicy() {
     const d = this.draft, op = d.oldPolicy = d.oldPolicy || {};
     this.root.innerHTML = this.flowHeader('oldpolicy', 'Eski polisni suratga oling') + `
-      ${this.photoBox('oldShot', 'Eski polis rasmi', d.oldPolicyData, 'App.onOldPolicy(event)')}
+      ${this.photoBox('oldShot', 'Eski polis rasmi', d.oldPolicyData, 'App.onOldPolicy(event)', 'policy')}
       <div id="oldShotSt" class="hint-row"></div>
       <div class="card-form">
         ${this.inputRow('op_num', 'Polis raqami (QR-kod tagida)', op.num, 'EMIL 1234567', "App.oldField('num',this.value)")}
@@ -322,9 +328,9 @@ Object.assign(App, {
     const d = this.draft, t = d.tex = d.tex || {};
     this.root.innerHTML = this.flowHeader('tex', 'Texpasportni suratga oling') + `
       <div id="prefillSlot"></div>
-      ${this.photoBox('texA', 'Old tomoni', d.texPhotoData, "App.onTexPhoto('front',event)")}
+      ${this.photoBox('texA', 'Old tomoni', d.texPhotoData, "App.onTexPhoto('front',event)", 'tex')}
       <div id="texASt" class="hint-row"></div>
-      ${this.photoBox('texB', 'Orqa tomoni', d.texBackPhotoData, "App.onTexPhoto('back',event)")}
+      ${this.photoBox('texB', 'Orqa tomoni', d.texBackPhotoData, "App.onTexPhoto('back',event)", 'texback')}
       <div id="texBSt" class="hint-row"></div>
       <div class="card-form">
         ${this.inputRow('t_plate', 'Mashina raqami', t.plate, '40A123BC', "App.texField('plate',this.value)")}
@@ -375,6 +381,7 @@ Object.assign(App, {
     } catch (e) { /* ixtiyoriy */ }
   },
   renderPrefillOffer() {
+    if (document.getElementById('aiMsgs')) return this._ai.busy || this._reading ? null : this.aiStep();
     const slot = document.getElementById('prefillSlot'), a = this._prefillOffer, d = this.draft;
     if (!slot) return;
     slot.innerHTML = !a || !d || d._prefilled ? '' : `
@@ -400,6 +407,7 @@ Object.assign(App, {
     d._prefilled = true;
     this.applyPlate(d.tex.plate);
     this.saveDraft();
+    if (document.getElementById('aiMsgs')) return; // AI operator o'zi davom ettiradi
     this.flowTex();
     toast(tt("To'ldirildi — tekshirib, davom eting"), 'success');
   },
@@ -458,10 +466,10 @@ Object.assign(App, {
     return `
       <div class="person">
         <div class="person-h"><b>${esc(title)}</b>${own ? '' : `<button class="driver-del" onclick="App.delDriver(${key})" aria-label="${tt("O'chirish")}">${I.x}</button>`}</div>
-        ${this.photoBox(`p${key}A`, 'Pasport yoki ID karta (rasmli tomoni)', front, `App.onPersonPhoto(${k},'front',event)`)}
+        ${this.photoBox(`p${key}A`, 'Pasport yoki ID karta (rasmli tomoni)', front, `App.onPersonPhoto(${k},'front',event)`, 'passport')}
         <div id="p${key}ASt" class="hint-row"></div>
         <div id="p${key}Back" ${p._needBack || back ? '' : 'hidden'}>
-          ${this.photoBox(`p${key}B`, 'ID kartaning orqa tomoni', back, `App.onPersonPhoto(${k},'back',event)`)}
+          ${this.photoBox(`p${key}B`, 'ID kartaning orqa tomoni', back, `App.onPersonPhoto(${k},'back',event)`, 'idback')}
           <div id="p${key}BSt" class="hint-row"></div>
         </div>
         <div class="field-row">

@@ -402,16 +402,147 @@ const UZ_RU = {
   "Telegram raqamingizni ulang — bir marta tasdiqlaysiz, keyin avtomatik kirasiz": 'Привяжите номер Telegram — подтвердите один раз, дальше вход автоматический',
   "Raqamingiz faqat kirish va arizalaringizni sizga ko'rsatish uchun ishlatiladi.": 'Номер используется только для входа и показа ваших заявок.',
   'Raqamingiz ulanmoqda...': 'Привязываем ваш номер...',
+  // AI operator va namunalar
+  "O'zingiz yoza olmaysizmi?": "Сложно заполнить самому?",
+  "AI operator siz bilan gaplashib, to'ldirib beradi": "ИИ-оператор заполнит всё в переписке",
+  "AI operator": "ИИ-оператор",
+  "Xabar yozing": "Напишите сообщение",
+  "Assalomu alaykum! Men AI operatorman. Savollarimga javob bering, rasmlarni yuboring — arizani o'zim to'ldiraman.": "Здравствуйте! Я ИИ-оператор. Отвечайте на вопросы и присылайте фото — заявку заполню сам.",
+  "Mavzudan tashqari xabarlar ko'paygani uchun AI o'chirildi. Yana yoqiladi:": "ИИ отключён из-за сообщений не по теме. Снова включится:",
+  "Arizani quyidagi tugmalar bilan o'zingiz davom ettiring.": "Продолжайте заявку сами с помощью кнопок ниже.",
+  "Hozir tugmalar orqali davom etamiz — savolingiz bo'lsa, operatorga yozing.": "Сейчас продолжаем кнопками — с вопросами пишите оператору.",
+  "Savol yoki javob yozing...": "Вопрос или ответ...",
+  "Raqamni shu yerga yozing...": "Впишите номер сюда...",
+  "Javob yozilmoqda": "Печатает ответ",
+  "Nima qilamiz?": "Что делаем?",
+  "Ha": "Да",
+  "Boshqa mashina": "Другая машина",
+  "Boshqa polis": "Другой полис",
+  "Eski polisni suratga oling. Hammasi ko'rinsin, yozuvi tiniq bo'lsin.": "Сфотографируйте старый полис целиком, чтобы текст был чётким.",
+  "Polis raqamini yozib yuboring. U QR-kod tagida bo'ladi, masalan: EMIL 1234567": "Напишите номер полиса. Он под QR-кодом, например: EMIL 1234567",
+  "Mashina raqamini yozing, masalan: 40A123BC": "Напишите номер машины, например: 40A123BC",
+  "Tugashiga 30 kundan kam qolganda yangilaymiz.": "Продлеваем, когда остаётся меньше 30 дней.",
+  "Sana noto'g'ri — qayta suratga olaman": "Дата неверна — сниму заново",
+  "Texpasportning old tomonini suratga oling.": "Сфотографируйте лицевую сторону техпаспорта.",
+  "Texpasport, old tomoni": "Техпаспорт, лицевая сторона",
+  "Endi orqa tomonini suratga oling.": "Теперь оборотную сторону.",
+  "Texpasport, orqa tomoni": "Техпаспорт, оборот",
+  "Texpasport raqamini yozing: 3 ta harf va raqamlar, masalan: AAF1234567": "Напишите номер техпаспорта: 3 буквы и цифры, например: AAF1234567",
+  "Mashina yengilmi yoki yuk mashinasimi?": "Машина легковая или грузовая?",
+  "Mashinani kim haydaydi?": "Кто водит машину?",
+  "Aniq odamlar bo'lsa": "Определённые люди",
+  "istalgan odam bo'lsa": "любой человек",
+  "pasport yoki ID kartasining rasmli tomonini suratga oling.": "сфотографируйте паспорт или ID-карту, сторону с фото.",
+  "Rasmli tomoni": "Сторона с фото",
+  "JSHSHIR o'qilmadi. ID karta bo'lsa, orqa tomonini suratga oling.": "ПИНФЛ не прочитан. Если это ID-карта, снимите оборот.",
+  "ID karta, orqa tomoni": "ID-карта, оборот",
+  "Raqamni o'zim yozaman": "Впишу номер сам",
+  "pasport raqamini yozing, masalan: AA1234567": "напишите номер паспорта, например: AA1234567",
+  "JSHSHIR raqamini yozing (14 ta raqam)": "напишите ПИНФЛ (14 цифр)",
+  "haydovchilik guvohnomasi raqamini yozing, masalan: AF1234567": "напишите номер водительского удостоверения, например: AF1234567",
+  "Tashkilot mashinasi ekan. STIR raqamini yozing (9 ta raqam)": "Машина организации. Напишите ИНН (9 цифр)",
+  "Mashina egasi": "Владелец машины",
+  "Mashina egasi o'zi ham haydaydimi?": "Владелец сам тоже водит?",
+  "haydovchi": "водитель",
+  "Yana kimdir haydaydimi?": "Кто-то ещё водит?",
+  "Ha, qo'shaman": "Да, добавлю",
+  "Yo'q, shu yetarli": "Нет, достаточно",
+  "Hammasi tayyor. Tekshirib ko'ring, to'g'ri bo'lsa yuboring.": "Всё готово. Проверьте и, если верно, отправляйте.",
+  "Egasi": "Владелец",
+  "STIR": "ИНН",
+  "O'zim o'zgartiraman": "Изменю сам",
+  "Rahmat, o'qidim": "Спасибо, прочитал",
+  "Rahmat, o'qidim.": "Спасибо, прочитал.",
+  "Rasm to'liq o'qilmadi.": "Фото прочитано не полностью.",
+  "Avval tanlang: eski polisni yangilaymizmi yoki yangi polis olamizmi?": "Сначала выберите: продлить старый полис или оформить новый?",
+  "Cheklovsiz polisga haydovchi yozilmaydi — istalgan odam haydashi mumkin.": "В полис без ограничений водителей не вписывают — водить может любой.",
+  "Pasport raqami 2 ta harf va 7 ta raqam bo'ladi, masalan AA1234567": "Номер паспорта — 2 буквы и 7 цифр, например AA1234567",
+  "Guvohnoma raqamini to'g'ri kiriting, masalan AF1234567": "Введите номер удостоверения верно, например AF1234567",
+  "Raqam to'liq emas yoki xato yozildi.": "Номер неполный или с ошибкой.",
+  "Buni hozir tushuna olmadim. Pastdagi tugmadan foydalaning yoki operatorga yozing.": "Сейчас не могу это понять. Используйте кнопку ниже или напишите оператору.",
+  "Hozir javob bera olmadim. Pastdagi tugma bilan davom etamiz.": "Сейчас не смог ответить. Продолжим кнопкой ниже.",
+  "Ogohlantirish: yana bir marta mavzudan chiqsangiz, AI operator 3 kunga o'chadi.": "Предупреждение: ещё одно сообщение не по теме — и ИИ-оператор отключится на 3 дня.",
+  "Iltimos, faqat sug'urta bo'yicha yozing.": "Пожалуйста, пишите только о страховке.",
+  "Namuna": "Образец",
+  "Namunani ko'rish": "Посмотреть образец",
+  "Qanday suratga olinadi?": "Как сфотографировать?",
+  "Qiynalyapsizmi? AI operator to'ldirib beradi": "Сложно? ИИ-оператор заполнит за вас",
+  "Polis raqami QR-kod tagida yozilgan. Qog'ozning hammasi rasmga tushsin.": "Номер полиса — под QR-кодом. Документ должен войти в кадр целиком.",
+  "Old tomonida mashina raqami yozilgan.": "На лицевой стороне — номер машины.",
+  "Texpasport raqami: 3 ta harf va raqamlar.": "Номер техпаспорта: 3 буквы и цифры.",
+  "Pasportning rasmli beti yoki ID kartaning rasm bor tomoni. Raqami: 2 ta harf va 7 ta raqam.": "Страница паспорта с фото или лицевая сторона ID-карты. Номер: 2 буквы и 7 цифр.",
+  "JSHSHIR — 14 ta raqam. ID kartaning orqa tomonida, pasportda esa rasmli betda.": "ПИНФЛ — 14 цифр. На обороте ID-карты, в паспорте — на странице с фото.",
+  "Yorug' joyda, hujjatni stolga qo'yib oling": "Положите документ на стол, при хорошем свете",
+  "To'rt burchagi ham rasmga sig'sin": "Все четыре угла — в кадре",
+  "Barmoq yozuvni yopmasin, yaltirab turmasin": "Палец не закрывает текст, нет бликов",
 };
 
 function getLang() {
   return localStorage.getItem('oson_lang') || 'uz';
 }
 function setLangPref(l) {
-  localStorage.setItem('oson_lang', l === 'ru' ? 'ru' : 'uz');
+  localStorage.setItem('oson_lang', l === 'ru' || l === 'uzc' ? l : 'uz');
+  cyrSwitch();
 }
 // Berilgan o'zbekcha matnni joriy til bo'yicha almashtiradi (topilmasa o'zbekcha qoladi)
 function tt(uzText) {
   if (getLang() !== 'ru') return uzText;
   return UZ_RU[uzText] || uzText;
 }
+
+/* ============================================================
+   KIRILL YOZUVI ('uzc')
+   Matnlar bitta — lotincha. Kirill tanlansa, sahifada chiqqan har bir matn joyida
+   o'giriladi (yangi qo'shilgani ham), shuning uchun alohida tarjima yuritilmaydi.
+   Raqam aralash kodlar (40A123BC), havolalar va [data-raw] ichidagilar tegilmaydi.
+   ============================================================ */
+const CYR_KEEP = /^(?:AI|Click|Payme|Telegram|Instagram|PDF|QR|SMS|Excel|GPS|VIN|ID|EMIL|UZ|osugurta|uz|com|https?|www)$/i;
+const CYR_WORDS = { jshshir: 'ЖШШИР', stir: 'СТИР', osago: 'ОСАГО', mchj: 'МЧЖ', sentabr: 'сентябр', oktabr: 'октябр' };
+const CYR_ONE = { a:'а',b:'б',d:'д',e:'е',f:'ф',g:'г',h:'ҳ',i:'и',j:'ж',k:'к',l:'л',m:'м',n:'н',o:'о',p:'п',q:'қ',r:'р',s:'с',t:'т',u:'у',v:'в',x:'х',y:'й',z:'з',c:'с',w:'в',
+  "o'":'ў',"g'":'ғ',sh:'ш',ch:'ч',yo:'ё',yu:'ю',ya:'я',ye:'е' };
+function cyrWord(w) {
+  if (CYR_KEEP.test(w)) return w;
+  const low = w.toLowerCase().replace(/[‘’ʻʼ`]/g, "'");
+  if (CYR_WORDS[low]) return w[0] === w[0].toUpperCase() ? CYR_WORDS[low][0].toUpperCase() + CYR_WORDS[low].slice(1) : CYR_WORDS[low];
+  const caps = w.length > 1 && w === w.toUpperCase();
+  let out = '', pos = 0;
+  for (const m of low.matchAll(/yo(?!')|yu|ya|ye|[og]'|sh|ch|[a-z]|'/g)) {
+    const prev = low[pos - 1] || '';
+    let c = m[0] === "'" ? (pos + 1 < low.length ? 'ъ' : '') : m[0] === 'e' && (!prev || /[aeiou]/.test(prev)) ? 'э' : CYR_ONE[m[0]];
+    pos = m.index + m[0].length;
+    if (caps || w[m.index] !== low[m.index]) c = c.toUpperCase();
+    out += c;
+  }
+  return out;
+}
+function toCyr(text) {
+  return String(text).replace(/\b\d{2} (?:[A-Z] \d{3} [A-Z]{2}|\d{3} [A-Z]{3})\b|\b[A-Z]{2,5} \d{6,8}\b|\S*(?:@|:\/\/|\.uz|\.com)\S*|[A-Za-z0-9][A-Za-z0-9'‘’ʻʼ`]*/g, (w) =>
+    /@|:\/\/|\.uz|\.com/.test(w) || /\d/.test(w) || !/[A-Za-z]/.test(w) ? w : cyrWord(w));
+}
+let _cyrObs = null;
+function cyrNode(n) {
+  if (n.nodeType === 3) {
+    const p = n.parentElement;
+    if (!p || !/[A-Za-z]/.test(n.data) || p.closest('[data-raw],script,style,textarea')) return;
+    const v = toCyr(n.data);
+    if (v !== n.data) n.data = v;
+  } else if (n.nodeType === 1 && !n.closest('[data-raw]')) {
+    for (const a of ['placeholder', 'aria-label', 'title']) {
+      const old = n.getAttribute(a);
+      if (old && /[A-Za-z]/.test(old)) { const v = toCyr(old); if (v !== old) n.setAttribute(a, v); }
+    }
+    n.childNodes.forEach(cyrNode);
+  }
+}
+function cyrSwitch() {
+  const on = getLang() === 'uzc';
+  document.documentElement.lang = getLang() === 'ru' ? 'ru' : on ? 'uz-Cyrl' : 'uz';
+  if (!on) { if (_cyrObs) _cyrObs.disconnect(); _cyrObs = null; return; }
+  if (_cyrObs) return;
+  _cyrObs = new MutationObserver((list) => list.forEach((m) => {
+    if (m.type === 'childList') m.addedNodes.forEach(cyrNode); else cyrNode(m.target);
+  }));
+  _cyrObs.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['placeholder'] });
+  cyrNode(document.body);
+}
+document.addEventListener('DOMContentLoaded', () => { if (document.getElementById('app') && !/admin/.test(location.pathname)) cyrSwitch(); });

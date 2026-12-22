@@ -1,0 +1,452 @@
+/* ============================================================
+   AI OPERATOR — arizani suhbat orqali to'ldirish
+
+   Ikki qatlam:
+   • YO'L KO'RSATUVCHI (shu fayl) — nima yetishmayotganini biladi, bittalab so'raydi,
+     rasm va tugmalarni ko'rsatadi. AI'siz ham ishlaydi (o'chirilgan, bloklangan, xato).
+   • AI (server) — mijozning erkin gapini tushunib, amallar qaytaradi. Har bir amal shu
+     yerda tekshirib qo'llanadi; arizani faqat mijozning o'zi "Yuborish"ni bosib yuboradi.
+
+   Pasport, JSHSHIR, davlat raqami, polis raqami AI'ga ketmaydi: [PASPORT_1] kabi
+   belgiga almashtiriladi, qiymati shu telefonda qoladi.
+   ============================================================ */
+
+const AI_CODES = [ // tartib muhim: uzunroq/aniqroq naqsh oldin
+  ['JSHSHIR', /(?<!\d)[3-6](?:[\s-]?\d){13}(?!\d)/g],
+  ['MASHINA', /(?<![\dA-ZА-ЯЁ])(?:\d{2}[\s-]?[A-ZА-Я][\s-]?\d{3}[\s-]?[A-ZА-Я]{2}|\d{2}[\s-]?\d{3}[\s-]?[A-ZА-Я]{3})(?![\dA-ZА-ЯЁ])/gi],
+  ['PASPORT', /(?<![A-ZА-ЯЁ])[A-ZА-Я]{2}[\s-]?\d(?:[\s-]?\d){6}(?!\d)/gi],
+  ['HUJJAT',  /(?<![A-ZА-ЯЁ])(?!(?:polis|полис|raqam|рақам|nomer|номер|seriya|серия)[\s-])[A-ZА-Я]{3,5}[\s-]?(?:№\s?)?\d(?:[\s-]?\d){5,7}(?!\d)/gi],
+  ['RAQAM',   /\+?\d(?:[\s()-]?\d){6,}/g],
+];
+const AI_FIELD_KIND = { passport: 'PASPORT', jshshir: 'JSHSHIR', plate: 'MASHINA', policy: 'HUJJAT', tex: 'HUJJAT', stir: 'RAQAM' };
+
+Object.assign(App, {
+  openAI() {
+    if (!this.isAuthed()) {
+      try { sessionStorage.setItem('oson_intent', 'ai'); } catch (e) {}
+      return this.go('/login');
+    }
+    this.go('/ai');
+  },
+  aiCard() {
+    return `<button class="line-card ai-card" onclick="App.openAI()">
+      <span class="lc-ic">${I.sparkle}</span>
+      <span class="lc-t"><b>${tt("O'zingiz yoza olmaysizmi?")}</b><i>${tt("AI operator siz bilan gaplashib, to'ldirib beradi")}</i></span>${I.arrowRight}
+    </button>`;
+  },
+
+  // ---------- SAHIFA ----------
+  viewAI() {
+    const who = this.user && this.user.phone;
+    if (!this._ai || this._ai.who !== who) this._ai = { who, msgs: [], codes: {}, n: 0, on: false, blocked: 0, busy: false, asked: '' };
+    document.body.className = 'no-scroll';
+    this.root.innerHTML = this.topbar('AI operator', '/dashboard') + `
+      <div class="chat-shell ai-shell">
+        <div class="ai-note" id="aiNote" hidden></div>
+        <div class="chat-messages" id="aiMsgs" role="log" aria-live="polite"></div>
+        <form class="chat-input-bar" onsubmit="event.preventDefault();App.aiSend()">
+          <input class="chat-inp" id="aiInp" maxlength="600" autocomplete="off" enterkeyhint="send" aria-label="${tt('Xabar yozing')}">
+          <button class="chat-send" aria-label="${tt('Yuborish')}">${I.send}</button>
+        </form>
+      </div>`;
+    const S = this._ai;
+    if (!S.msgs.length) this.aiSay(tt("Assalomu alaykum! Men AI operatorman. Savollarimga javob bering, rasmlarni yuboring — arizani o'zim to'ldiraman."));
+    S.asked = '';
+    this.aiPaint();
+    this.aiStep();
+    this.aiState();
+  },
+  async aiState() {
+    const S = this._ai;
+    try {
+      const r = await ClientAPI.aiStatus();
+      S.on = !!r.on; S.blocked = r.blocked_until || 0;
+    } catch (e) { S.on = false; }
+    this.aiBar();
+  },
+  aiBar() {
+    const S = this._ai, note = document.getElementById('aiNote'), inp = document.getElementById('aiInp');
+    if (!note) return;
+    const free = S.on && !(S.blocked > Date.now());
+    note.hidden = free;
+    note.innerHTML = S.blocked > Date.now()
+      ? `${tt("Mavzudan tashqari xabarlar ko'paygani uchun AI o'chirildi. Yana yoqiladi:")} <b>${fmtDay(S.blocked)}</b>. ${tt("Arizani quyidagi tugmalar bilan o'zingiz davom ettiring.")}`
+      : tt("Hozir tugmalar orqali davom etamiz — savolingiz bo'lsa, operatorga yozing.");
+    inp.placeholder = free ? tt('Savol yoki javob yozing...') : tt('Raqamni shu yerga yozing...');
+  },
+  aiSay(text, opt) { this._ai.msgs.push({ text, ...(opt || {}) }); if (this._ai.msgs.length > 80) this._ai.msgs.shift(); },
+  aiPaint() {
+    const box = document.getElementById('aiMsgs');
+    if (!box) return;
+    const S = this._ai;
+    box.innerHTML = S.msgs.map(m => `<div class="chat-bubble ${m.me ? 'mine' : 'them'}" ${m.me ? 'data-raw' : ''}>${m.img ? `<img src="${m.img}" alt="">` : ''}${esc(m.text)}</div>`).join('')
+      + (S.busy ? `<div class="chat-bubble them ai-dots" aria-label="${tt('Javob yozilmoqda')}"><i></i><i></i><i></i></div>` : '')
+      + `<div id="aiAsk">${S.busy ? '' : (S.ask && S.ask.html) || ''}</div>`;
+    requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; });
+  },
+
+  // ---------- NAVBATDAGI SAVOL ----------
+  // { id, text, html, field, person } — ariza holatidan hisoblanadi, shuning uchun istalgan joydan davom etadi
+  aiAsk() {
+    const d = this.draft, S = this._ai;
+    const btns = (list) => `<div class="ai-btns">${list.map(([lab, act, main]) => `<button class="btn ${main ? 'btn-primary' : 'btn-outline'}" onclick="${act}">${tt(lab)}</button>`).join('')}</div>`;
+    const pick = (field, list, person) => btns(list.map(([lab, v]) => [lab, `App.aiPick('${field}','${v}','${person || ''}')`, true]));
+    const shot = (id, title, url, handler, kind) => this.photoBox(id, title, url, handler, kind) + `<div id="${id}St" class="hint-row"></div>`;
+    const type = (field, text, kind, person) => ({ id: field + (person || ''), field, person, text, html: kind ? `<div class="ai-sample">${docSample(kind)}</div>` : '' });
+    if (!d || !d.app_type) return { id: 'start', text: tt('Nima qilamiz?'), html: btns([['Eski polisni yangilash', "App.aiPick('start','renew')", true], ['Yangi polis olish', "App.aiPick('start','new')", true]]) };
+
+    const renew = this.isRenew();
+    if (this._prefillOffer && !d._prefilled && !d.texPhotoData && !renew) {
+      return { id: 'prefill', yes: () => { this.applyPrefill(); this.aiStep(); }, no: () => { this._prefillOffer = null; this.aiStep(); },
+        text: `${tt('Yana shu mashina uchunmi?')} ${fmtPlate(this._prefillOffer.tex_plate)}`,
+        html: btns([['Ha', 'App.aiYes(true)', true], ["Yo'q", 'App.aiYes(false)']]) };
+    }
+    const closed = () => ({ id: 'closed', text: tt("Toshkent shahri va viloyati avtomobillariga hozircha xizmat ko'rsatmaymiz"), html: btns([['Boshqa mashina', 'App.aiRestart()', true]]) });
+    if (renew) {
+      const op = d.oldPolicy || {};
+      if (!d.oldPolicyData) return { id: 'p-old', text: tt("Eski polisni suratga oling. Hammasi ko'rinsin, yozuvi tiniq bo'lsin."), html: shot('oldShot', 'Eski polis rasmi', '', 'App.onOldPolicy(event)', 'policy') };
+      if (!parsePolicyInput(op.num)) return type('policy', tt("Polis raqamini yozib yuboring. U QR-kod tagida bo'ladi, masalan: EMIL 1234567"), 'policy');
+      if (!parsePlateInput(op.plate)) return type('plate', tt('Mashina raqamini yozing, masalan: 40A123BC'));
+      if (this.regionClosed()) return closed();
+      if (this.tooEarly()) return { id: 'early', text: `${tt('Polisingiz hali amal qiladi')}. ${tt('Tugash sanasi')}: ${fmtDay(op.end)}. ${tt('Tugashiga 30 kundan kam qolganda yangilaymiz.')}`,
+        html: btns([['Boshqa polis', 'App.aiRestart()', true], ["Sana noto'g'ri — qayta suratga olaman", 'delete App.draft.oldPolicyData;App.draft.oldPolicy={};App.aiStep()']]) };
+    } else {
+      const t = d.tex || {};
+      if (!d.texPhotoData && !d._prefilled) return { id: 'p-texA', text: tt('Texpasportning old tomonini suratga oling.'), html: shot('texA', 'Texpasport, old tomoni', '', "App.onTexPhoto('front',event)", 'tex') };
+      if (parsePlateInput(t.plate) && this.regionClosed()) return closed();
+      if ((!TEX_RE.test(cleanCode(t.seria)) || !parsePlateInput(t.plate)) && !d.texBackPhotoData && !d._prefilled) return { id: 'p-texB', text: tt('Endi orqa tomonini suratga oling.'), html: shot('texB', 'Texpasport, orqa tomoni', '', "App.onTexPhoto('back',event)", 'texback') };
+      if (!parsePlateInput(t.plate)) return type('plate', tt('Mashina raqamini yozing, masalan: 40A123BC'));
+      if (this.regionClosed()) return closed();
+      if (!TEX_RE.test(cleanCode(t.seria))) return type('tex', tt('Texpasport raqamini yozing: 3 ta harf va raqamlar, masalan: AAF1234567'), 'texback');
+    }
+    if (!d.vehicle) return { id: 'vehicle', text: tt('Mashina yengilmi yoki yuk mashinasimi?'), html: pick('vehicle', [['Yengil', 'yengil'], ['Yuk', 'yuk']]) };
+    if (!d.duration) {
+      const p = (c) => fmtSom(getPrice(d.vehicle, d.region, '1 yil ' + c));
+      return { id: 'coverage', text: `${tt('Mashinani kim haydaydi?')} ${tt("Aniq odamlar bo'lsa")} — ${p('cheklovli')}, ${tt("istalgan odam bo'lsa")} — ${p('cheklovsiz')} (${tt('1 yil')}).`,
+        html: pick('coverage', [['Aniq haydovchilar', 'cheklovli'], ['Istalgan odam', 'cheklovsiz']]) };
+    }
+    const person = (key, who) => {
+      const p = key === 'owner' ? (d.owner || {}) : d.drivers[key], own = key === 'owner', k = own ? "'owner'" : key;
+      const sOk = PASSPORT_RE.test(cleanCode(p.seria)), jOk = JSHSHIR_RE.test(cleanCode(p.jshshir));
+      const front = own ? p.photo : p._frontData, back = own ? p.photoBack : p._backData, n = own ? 'owner' : String(key + 1);
+      if (!(sOk && jOk)) {
+        if (!front) return { id: 'p-front' + n, person: n, text: `${who}: ${tt('pasport yoki ID kartasining rasmli tomonini suratga oling.')}`, html: shot(`p${key}A`, 'Rasmli tomoni', '', `App.onPersonPhoto(${k},'front',event)`, 'passport') };
+        if (!jOk && !back && !p._noBack) return { id: 'p-back' + n, person: n, text: `${who}: ${tt("JSHSHIR o'qilmadi. ID karta bo'lsa, orqa tomonini suratga oling.")}`,
+          html: shot(`p${key}B`, 'ID karta, orqa tomoni', '', `App.onPersonPhoto(${k},'back',event)`, 'idback') + btns([["Raqamni o'zim yozaman", `App.person(${k})._noBack=true;App.aiStep()`]]) };
+        if (!sOk) return type('passport', `${who}: ${tt('pasport raqamini yozing, masalan: AA1234567')}`, 'passport', n);
+        return type('jshshir', `${who}: ${tt('JSHSHIR raqamini yozing (14 ta raqam)')}`, 'idback', n);
+      }
+      if (this.needLicense() && (!own || this.ownerDrives()) && !String(p.license || '').trim()) return type('license', `${who}: ${tt('haydovchilik guvohnomasi raqamini yozing, masalan: AF1234567')}`, '', n);
+      return null;
+    };
+    if (!renew && this.isCompany()) {
+      if (!/^\d{9}$/.test(cleanCode((d.tex || {}).stir))) return type('stir', tt('Tashkilot mashinasi ekan. STIR raqamini yozing (9 ta raqam)'));
+    } else if (!renew) {
+      const q = person('owner', tt('Mashina egasi'));
+      if (q) return q;
+    }
+    if (!this.isUnlimited() && (!renew || this.newDrivers())) {
+      if (!renew && !this.isCompany() && !d._odAsked && !d._prefilled) return { id: 'owner_drives', text: tt("Mashina egasi o'zi ham haydaydimi?"), yes: () => this.aiPick('owner_drives', 'ha'), no: () => this.aiPick('owner_drives', 'yoq'), html: btns([['Ha', 'App.aiYes(true)', true], ["Yo'q", 'App.aiYes(false)', true]]) };
+      d.drivers = d.drivers || [];
+      if (!this.allDrivers().length) d.drivers.push({});
+      for (let i = 0; i < d.drivers.length; i++) { const q = person(i, `${i + 1}-${tt('haydovchi')}`); if (q) return q; }
+      if (!d._drvDone && this.allDrivers().length < 5) return { id: 'more' + this.allDrivers().length, text: tt("Yana kimdir haydaydimi?"), yes: () => { this.aiDo({ type: 'add_driver' }); this.aiStep(); }, no: () => { this.draft._drvDone = true; this.aiStep(); },
+        html: btns([["Ha, qo'shaman", 'App.aiYes(true)', true], ["Yo'q, shu yetarli", 'App.aiYes(false)', true]]) };
+    }
+    return this.aiSummary();
+  },
+  aiSummary() {
+    const d = this.draft, renew = this.isRenew(), row = (a, b) => `<div class="kv2"><span>${tt(a)}</span><b>${b}</b></div>`;
+    d.price = getPrice(d.vehicle, d.region, d.duration);
+    if (d.forSelf === undefined) d.forSelf = true;
+    const raw = (v) => `<span data-raw>${esc(v)}</span>`;
+    const who = this.isUnlimited() ? tt('Istalgan odam') : renew && !this.newDrivers() ? tt('Eski polisdagidek')
+      : this.allDrivers().map(p => raw(cleanCode(p.seria))).join('<br>');
+    return { id: 'summary', text: tt("Hammasi tayyor. Tekshirib ko'ring, to'g'ri bo'lsa yuboring."), html: `
+      <div class="ai-sum">
+        ${plateTag(this.plate())}
+        ${row('Hudud', esc(tt(d.region)))}
+        ${renew ? row('Eski polis', raw((d.oldPolicy || {}).num || '')) : row('Texpasport', raw(cleanCode((d.tex || {}).seria)))}
+        ${renew ? '' : this.isCompany() ? row('STIR', raw((d.tex || {}).stir)) : row('Egasi', raw(cleanCode((d.owner || {}).seria)))}
+        ${row('Mashina turi', tt(d.vehicle === 'yuk' ? 'Yuk' : 'Yengil'))}
+        ${row('Muddat', tt(d.duration.replace(/ \S+$/, '')))}
+        ${row('Kim haydaydi?', who)}
+        ${row("To'lov", fmtSom(Math.max(0, d.price - (d.bonus_used || 0))))}
+        <p>${tt("Hozir to'lamaysiz. Polis yozilgach Click va Payme tugmalari chiqadi")}</p>
+        <button class="btn btn-primary btn-block btn-lg" id="submitBtn" onclick="App.aiSubmit()">${tt('Arizani yuborish')}</button>
+        <button class="flow-alt" onclick="App.go('/new/confirm')">${I.edit} ${tt("O'zim o'zgartiraman")}</button>
+      </div>` };
+  },
+  // Savol o'zgargan bo'lsa yozadi, keyin oynani yangilaydi
+  aiStep() {
+    const S = this._ai;
+    if (!document.getElementById('aiMsgs')) return;
+    if (this.draft) this.saveDraft();
+    S.ask = this.aiAsk();
+    if (S.asked !== S.ask.id) { S.asked = S.ask.id; this.aiSay(S.ask.text); }
+    this.aiPaint();
+  },
+  aiSubmit() {
+    if (this._ai.busy) return;
+    const bad = this.flowSteps().map(s => this.stepProblem(s)).find(Boolean);
+    if (bad) return toast(bad, 'err');
+    this.submitApplication().then(() => { if (!this.draft) this._ai = null; });
+  },
+
+  // ---------- TUGMALAR ----------
+  aiYes(yes) {
+    const a = this._ai.ask;
+    if (!a || !a.yes) return;
+    this.aiSay(yes ? tt('Ha') : tt("Yo'q"), { me: true });
+    (yes ? a.yes : a.no)();
+  },
+  aiPick(field, value, person) {
+    const e = field === 'start' ? this.aiDo({ type: 'start', value }) : this.aiDo({ type: 'set', field, value, person });
+    if (e) this.aiSay(e);
+    this.aiStep();
+  },
+  aiRestart() {
+    this.clearDraft();
+    this._prefillOffer = null;
+    this._ai.asked = '';
+    this.aiStep();
+  },
+  // Rasm o'qib bo'lingach takePhoto shu yerga xabar beradi
+  aiPhotoDone(box, ok, dataUrl) {
+    if (!document.getElementById('aiMsgs')) return;
+    this.aiSay('', { me: true, img: dataUrl });
+    const plate = parsePlateInput(this.plate());
+    if (box === 'oldShot' && ok === true) this.aiSay(`${tt("Rahmat, o'qidim")}: ${this.draft.oldPolicy.num}, ${fmtPlate(plate)}.`);
+    else if (box.startsWith('tex') && plate) this.aiSay(`${tt("Rahmat, o'qidim")}: ${fmtPlate(plate)}.`);
+    else this.aiSay(ok ? tt("Rahmat, o'qidim.") : tt("Rasm to'liq o'qilmadi."));
+    this.aiStep();
+  },
+
+  // ---------- AMALLAR (tugma ham, AI ham shu yerdan o'tadi) ----------
+  // '' — bajarildi, matn — nima xato
+  aiDo(a) {
+    let d = this.draft;
+    if (a.type === 'start') {
+      const type = a.value === 'new' ? 'new' : a.value === 'renew' ? 'renew' : '';
+      if (!type) return '';
+      if (d && d.app_type === type && (this.plate() || d.oldPolicyData || d.texPhotoData)) return ''; // to'ldirilganini o'chirmaymiz
+      this.begin(type, true);
+      return '';
+    }
+    if (a.type === 'restart') { this.clearDraft(); this._prefillOffer = null; this._ai.asked = ''; return ''; }
+    if (a.type === 'open_form') { setTimeout(() => this.go(this.draft ? '/new/confirm' : '/dashboard'), 1500); return ''; }
+    if (a.type === 'human') { setTimeout(() => this.openSupport(), 600); return ''; }
+    if (a.type === 'show_summary') { if (d) { d._drvDone = true; this._ai.asked = ''; } return ''; }
+    if (!d) return a.type === 'set' ? tt('Avval tanlang: eski polisni yangilaymizmi yoki yangi polis olamizmi?') : '';
+    if (a.type === 'change_drivers') { if (this.isRenew()) { d.changeDrivers = true; d._drvDone = false; } return ''; }
+    if (a.type === 'add_driver') {
+      if (this.isUnlimited()) return tt("Cheklovsiz polisga haydovchi yozilmaydi — istalgan odam haydashi mumkin.");
+      if (this.allDrivers().length >= 5) return tt("Haydovchilar 5 tadan ko'p bo'lmasin");
+      if (this.isRenew()) d.changeDrivers = true;
+      d.drivers = d.drivers || [];
+      const last = d.drivers[d.drivers.length - 1];
+      if (!last || last.seria || last.jshshir || last._frontData) d.drivers.push({});
+      d._drvDone = false;
+      return '';
+    }
+    if (a.type === 'remove_driver') {
+      const i = +a.person - 1;
+      if (!d.drivers || !d.drivers[i]) return '';
+      d.drivers.splice(i, 1);
+      return '';
+    }
+    if (a.type !== 'set') return '';
+    const v = String(a.value || '').trim(), code = this._ai.codes[v] || (/^\[/.test(v) ? '' : v), setTex = (k, x) => { d.tex = d.tex || {}; d.tex[k] = x; };
+    switch (a.field) {
+      case 'policy': {
+        const x = parsePolicyInput(code);
+        if (!this.isRenew()) return '';
+        if (!x) return tt("Polis seriyasi va raqamini to'g'ri kiriting, masalan EMIL 1234567");
+        d.oldPolicy = d.oldPolicy || {}; d.oldPolicy.num = `${x.seria} ${x.number}`; delete d.oldPolicy.end;
+        return '';
+      }
+      case 'plate': {
+        const x = parsePlateInput(code);
+        if (!x) return tt("Davlat raqamini to'g'ri kiriting, masalan 40A123BC");
+        if (this.isRenew()) { d.oldPolicy = d.oldPolicy || {}; d.oldPolicy.plate = x; } else setTex('plate', x);
+        this.applyPlate(x);
+        return '';
+      }
+      case 'tex': {
+        if (this.isRenew()) return '';
+        const x = cleanCode(code);
+        if (!TEX_RE.test(x)) return tt("Texpasport seriyasi va raqamini to'g'ri kiriting, masalan AAF1234567");
+        setTex('seria', x); return '';
+      }
+      case 'stir': {
+        const x = cleanCode(code);
+        if (!/^\d{9}$/.test(x)) return tt("Tashkilot STIR raqamini kiriting (9 ta raqam)");
+        setTex('stir', x); return '';
+      }
+      case 'passport': case 'jshshir': case 'license': {
+        const who = a.person && a.person !== 'none' ? a.person : (this._ai.ask && this._ai.ask.person) || (this.isRenew() ? '1' : 'owner');
+        let p;
+        if (who === 'owner') { if (this.isRenew()) return ''; p = this.person('owner'); }
+        else {
+          d.drivers = d.drivers || [];
+          if (+who - 1 > d.drivers.length || +who > 5) return '';
+          if (this.isRenew() && !this.newDrivers()) d.changeDrivers = true;
+          p = d.drivers[+who - 1] = d.drivers[+who - 1] || {};
+        }
+        const x = cleanCode(code);
+        if (a.field === 'passport') { if (!PASSPORT_RE.test(x)) return tt("Pasport raqami 2 ta harf va 7 ta raqam bo'ladi, masalan AA1234567"); p.seria = x; }
+        else if (a.field === 'jshshir') { if (!JSHSHIR_RE.test(x)) return tt("JSHSHIR 14 ta raqam bo'lishi kerak"); p.jshshir = x; }
+        else { if (!/^[A-Z]{2}\d{6,8}$/.test(x)) return tt("Guvohnoma raqamini to'g'ri kiriting, masalan AF1234567"); p.license = x; }
+        return '';
+      }
+      case 'vehicle': if (['yengil', 'yuk'].includes(v)) { d.vehicle = v; d._vehicleByHand = true; } return '';
+      case 'coverage': case 'term': {
+        const [term, cov] = d.duration ? d.duration.match(/^(.*) (\S+)$/).slice(1) : [d._term || '1 yil', ''];
+        if (a.field === 'term') { if (['1 yil', '6 oy', '20 kun'].includes(v)) { d._term = v; if (cov) d.duration = `${v} ${cov}`; } }
+        else if (['cheklovli', 'cheklovsiz'].includes(v)) d.duration = `${term} ${v}`;
+        this._ai.asked = this._ai.asked === 'summary' ? '' : this._ai.asked;
+        return '';
+      }
+      case 'owner_drives':
+        d.ownerDrives = v === 'ha'; d._odAsked = true;
+        if (d.ownerDrives) d.drivers = (d.drivers || []).filter(x => x.seria || x.jshshir || x._frontData);
+        return '';
+    }
+    return '';
+  },
+
+  // ---------- YOZISHMA ----------
+  aiMask(text) {
+    const S = this._ai, found = [];
+    let out = String(text);
+    AI_CODES.forEach(([kind, re]) => {
+      out = out.replace(re, (m) => {
+        const tag = `[${kind}_${++S.n}]`;
+        S.codes[tag] = m.trim();
+        found.push({ kind, tag });
+        return tag;
+      });
+    });
+    return { text: out, found };
+  },
+  // Operator gapidagi raqamlar (misollar ham) belgisiz yopiladi — AI ularni mijozniki deb olmasin
+  aiHide(text) { return AI_CODES.reduce((s, [, re]) => s.replace(re, '…'), String(text || '')); },
+  async aiSend() {
+    const S = this._ai, inp = document.getElementById('aiInp'), text = inp.value.trim();
+    if (!text || S.busy) return;
+    if (this._reading > 0) return toast(tt("Rasm o'qilmoqda — bir soniya kuting"), 'err');
+    inp.value = '';
+    const m = this.aiMask(text);
+    const history = S.msgs.slice(-10).filter(x => x.text).map(x => ({ me: !!x.me, text: x.me ? x.masked || this.aiHide(x.text) : this.aiHide(x.text) }));
+    this.aiSay(text, { me: true, masked: m.text });
+    const ask = S.ask || {};
+    const rest = m.text.replace(/\[[A-Z]+_\d+\]/g, '').replace(/[\s.,;:№#-]/g, '');
+
+    // 1) So'ralgan raqamning o'zi yozilgan — AI shart emas
+    if (ask.field && rest.length < 12) {
+      const want = AI_FIELD_KIND[ask.field], hit = ask.field === 'license' ? m.found.find(f => f.kind === 'PASPORT' || f.kind === 'HUJJAT') : m.found.find(f => f.kind === want);
+      if (hit || (m.found.length && !this.aiFree())) {
+        let err = '';
+        if (hit) err = this.aiDo({ type: 'set', field: ask.field, value: hit.tag, person: ask.person });
+        else err = `${tt("Raqam to'liq emas yoki xato yozildi.")} ${ask.text}`;
+        // Pasport va JSHSHIR birga yozilgan bo'lsa — ikkalasini ham olamiz
+        const other = ask.field === 'passport' ? 'jshshir' : ask.field === 'jshshir' ? 'passport' : '';
+        const second = other && m.found.find(f => f.kind === AI_FIELD_KIND[other]);
+        if (second) this.aiDo({ type: 'set', field: other, value: second.tag, person: ask.person });
+        if (err) this.aiSay(err);
+        return this.aiStep();
+      }
+    }
+    // 2) Ha / yo'q
+    const w = text.toLowerCase().replace(/[^a-zа-яёўқғҳ]/g, '');
+    if (ask.yes && /^(ha|xa|haa|ҳа|ха|да|da|yoq|йўқ|йук|йоқ|нет|net)$/.test(w)) {
+      S.msgs.pop();
+      return this.aiYes(/^(ha|xa|haa|ҳа|ха|да|da)$/.test(w));
+    }
+    // 3) AI
+    if (!this.aiFree()) {
+      this.aiSay(tt("Buni hozir tushuna olmadim. Pastdagi tugmadan foydalaning yoki operatorga yozing."));
+      return this.aiPaint();
+    }
+    S.busy = true; this.aiPaint();
+    const draft = this.draft;
+    let r = null, fail = '';
+    try { r = await ClientAPI.aiChat({ text: m.text, history, state: this.aiInfo() }); }
+    catch (e) {
+      const c = (e.data && e.data.code) || '';
+      if (c === 'blocked') S.blocked = e.data.blocked_until;
+      else if (c === 'off') S.on = false;
+      fail = c === 'limit' ? e.message : c === 'blocked' ? '' : tt("Hozir javob bera olmadim. Pastdagi tugma bilan davom etamiz.");
+    }
+    S.busy = false;
+    if (this._ai !== S) return;
+    if (r) {
+      const cyr = r.lang === 'uz_cyr', say = (t) => this.aiSay(cyr ? toCyr(t) : t);
+      if (r.reply) say(r.reply);
+      if (r.topic === 'offtopic') {
+        if (r.blocked_until) S.blocked = r.blocked_until;
+        else say(r.left === 1 ? tt("Ogohlantirish: yana bir marta mavzudan chiqsangiz, AI operator 3 kunga o'chadi.") : tt("Iltimos, faqat sug'urta bo'yicha yozing."));
+      } else if (this.draft === draft) {
+        const errs = [...new Set((r.actions || []).map(a => this.aiDo(a)).filter(Boolean))];
+        errs.forEach(say);
+      }
+    } else if (fail) this.aiSay(fail);
+    this.aiBar();
+    this.aiStep();
+  },
+  aiFree() { const S = this._ai; return S.on && !(S.blocked > Date.now()); },
+  // AI'ga ketadigan holat: shaxsiy raqamlarsiz, faqat "bor / yo'q"
+  aiInfo() {
+    const d = this.draft, a = this._ai.ask || {};
+    if (!d || !d.app_type) return { asking: a.text || '' };
+    const renew = this.isRenew(), t = d.tex || {}, op = d.oldPolicy || {}, has = [];
+    const add = (c, n) => { if (c) has.push(n); };
+    add(d.oldPolicyData, 'eski polis rasmi'); add(renew && parsePolicyInput(op.num), 'eski polis raqami'); add(parsePlateInput(this.plate()), 'mashina raqami');
+    add(d.texPhotoData, 'texpasport rasmi'); add(TEX_RE.test(cleanCode(t.seria)), 'texpasport raqami');
+    const pers = (p, n) => { p = p || {}; add(PASSPORT_RE.test(cleanCode(p.seria)), n + ' pasporti'); add(JSHSHIR_RE.test(cleanCode(p.jshshir)), n + ' JSHSHIRi'); };
+    if (!renew) pers(d.owner, 'egasi');
+    (d.drivers || []).forEach((p, i) => pers(p, `${i + 1}-haydovchi`));
+    const alt = d.duration && (/cheklovsiz/.test(d.duration) ? d.duration.replace('cheklovsiz', 'cheklovli') : d.duration.replace('cheklovli', 'cheklovsiz'));
+    const veh = d.vehicle || 'yengil';
+    return {
+      type: renew ? 'eski polisni yangilash' : 'yangi polis', asking: this.aiHide(a.text), filled: has.join(', '), region: d.region || '', vehicle: d.vehicle || 'aniqlanmagan',
+      duration: d.duration || 'tanlanmagan', price: `${getPrice(veh, d.region, d.duration || '1 yil cheklovli')} so'm (${d.duration || '1 yil cheklovli'})`,
+      other_price: `${getPrice(veh, d.region, alt || '1 yil cheklovsiz')} so'm (${alt || '1 yil cheklovsiz'})`,
+      drivers: this.isUnlimited() ? 'kerak emas' : renew && !this.newDrivers() ? 'eski polisdagidek' : String(this.allDrivers().length),
+      owner_drives: d.ownerDrives === undefined ? '' : d.ownerDrives ? 'ha' : 'yoq',
+    };
+  },
+});
+
+/* ---------- NAMUNALAR (chizma, haqiqiy hujjat emas) ----------
+   Sariq ramka — kerakli raqam turgan joy. */
+function docSample(kind) {
+  const L = (x, y, w, o) => `<rect x="${x}" y="${y}" width="${w}" height="4" rx="2" fill="#0F6E56" opacity="${o || .22}"/>`;
+  const card = `<rect x="3" y="3" width="154" height="98" rx="9" fill="#fff" stroke="#7BC6AF" stroke-width="2"/>`;
+  const mark = (x, y, w, h, t, s) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="#FFF3C4" stroke="#E0A106" stroke-width="2.5"/><text x="${x + w / 2}" y="${y + h / 2 + (s || 10) * .36}" text-anchor="middle" font-family="Inter,sans-serif" font-weight="700" font-size="${s || 10}" fill="#0E1A16">${t}</text>`;
+  const face = (x, y) => `<rect x="${x}" y="${y}" width="36" height="44" rx="4" fill="#E1F5EE"/><circle cx="${x + 18}" cy="${y + 17}" r="8" fill="#7BC6AF"/><path d="M${x + 5} ${y + 44}c0-9 6-15 13-15s13 6 13 15z" fill="#7BC6AF"/>`;
+  const qr = (x, y) => `<rect x="${x}" y="${y}" width="34" height="34" rx="3" fill="#0E1A16"/><path d="M${x + 4} ${y + 4}h9v9h-9zM${x + 21} ${y + 4}h9v9h-9zM${x + 4} ${y + 21}h9v9h-9zM${x + 17} ${y + 17}h5v5h-5zM${x + 25} ${y + 25}h5v5h-5z" fill="#fff"/>`;
+  const body = {
+    policy: `<rect x="3" y="3" width="154" height="98" rx="5" fill="#fff" stroke="#7BC6AF" stroke-width="2"/>${L(14, 14, 62, .5)}${L(14, 25, 48)}${L(14, 46, 56)}${L(14, 57, 62)}${L(14, 79, 118)}${L(14, 90, 96)}${qr(107, 11)}${mark(86, 50, 66, 17, 'EMIL 1234567', 8.5)}`,
+    tex: `${card}${L(48, 13, 64, .5)}${mark(16, 27, 84, 20, '40 A 123 BC', 11)}${L(16, 58, 100)}${L(16, 70, 82)}${L(16, 82, 110)}`,
+    texback: `${card}${L(16, 15, 110)}${L(16, 27, 92)}${L(16, 39, 118)}${L(16, 51, 70)}${mark(42, 70, 78, 20, 'AAF1234567', 11)}`,
+    passport: `${card}${L(48, 12, 64, .5)}${face(13, 25)}${L(58, 28, 60)}${L(58, 40, 44)}${mark(58, 52, 76, 18, 'AA1234567', 11)}${L(13, 80, 130)}${L(13, 90, 130)}`,
+    idback: `${card}${L(16, 14, 60)}${mark(16, 27, 112, 19, '30101901234567', 11)}${L(16, 56, 74)}${L(16, 78, 128, .4)}${L(16, 88, 128, .4)}`,
+  }[kind];
+  return body ? `<svg class="smp" viewBox="0 0 160 104" role="img" aria-label="${tt('Namuna')}" data-raw>${body}</svg>` : '';
+}
+const SAMPLE_TIPS = {
+  policy: "Polis raqami QR-kod tagida yozilgan. Qog'ozning hammasi rasmga tushsin.",
+  tex: 'Old tomonida mashina raqami yozilgan.',
+  texback: 'Texpasport raqami: 3 ta harf va raqamlar.',
+  passport: "Pasportning rasmli beti yoki ID kartaning rasm bor tomoni. Raqami: 2 ta harf va 7 ta raqam.",
+  idback: 'JSHSHIR — 14 ta raqam. ID kartaning orqa tomonida, pasportda esa rasmli betda.',
+};
+App.showSample = function (kind) {
+  const tip = (ok, t) => `<li class="${ok ? '' : 'no'}">${ok ? I.check : I.x}<span>${tt(t)}</span></li>`;
+  showModal(`<h3 class="modal-title">${tt('Qanday suratga olinadi?')}</h3>
+    <div class="smp-big">${docSample(kind)}</div>
+    <p class="modal-p">${tt(SAMPLE_TIPS[kind] || '')}</p>
+    <ul class="smp-tips">${tip(1, "Yorug' joyda, hujjatni stolga qo'yib oling")}${tip(1, "To'rt burchagi ham rasmga sig'sin")}${tip(0, "Barmoq yozuvni yopmasin, yaltirab turmasin")}</ul>
+    <div class="modal-actions"><button class="btn btn-primary btn-block" onclick="closeModal()">${tt('Tushunarli')}</button></div>`);
+};

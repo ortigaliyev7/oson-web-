@@ -179,7 +179,7 @@ function fmtPlate(raw) {
 
 // Raqam taxtachasi ko'rinishi (Cho'ntak dizayni)
 function plateTag(raw, small) {
-  return `<span class="ch-plate${small ? ' sm' : ''}"><span class="ch-plate-uz">UZ</span><span class="ch-plate-num">${esc(fmtPlate(raw))}</span></span>`;
+  return `<span data-raw class="ch-plate${small ? ' sm' : ''}"><span class="ch-plate-uz">UZ</span><span class="ch-plate-num">${esc(fmtPlate(raw))}</span></span>`;
 }
 
 // "1 yil cheklovsiz" → "1 yil · Cheklovsiz"
