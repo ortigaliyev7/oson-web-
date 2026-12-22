@@ -460,3 +460,6 @@ button.kv.ok b{color:var(--green-600)}
   .next-btns .btn{width:100%}
   .detail-photos{grid-template-columns:repeat(2,1fr)}
 }
+
+.adm-robot{height:44px;font-size:14px}.adm-robot b{font-weight:600}
+.mg-old{margin-top:14px}.mg-old .mg-list{margin-top:12px}
