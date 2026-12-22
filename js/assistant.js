@@ -195,7 +195,8 @@ Object.assign(App, {
         ${row('Muddat', tt(d.duration.replace(/ \S+$/, '')))}
         ${row('Kim haydaydi?', who)}
         ${row("To'lov", fmtSom(Math.max(0, d.price - (d.bonus_used || 0))))}
-        <p>${tt("Hozir to'lamaysiz. Polis yozilgach Click va Payme tugmalari chiqadi")}</p>
+        <p>${tt("Hozir to'lamaysiz. Polis yozilgach to'lov tugmalari chiqadi")}</p>
+        ${payBrands()}
         <button class="btn btn-primary btn-block btn-lg" id="submitBtn" onclick="App.aiSubmit()">${tt('Arizani yuborish')}</button>
         <button class="flow-alt" onclick="App.go('/new/confirm')">${I.edit} ${tt("O'zim o'zgartiraman")}</button>
       </div>` };

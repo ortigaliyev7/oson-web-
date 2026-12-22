@@ -406,3 +406,9 @@ function compressImage(file, maxDim, quality, cb) {
   reader.onerror = () => cb('');
   reader.readAsDataURL(file);
 }
+
+// To'lov tizimlari o'z rangida: "nima bilan to'lanadi" degan har joyda bir xil ko'rinadi
+function payBrands() {
+  return `<div class="pay-brands">${Object.keys(PAY_NAMES).map((k) => `<span class="p-${k}">${PAY_NAMES[k]}</span>`).join('')}
+    <small>${tt('Paynet ilovasida 2,2% gacha keshbek')}</small></div>`;
+}

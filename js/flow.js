@@ -5,7 +5,7 @@
 
    Qoidalar:
    • hududni so'ramaymiz — davlat raqamidan aniqlanadi (config.js: regionFromPlate)
-   • to'lov usulini so'ramaymiz — polis yozilgach Click va Payme tugmalari birga chiqadi
+   • to'lov usulini so'ramaymiz — polis yozilgach Click, Payme va Paynet tugmalari birga chiqadi
    • rasm asosiy; o'qilgan ma'lumot maydonda ko'rinadi, o'qilmagani qo'lda yoziladi
    ============================================================ */
 
@@ -580,7 +580,8 @@ Object.assign(App, {
           <div id="directBonusPreview"></div>
         </div>`}
 
-      <div class="hint-row info">${I.card}<span>${tt("Hozir to'lamaysiz. Polis yozilgach Click va Payme tugmalari chiqadi")}</span></div>
+      <div class="hint-row info">${I.card}<span>${tt("Hozir to'lamaysiz. Polis yozilgach to'lov tugmalari chiqadi")}</span></div>
+      ${payBrands()}
       <div class="flow-foot"><button class="btn btn-primary btn-block btn-lg" id="submitBtn" onclick="App.submitApplication()">${tt('Arizani yuborish')}</button></div>
       </div></div>`;
     this.renderBonusDiscount();

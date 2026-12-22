@@ -252,7 +252,7 @@ const UZ_RU = {
   'Rasmga oling': 'Сфотографируйте',
   'Hujjat rasmini yuboring — ma\'lumotni o\'zimiz o\'qiymiz': 'Отправьте фото документа — данные мы считаем сами',
   'To\'lang': 'Оплатите',
-  'Click yoki Payme orqali, to\'g\'ridan-to\'g\'ri sug\'urta kompaniyasiga': 'Через Click или Payme, напрямую страховой компании',
+  'To\'g\'ridan-to\'g\'ri sug\'urta kompaniyasiga': 'Напрямую страховой компании',
   'Tayyor polis telefoningizga PDF bo\'lib keladi': 'Готовый полис придёт на телефон в PDF',
   'Toshkent shahri va Toshkent viloyatidan tashqari barcha viloyatlarda ishlaymiz': 'Работаем во всех областях, кроме города Ташкента и Ташкентской области',
   'Toshkent shahri va viloyati avtomobillariga hozircha xizmat ko\'rsatmaymiz': 'Автомобили Ташкента и Ташкентской области пока не обслуживаем',
@@ -317,7 +317,9 @@ const UZ_RU = {
   'Hammasi to\'g\'rimi?': 'Всё верно?',
   'Eski polisdagidek': 'Как в старом полисе',
   'kishi': 'чел.',
-  'Hozir to\'lamaysiz. Polis yozilgach Click va Payme tugmalari chiqadi': 'Сейчас платить не нужно. Кнопки Click и Payme появятся после оформления',
+  'Hozir to\'lamaysiz. Polis yozilgach to\'lov tugmalari chiqadi': 'Сейчас платить не нужно. Кнопки оплаты появятся после оформления',
+  'Paynet ilovasida 2,2% gacha keshbek': 'В приложении Paynet кешбэк до 2,2%',
+  '2,2% gacha keshbek': 'Кешбэк до 2,2%',
   'Sizga bonus': 'Ваш бонус',
   'Bonusdan foydalanish': 'Использовать бонус',
   'Balans': 'Баланс',
@@ -522,7 +524,7 @@ function tt(uzText) {
    o'giriladi (yangi qo'shilgani ham), shuning uchun alohida tarjima yuritilmaydi.
    Raqam aralash kodlar (40A123BC), havolalar va [data-raw] ichidagilar tegilmaydi.
    ============================================================ */
-const CYR_KEEP = /^(?:AI|Click|Payme|Telegram|Instagram|PDF|QR|SMS|Excel|GPS|VIN|ID|EMIL|UZ|osugurta|uz|com|https?|www)$/i;
+const CYR_KEEP = /^(?:AI|Click|Payme|Paynet|Telegram|Instagram|PDF|QR|SMS|Excel|GPS|VIN|ID|EMIL|UZ|osugurta|uz|com|https?|www)$/i;
 const CYR_WORDS = { jshshir: 'ЖШШИР', stir: 'СТИР', osago: 'ОСАГО', mchj: 'МЧЖ', sentabr: 'сентябр', oktabr: 'октябр' };
 const CYR_ONE = { a:'а',b:'б',d:'д',e:'е',f:'ф',g:'г',h:'ҳ',i:'и',j:'ж',k:'к',l:'л',m:'м',n:'н',o:'о',p:'п',q:'қ',r:'р',s:'с',t:'т',u:'у',v:'в',x:'х',y:'й',z:'з',c:'с',w:'в',
   "o'":'ў',"g'":'ғ',sh:'ш',ch:'ч',yo:'ё',yu:'ю',ya:'я',ye:'е' };

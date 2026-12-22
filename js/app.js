@@ -615,7 +615,7 @@ const App = {
     document.body.className = '';
     const steps = [
       [I.camera, tt('Rasmga oling'), tt("Hujjat rasmini yuboring — ma'lumotni o'zimiz o'qiymiz")],
-      [I.card, tt("To'lang"), tt("Click yoki Payme orqali, to'g'ridan-to'g'ri sug'urta kompaniyasiga")],
+      [I.card, tt("To'lang"), tt("To'g'ridan-to'g'ri sug'urta kompaniyasiga"), payBrands()],
       [I.pdf, tt('Polisni oling'), tt('Tayyor polis telefoningizga PDF bo\'lib keladi')],
     ];
     this.root.innerHTML = `
@@ -632,7 +632,7 @@ const App = {
       <h1>${tt("Avto sug'urta")} <span>${tt('uydan chiqmasdan')}</span></h1>
       <p class="land-sub">${tt("Hujjatni suratga oling, davlat narxida to'lang, polisni telefonda oling.")}</p>
       ${this.bigChoice()}
-      <ol class="land-steps">${steps.map(([ic, t, x], i) => `<li><span class="c${i}">${ic}</span><div><b>${t}</b><p>${x}</p></div></li>`).join('')}</ol>
+      <ol class="land-steps">${steps.map(([ic, t, x, more], i) => `<li><span class="c${i}">${ic}</span><div><b>${t}</b><p>${x}</p>${more || ''}</div></li>`).join('')}</ol>
       <div class="hint-row info">${I.pin}<span>${tt("Toshkent shahri va Toshkent viloyatidan tashqari barcha viloyatlarda ishlaymiz")}</span></div>
     </main>
     <footer class="land-foot"><div class="wrap">
@@ -1206,13 +1206,12 @@ const App = {
           return `<div class="pay-sms-note">${I.phone}<span>${tt("To'lov uchun SMS orqali havola yuborildi — telefoningizni tekshiring")}</span></div>`;
         }
         if (!last.link) return '';
-        // Bir vaqtda berilgan havolalar (ERSP: Click + Payme) — har biri o'z tugmasi bilan
+        // Bir vaqtda berilgan havolalar (ERSP: Click, Payme, Paynet) — har biri o'z tugmasi bilan
         const batch = links.filter(l => l && l.link && l.sent_at === last.sent_at);
         const group = batch.length > 1 ? batch : [last];
-        const NAMES = { click: 'Click', payme: 'Payme', paynet: 'Paynet' };
         return group.map(l => `
-        <a class="pay-link-btn ${NAMES[l.provider] ? 'p-' + l.provider : ''}" href="${esc(l.link)}" target="_blank" rel="noopener">
-          ${I.card}<span>${NAMES[l.provider] ? `${NAMES[l.provider]} ${tt("orqali to'lash")}` : tt("To'lovni amalga oshirish")}</span><b>${fmtSom(l.amount||a.price||0)}</b>
+        <a class="pay-link-btn ${PAY_NAMES[l.provider] ? 'p-' + l.provider : ''}" href="${esc(l.link)}" target="_blank" rel="noopener">
+          ${I.card}<span>${PAY_NAMES[l.provider] ? `${PAY_NAMES[l.provider]} ${tt("orqali to'lash")}` : tt("To'lovni amalga oshirish")}${l.provider === 'paynet' ? `<small>${tt('2,2% gacha keshbek')}</small>` : ''}</span><b>${fmtSom(l.amount||a.price||0)}</b>
         </a>`).join('');
       })()}
 
