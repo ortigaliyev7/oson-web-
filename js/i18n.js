@@ -217,6 +217,16 @@ const UZ_RU = {
   'Yuklab olish': 'Скачать',
   "To'lov uchun SMS orqali havola yuborildi — telefoningizni tekshiring": 'Ссылка для оплаты отправлена по SMS — проверьте телефон',
   "To'lovni amalga oshirish": 'Оплатить',
+  'Narxni tasdiqlang': 'Подтвердите цену',
+  "Sug'urta kompaniyasi hisoblagan haqiqiy narx arizadagidan farq qildi": 'Цена, рассчитанная страховой компанией, отличается от указанной в заявке',
+  'Arizada': 'В заявке',
+  'Haqiqiy narx': 'Фактическая цена',
+  'Roziman, davom etish': 'Согласен, продолжить',
+  'Rozi emasman': 'Не согласен',
+  'Polis yozilmoqda': 'Полис оформляется',
+  "Roziligingiz qabul qilindi. Bir necha daqiqada shu yerda to'lov tugmasi chiqadi": 'Ваше согласие принято. Через несколько минут здесь появится кнопка оплаты',
+  'Rahmat! Polis yozilmoqda': 'Спасибо! Полис оформляется',
+  'Javobingiz qabul qilindi': 'Ваш ответ принят',
   'Fikringizni yozing': 'Напишите отзыв',
 
   // STATUS_LABEL qiymatlari (config.js) — mijoz ko'radigan holat nomlari

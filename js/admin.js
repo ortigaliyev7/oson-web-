@@ -923,6 +923,9 @@ const Admin = {
       created:                ['ok',   'Shartnoma yaratildi'],
       created_no_links:       ['err',  "Shartnoma yaratildi, to'lov havolasi olinmadi"],
       error:                  ['err',  'Xato'],
+      price_confirm:          ['warn', 'Mijozdan narx roziligi kutilmoqda'],
+      price_accepted:         ['ok',   'Mijoz yangi narxga rozi'],
+      price_declined:         ['err',  'Mijoz yangi narxni rad etdi'],
     };
     const [cls, label] = ES[a.ersp_status] || ['', 'Hali yuborilmagan'];
     const oneYear = /^\s*1\s*yil/i.test(String(a.duration || ''));
