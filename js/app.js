@@ -201,6 +201,12 @@ const App = {
         if (location.hash === `#/status/${d.app_id}`) this.viewStatus(d.app_id);
         this.refreshNotifCount();
       });
+      socket.on('owner_needed', (d) => {
+        playNotifSound();
+        toast('Mashina egasining pasporti kerak', '');
+        if (location.hash === `#/status/${d.app_id}`) this.viewStatus(d.app_id);
+        this.refreshNotifCount();
+      });
       socket.on('robot_step', (d) => {
         if (location.hash !== `#/status/${d.app_id}`) return;
         if (document.querySelector('.live.run')) this.liveStep(d.step);
@@ -1139,7 +1145,7 @@ const App = {
       : isReady ? 4
       : (st === 'paid' || st === 'policy_preparing') ? 3
       : (st === 'approved' || st === 'payment_pending') ? 2 : 1;
-    const waiting = ['new', 'in_review', 'assigned', 'approved'].includes(st) && !a.price_offer && !(a.payment_links || []).length;
+    const waiting = ['new', 'in_review', 'assigned', 'approved'].includes(st) && !a.price_offer && a.ersp_status !== 'owner_needed' && !(a.payment_links || []).length;
     const vehicleName = (VEHICLES.find(v=>v.id===a.vehicle)||{}).name || a.vehicle || '';
     const expTs = policyExpiry(a);
     const term = [fmtTerm(a.duration), isReady && expTs ? `${fmtDay(expTs)} ${tt('gacha')}` : ''].filter(Boolean).join(' · ');
@@ -1180,6 +1186,7 @@ const App = {
       ${(() => {
         if (!['new','in_review','assigned','approved'].includes(st)) return '';
         if (waiting) return this.liveCard(a);
+        if (a.ersp_status === 'owner_needed') return this.ownerAskCard(a, appId);
         const o = a.price_offer;
         if (a.ersp_status !== 'price_confirm' || !o || !(+o.amount > 0)) return '';
         return `<div class="ch-ask" id="priceAsk"><b>${tt('Narxni tasdiqlang')}</b>
@@ -1253,7 +1260,7 @@ const App = {
   // Qadamlar robotdan keladi (ersp_step), taxminiy foiz ko'rsatilmaydi
   liveCard(a) {
     const es = a.ersp_status, run = es === 'running', retry = es === 'error' && a.ersp_retry_at;
-    const queued = retry || es === 'price_accepted' || (!es && /^\s*1\s*yil/i.test(a.duration || ''));
+    const queued = retry || es === 'price_accepted' || es === 'owner_given' || (!es && /^\s*1\s*yil/i.test(a.duration || ''));
     const step = run ? Math.max(1, +a.ersp_step || 1) : 0;
     const [title, sub] = run ? [tt('Polisingiz yozilmoqda'), tt("Odatda bir necha daqiqa oladi")]
       : queued ? [tt('Navbatda turibsiz'), tt(retry ? 'Sug\'urta tizimi band ekan, birozdan keyin yana urinamiz' : 'Hozir polisingizni yozishni boshlaymiz')]
@@ -1353,6 +1360,66 @@ const App = {
     box.querySelector('.tsb-rst').addEventListener('click', () => { n = 0; pos = 0; run(); draw(); });
     num.textContent = n;
     draw();
+  },
+  // ---------- ROBOT SO'RAGAN EGASI PASPORTI ----------
+  ownerAskCard(a, id) {
+    const p = this._own = this._own && this._own.id === id && this._own.at === (a.owner_ask || {}).at ? this._own : { id, at: (a.owner_ask || {}).at };
+    const WHY = {
+      missing: 'Polisni yozish uchun egasining pasporti yetishmayapti',
+      notfound: "Eski polisdagi pasport bilan egasi topilmadi. Pasport almashgan bo'lsa, hozirgisini yuboring",
+      other: 'Yuborilgan pasport mashina egasiniki emas. Texpasportda yozilgan odamning pasportini yuboring',
+    };
+    return `<section class="own-ask" id="ownAsk">
+      <h3>${tt('Mashina egasining pasporti kerak')}</h3>
+      <p>${tt(WHY[(a.owner_ask || {}).why] || WHY.missing)}</p>
+      ${this.photoBox('ownA', 'Pasport yoki ID karta (rasmli tomoni)', p.photo, "App.onOwnerAskPhoto('front',event)", 'passport')}
+      <div id="ownASt" class="hint-row"></div>
+      <div id="ownBack" ${p.needBack ? '' : 'hidden'}>
+        ${this.photoBox('ownB', 'ID kartaning orqa tomoni', p.back, "App.onOwnerAskPhoto('back',event)", 'idback')}
+        <div id="ownBSt" class="hint-row"></div>
+      </div>
+      ${this.inputRow('own_seria', 'Pasport seriyasi', p.seria, 'AA1234567', "App._own.seria=this.value")}
+      ${this.inputRow('own_jshshir', 'JSHSHIR', p.jshshir, '14 raqam', "App._own.jshshir=this.value", 'inputmode="numeric" maxlength="14"')}
+      <button class="btn btn-primary btn-block" onclick="App.sendOwnerPassport(this)">${tt('Yuborish va davom etish')}</button>
+    </section>`;
+  },
+  onOwnerAskPhoto(side, e) {
+    const f = e.target.files && e.target.files[0], p = this._own, back = side === 'back', box = back ? 'ownB' : 'ownA';
+    if (!f || !p) return;
+    const status = (cls, html) => { const el = document.getElementById(box + 'St'); if (el) { el.className = 'hint-row ' + cls; el.innerHTML = html; } };
+    status('wait', `<span class="spinner"></span><span>${tt("Rasm o'qilmoqda...")}</span>`);
+    compressImage(f, 1400, 0.78, async (url) => {
+      if (this._own !== p) return;
+      if (!url) return status('bad', `${I.warn}<span>${tt("Rasmni ochib bo'lmadi — boshqasini tanlang")}</span>`);
+      p[back ? 'back' : 'photo'] = url;
+      const el = document.getElementById(box);
+      if (el) { el.classList.add('has'); el.querySelector('.shot-pic').innerHTML = `<img src="${url}" alt="">`; }
+      if (!back) { // boshqa odamning hujjati bo'lishi mumkin
+        p.seria = p.jshshir = '';
+        ['seria', 'jshshir'].forEach(k => { const i = document.getElementById('own_' + k); if (i) i.value = ''; });
+      }
+      const r = await ClientAPI.ocr(url, 'id_card', 'owner_passport').catch(() => null), o = (r && r.fields) || {};
+      if (this._own !== p || p[back ? 'back' : 'photo'] !== url) return;
+      if (!PASSPORT_RE.test(cleanCode(p.seria)) && PASSPORT_RE.test(o.pasport || '')) this.put(p, 'seria', 'own_seria', o.pasport);
+      if (!JSHSHIR_RE.test(cleanCode(p.jshshir)) && JSHSHIR_RE.test(o.jshshir || '')) this.put(p, 'jshshir', 'own_jshshir', o.jshshir);
+      const full = PASSPORT_RE.test(cleanCode(p.seria)) && JSHSHIR_RE.test(cleanCode(p.jshshir));
+      if (!full && !back) { p.needBack = true; const b = document.getElementById('ownBack'); if (b) b.hidden = false; }
+      if (full && back) { const x = document.getElementById('ownASt'); if (x) x.innerHTML = ''; }
+      status(full ? 'ok' : 'bad', full ? `${I.check}<span>${tt("O'qildi — quyidagi ma'lumotni tekshiring")}</span>`
+        : `${I.warn}<span>${tt("To'liq o'qilmadi — bo'sh joyni hujjatga qarab yozing yoki qayta suratga oling")}</span>`);
+    });
+  },
+  async sendOwnerPassport(btn) {
+    const p = this._own, seria = cleanCode(p.seria), jshshir = cleanCode(p.jshshir);
+    if (!PASSPORT_RE.test(seria)) return toast(tt("Pasport seriyasini to'g'ri kiriting, masalan AA1234567"), 'err');
+    if (!JSHSHIR_RE.test(jshshir)) return toast(tt("JSHSHIR 14 ta raqam bo'lishi kerak"), 'err');
+    setLoading(btn, true);
+    try {
+      await ClientAPI.ownerPassport(p.id, { seria, jshshir, photo: p.photo });
+      this._own = null;
+      toast(tt('Rahmat! Polis yozilmoqda'), 'success');
+    } catch (e) { setLoading(btn, false); toast(e.message, 'err'); if (!(e.status === 409)) return; }
+    if (location.hash === `#/status/${p.id}`) this.viewStatus(p.id);
   },
   async priceConsent(id, amount, accept, btn) {
     document.querySelectorAll('#priceAsk button').forEach(b => { b.disabled = true; });

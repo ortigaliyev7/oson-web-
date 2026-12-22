@@ -449,6 +449,7 @@ const Admin = {
     if (st === 'payment_pending') return q('wait', "Mijoz to'lashi kutilmoqda");
     if (es === 'created_no_links') return q('act', "Shartnoma yozildi, to'lov havolasi olinmadi", 'bad');
     if (es === 'price_confirm') return q('wait', 'Mijoz yangi narxni tasdiqlashi kerak');
+    if (es === 'owner_needed') return q('wait', 'Mijozdan egasining pasporti kutilmoqda');
     if (st === 'need_more_info') return q('wait', 'Mijozdan hujjat kutilmoqda');
     if (es === 'price_declined') return q('act', 'Mijoz yangi narxga rozi emas', 'bad');
     if (st === 'approved') return q('act', "To'lov havolasini yuboring");
@@ -458,7 +459,7 @@ const Admin = {
     if (!this.oneYear(a)) return q('act', `${a.duration || 'Muddat noma\'lum'} — qo'lda yoziladi`);
     if (es === 'dry_run_ok') return q('act', "Sinovdan o'tdi — polisni yozing");
     if (es === 'dry_run_price_mismatch') return q('act', 'Sinovda narx mos kelmadi');
-    const since = es === 'price_accepted' ? a.price_consent_at : (a.created_at || a.createdAt);
+    const since = es === 'owner_given' ? a.owner_given_at : es === 'price_accepted' ? a.price_consent_at : (a.created_at || a.createdAt);
     const fresh = Date.now() - new Date(since || 0).getTime() < 10 * 60000;
     if ((fresh || a.robot_ok) && this._erspSt && this._erspSt.auto && this.robotOn()) return q('wait', 'Robot polisni yozmoqda');
     return q('act', 'Yangi ariza');
@@ -744,6 +745,8 @@ const Admin = {
     } else if (es === 'price_confirm') {
       const o = a.price_offer || {};
       text = `Portaldagi narx boshqacha chiqdi: ${fmtSom(o.old || a.price)} o'rniga <b>${fmtSom(o.amount)}</b>. Mijoz rozi bo'lsa, robot o'zi davom etadi.`;
+    } else if (es === 'owner_needed') {
+      text = "Robot egasini topa olmadi. Mijoz ilovada egasining hozirgi pasportini yuborsa, robot o'zi davom etadi.";
     } else if (st === 'need_more_info') {
       text = "Mijoz hujjatni yuborgach, davom etasiz. Pastdagi yozishuvdan eslatishingiz mumkin.";
     } else if (es === 'price_declined') {
