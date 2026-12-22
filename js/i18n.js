@@ -353,6 +353,7 @@ const UZ_RU = {
   'Shartnoma': 'Договор',
   'Mashina': 'Машина',
   'Tasbeh': 'Чётки',
+  'Qaytadan': 'Сначала',
   'Sahifani yopsangiz ham bo\'ladi, ish to\'xtamaydi': 'Страницу можно закрыть, работа не остановится',
   'Yozib bo\'lgach, shu yerda to\'lov tugmalari chiqadi': 'После оформления здесь появятся кнопки оплаты',
   'To\'lov to\'g\'ridan-to\'g\'ri sug\'urta kompaniyasiga boradi': 'Оплата идёт напрямую страховой компании',
