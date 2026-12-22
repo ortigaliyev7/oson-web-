@@ -4,10 +4,10 @@
    Ikki qatlam:
    • YO'L KO'RSATUVCHI (shu fayl) — nima yetishmayotganini biladi, bittalab so'raydi,
      rasm va tugmalarni ko'rsatadi. AI'siz ham ishlaydi (o'chirilgan, bloklangan, xato).
-   • AI (server) — mijozning erkin gapini tushunib, amallar qaytaradi. Har bir amal shu
+   • AI (o'z serverimizdagi bepul qoidalar) — erkin gapni tushunib, amallar qaytaradi. Har bir amal shu
      yerda tekshirib qo'llanadi; arizani faqat mijozning o'zi "Yuborish"ni bosib yuboradi.
 
-   Pasport, JSHSHIR, davlat raqami, polis raqami AI'ga ketmaydi: [PASPORT_1] kabi
+   Pasport, JSHSHIR, davlat raqami, polis raqami serverga yozishmada ketmaydi: [PASPORT_1] kabi
    belgiga almashtiriladi, qiymati shu telefonda qoladi.
    ============================================================ */
 
@@ -44,6 +44,7 @@ Object.assign(App, {
       <div class="chat-shell ai-shell">
         <div class="ai-note" id="aiNote" hidden></div>
         <div class="chat-messages" id="aiMsgs" role="log" aria-live="polite"></div>
+        <div class="ai-chips" id="aiChips"></div>
         <form class="chat-input-bar" onsubmit="event.preventDefault();App.aiSend()">
           <input class="chat-inp" id="aiInp" maxlength="600" autocomplete="off" enterkeyhint="send" aria-label="${tt('Xabar yozing')}">
           <button class="chat-send" aria-label="${tt('Yuborish')}">${I.send}</button>
@@ -68,7 +69,7 @@ Object.assign(App, {
     const S = this._ai, note = document.getElementById('aiNote'), inp = document.getElementById('aiInp');
     if (!note) return;
     const free = S.on && !(S.blocked > Date.now());
-    note.hidden = free;
+    note.hidden = free; this.aiChips();
     note.innerHTML = S.blocked > Date.now()
       ? `${tt("Mavzudan tashqari xabarlar ko'paygani uchun AI o'chirildi. Yana yoqiladi:")} <b>${fmtDay(S.blocked)}</b>. ${tt("Arizani quyidagi tugmalar bilan o'zingiz davom ettiring.")}`
       : tt("Hozir tugmalar orqali davom etamiz — savolingiz bo'lsa, operatorga yozing.");
@@ -82,7 +83,29 @@ Object.assign(App, {
     box.innerHTML = S.msgs.map(m => `<div class="chat-bubble ${m.me ? 'mine' : 'them'}" ${m.me ? 'data-raw' : ''}>${m.img ? `<img src="${m.img}" alt="">` : ''}${esc(m.text)}</div>`).join('')
       + (S.busy ? `<div class="chat-bubble them ai-dots" aria-label="${tt('Javob yozilmoqda')}"><i></i><i></i><i></i></div>` : '')
       + `<div id="aiAsk">${S.busy ? '' : (S.ask && S.ask.html) || ''}</div>`;
+    this.aiChips();
     requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; });
+  },
+  // Tayyor savollar: yozish shart emas, bosilsa javob chiqadi. Hozirgi qadamga tegishlisi birinchi turadi
+  aiChips() {
+    const box = document.getElementById('aiChips'), S = this._ai, a = S.ask || {}, id = String(a.id || '');
+    if (!box) return;
+    const list = [];
+    if (/^p-/.test(id)) list.push('Rasm chiqmayapti', 'Qanday suratga olaman?');
+    if (a.field === 'jshshir') list.push('JSHSHIR qayerda yozilgan?');
+    if (a.field === 'policy') list.push('Polis raqami qayerda?');
+    if (a.field === 'tex') list.push('Texpasport raqami qayerda?');
+    if (/duration|cover|summary/.test(id)) list.push("Cheklovli va cheklovsiz farqi nima?");
+    list.push('Narxi qancha?', "To'lov qanday qilinadi?", 'Qanday hujjatlar kerak?', 'Qachon tayyor bo\'ladi?', 'Bu xavfsizmi?', 'Operator kerak');
+    box.hidden = !this.aiFree();
+    const key = list.join('|') + getLang();
+    if (box.dataset.key === key) return;
+    box.dataset.key = key; this._chips = list; box.scrollLeft = 0;
+    box.innerHTML = list.map((t, i) => `<button type="button" onclick="App.aiChip(${i})">${tt(t)}</button>`).join('');
+  },
+  aiChip(i) {
+    const t = tt(this._chips[i]);
+    this.aiSend(getLang() === 'uzc' ? toCyr(t) : t);
   },
 
   // ---------- NAVBATDAGI SAVOL ----------
@@ -331,11 +354,11 @@ Object.assign(App, {
   },
   // Operator gapidagi raqamlar (misollar ham) belgisiz yopiladi — AI ularni mijozniki deb olmasin
   aiHide(text) { return AI_CODES.reduce((s, [, re]) => s.replace(re, '…'), String(text || '')); },
-  async aiSend() {
-    const S = this._ai, inp = document.getElementById('aiInp'), text = inp.value.trim();
+  async aiSend(ready) {
+    const S = this._ai, inp = document.getElementById('aiInp'), text = (ready || inp.value).trim();
     if (!text || S.busy) return;
     if (this._reading > 0) return toast(tt("Rasm o'qilmoqda — bir soniya kuting"), 'err');
-    inp.value = '';
+    if (!ready) inp.value = '';
     const m = this.aiMask(text);
     const history = S.msgs.slice(-10).filter(x => x.text).map(x => ({ me: !!x.me, text: x.me ? x.masked || this.aiHide(x.text) : this.aiHide(x.text) }));
     this.aiSay(text, { me: true, masked: m.text });
@@ -398,7 +421,7 @@ Object.assign(App, {
   // AI'ga ketadigan holat: shaxsiy raqamlarsiz, faqat "bor / yo'q"
   aiInfo() {
     const d = this.draft, a = this._ai.ask || {};
-    if (!d || !d.app_type) return { asking: a.text || '' };
+    if (!d || !d.app_type) return { asking: a.text || '', price: `yengil, 1 yil cheklovli — ${getPrice('yengil', "Farg'ona", '1 yil cheklovli')} so'm`, other_price: `1 yil cheklovsiz — ${getPrice('yengil', "Farg'ona", '1 yil cheklovsiz')} so'm` };
     const renew = this.isRenew(), t = d.tex || {}, op = d.oldPolicy || {}, has = [];
     const add = (c, n) => { if (c) has.push(n); };
     add(d.oldPolicyData, 'eski polis rasmi'); add(renew && parsePolicyInput(op.num), 'eski polis raqami'); add(parsePlateInput(this.plate()), 'mashina raqami');

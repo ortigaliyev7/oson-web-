@@ -1690,7 +1690,7 @@ const Admin = {
           <div class="setting-row">
             <div class="setting-txt">
               <h3>AI operator</h3>
-              <p>${ai.configured ? `Mijoz bilan yozishib, arizani to'ldirib beradi. Bugun ${ai.today} ta xabar.` : "Hali ulanmagan: Railway'da ANTHROPIC_API_KEY qo'shing. Ungacha ilova mijozni tugmalar bilan yo'naltiradi."}</p>
+              <p>Bepul. Mijoz bilan yozishib, arizani to'ldirib beradi. Bugun ${ai.today} ta xabar.</p>
             </div>
             <button class="toggle ${ai.enabled?'on':''}" id="tgAI" aria-label="AI operator" onclick="Admin.toggleAI(${!ai.enabled})"><span class="toggle-knob"></span></button>
           </div>
