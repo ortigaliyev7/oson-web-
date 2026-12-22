@@ -28,6 +28,19 @@ function isDocTextValid(text) {
   return hasJshshir || hasSeria;
 }
 
+// Eski polis: "EMIL № 1872254" -> { seria, number }; davlat raqami: "60 H 725 EB" -> "60H725EB". Noto'g'ri bo'lsa null.
+// Kirill klaviaturada yozilgan o'xshash harflar lotinga o'giriladi.
+const POLICY_CYR = { 'А':'A','В':'B','Е':'E','К':'K','М':'M','Н':'H','О':'O','Р':'P','С':'C','Т':'T','Х':'X','І':'I','У':'Y','Л':'L','И':'I','Г':'G' };
+const policyLat = (v) => String(v || '').toUpperCase().replace(/[А-ЯІ]/g, c => POLICY_CYR[c] || c);
+function parsePolicyInput(v) {
+  const m = policyLat(v).trim().match(/^([A-Z]{3,5})[\s.\-]*(?:№|NO?|#)?[\s.\-]*(\d{6,8})$/);
+  return m ? { seria: m[1], number: m[2] } : null;
+}
+function parsePlateInput(v) {
+  const p = policyLat(v).replace(/[^A-Z0-9]/g, '');
+  return /^(\d{2}[A-Z]\d{3}[A-Z]{2}|\d{5}[A-Z]{3})$/.test(p) ? p : null;
+}
+
 // Diqqat tortuvchi qisqa ovozli signal (Web Audio API — fayl kerak emas)
 let _audioCtx = null;
 function playNotifSound() {
