@@ -222,15 +222,31 @@ const Admin = {
 
   // Boshqaruv sahifasidagi bo'limlar (kundalik ishda kerak emaslari shu yerda)
   manageItems() {
-    const head = this.admin.role === 'head', it = [];
-    if (head || this.can('manage_employees')) it.push({ k: 'staff', ic: I.users, lab: 'Xodimlar', sub: "Qo'shish, bo'shatish, natijalar" });
-    if (head || this.can('view_payroll') || this.can('manage_payroll')) it.push({ k: 'payroll', ic: I.wallet, lab: 'Ish haqi', sub: "Hisoblangan va to'lanmagan" });
+    const head = this.admin.role === 'head', it = [], old = [];
+    if (head || this.can('manage_employees')) old.push({ k: 'staff', old: 1, ic: I.users, lab: 'Xodimlar', sub: "Qo'shish, bo'shatish, natijalar" });
+    if (head || this.can('view_payroll') || this.can('manage_payroll')) old.push({ k: 'payroll', old: 1, ic: I.wallet, lab: 'Ish haqi', sub: "Hisoblangan va to'lanmagan" });
+    if (!this.robotMode()) it.push(...old);
     if (head) it.push(
       { k: 'bonus', ic: I.gift, lab: 'Mijoz bonuslari', sub: "To'lash, stavkalar, darajalar" },
       { k: 'broadcast', ic: I.bell, lab: 'Ommaviy xabar', sub: 'Barcha mijozlarga yuborish' },
       { k: 'settings', ic: I.settings, lab: 'Sozlamalar', sub: 'Ish vaqti, xavfsizlik, sharhlar' },
       { k: 'errors', ic: I.warn, lab: 'Texnik xatolar', sub: 'Mijoz ilovasidagi xatolar' });
+    if (this.robotMode()) it.push(...old); // robot ishlaydi: xodim bo'limlari pastda, yig'ilgan holda
     return it;
+  },
+  // ERSP_AUTO=1: arizalarni robot yuritadi, xodimga biriktirilmaydi. Oxirgi holat eslab qolinadi (birinchi chizishda kerak)
+  robotMode() {
+    if (this._erspSt) return !!this._erspSt.auto;
+    try { return localStorage.getItem('oson_robot') !== '0'; } catch { return true; }
+  },
+  setErsp(srv) {
+    this._erspSt = srv;
+    if (srv) try { localStorage.setItem('oson_robot', srv.auto ? '1' : '0'); } catch {}
+  },
+  robotBadge() {
+    const s = this._erspSt;
+    const [c, t] = !s ? ['', 'Robot'] : !s.configured ? ['busy', 'Robot sozlanmagan'] : s.dryRun ? ['busy', 'Robot sinovda'] : ['online', 'Robot ishlayapti'];
+    return `<div class="adm-work adm-robot"><span class="adm-work-dot ${c}"></span><b>${t}</b></div>`;
   },
   shell(active, content) {
     const items = this.manageItems(), sub = items.find(x => x.k === active);
@@ -243,7 +259,7 @@ const Admin = {
     nav.push({ k: 'profile', ic: I.user, lab: 'Profil', path: '/profile' });
     const on = sub ? 'manage' : active, name = this.admin.full_name || this.admin.username;
     const work = this.admin.work_status || 'offline';
-    const workSel = `<label class="adm-work"><span class="adm-work-dot ${work}"></span>
+    const workSel = this.robotMode() ? this.robotBadge() : `<label class="adm-work"><span class="adm-work-dot ${work}"></span>
       <select class="adm-work-sel" aria-label="Ish holati" onchange="Admin.setWork(this.value)">
         ${[['online', 'Ishdaman'], ['busy', 'Bandman'], ['offline', 'Dam olmoqdaman']].map(([v, l]) => `<option value="${v}" ${work === v ? 'selected' : ''}>${l}</option>`).join('')}
       </select></label>`;
@@ -267,8 +283,12 @@ const Admin = {
     document.body.className = 'admin-body';
     this.root.innerHTML = this.shell('manage', `
       <h1 class="adm-h1">Boshqaruv</h1>
-      <div class="mg-list">${this.manageItems().map(x => `
-        <a class="mg-row" href="#/${x.k}"><span class="mg-ic">${x.ic}</span><span class="mg-t"><b>${x.lab}</b><span>${x.sub}</span></span>${I.arrowRight}</a>`).join('')}</div>`);
+      ${(() => {
+        const all = this.manageItems(), off = this.robotMode() ? all.filter(x => x.old) : [], main = all.filter(x => !off.includes(x));
+        const list = (l) => `<div class="mg-list">${l.map(x => `
+        <a class="mg-row" href="#/${x.k}"><span class="mg-ic">${x.ic}</span><span class="mg-t"><b>${x.lab}</b><span>${x.sub}</span></span>${I.arrowRight}</a>`).join('')}</div>`;
+        return (main.length ? list(main) : '') + (off.length ? (main.length ? `<details class="adm-card ad-more mg-old"><summary>Xodimlar bilan ishlash</summary>${list(off)}</details>` : list(off)) : '');
+      })()}`);
   },
   // Uzun sahifani bo'limlarga ajratish: kartada data-g, tanlangani ko'rinadi
   _tab: {},
@@ -432,13 +452,15 @@ const Admin = {
     if (st === 'need_more_info') return q('wait', 'Mijozdan hujjat kutilmoqda');
     if (es === 'price_declined') return q('act', 'Mijoz yangi narxga rozi emas', 'bad');
     if (st === 'approved') return q('act', "To'lov havolasini yuboring");
+    if (es === 'running') return q('wait', 'Robot polisni yozmoqda');
+    if (es === 'error' && a.ersp_retry_at) return q('wait', `Portal javob bermadi, robot ${new Date(a.ersp_retry_at).toTimeString().slice(0, 5)} da qayta urinadi`);
     if (es === 'error') return q('act', `Robot to'xtadi: ${a.ersp_error || "noma'lum xato"}`, 'bad');
     if (!this.oneYear(a)) return q('act', `${a.duration || 'Muddat noma\'lum'} — qo'lda yoziladi`);
     if (es === 'dry_run_ok') return q('act', "Sinovdan o'tdi — polisni yozing");
     if (es === 'dry_run_price_mismatch') return q('act', 'Sinovda narx mos kelmadi');
     const since = es === 'price_accepted' ? a.price_consent_at : (a.created_at || a.createdAt);
     const fresh = Date.now() - new Date(since || 0).getTime() < 10 * 60000;
-    if (fresh && this._erspSt && this._erspSt.auto && this.robotOn()) return q('wait', 'Robot polisni yozmoqda');
+    if ((fresh || a.robot_ok) && this._erspSt && this._erspSt.auto && this.robotOn()) return q('wait', 'Robot polisni yozmoqda');
     return q('act', 'Yangi ariza');
   },
   appNum(a) { return a.app_number || a.number || ('#' + String(a.id || a._id || '').slice(-5)); },
@@ -482,7 +504,8 @@ const Admin = {
         AdminAPI.allApps(),
         this._erspSt || AdminAPI.erspStatus().catch(() => null),
       ]);
-      this._erspSt = srv;
+      this.setErsp(srv);
+      document.querySelectorAll('.adm-robot').forEach(el => { el.outerHTML = this.robotBadge(); });
       this.apps = (r.items || r.apps || (Array.isArray(r) ? r : []));
       this.renderFilters();
       this.renderApps();
@@ -499,7 +522,7 @@ const Admin = {
     document.querySelectorAll('.nav-count').forEach(el => { el.textContent = n.act || ''; });
     const box = document.getElementById('admFilters');
     if (!box) return;
-    box.innerHTML = [['act', 'Sizning ishingiz'], ['wait', 'Kutilmoqda'], ['done', 'Tugagan'], ['all', 'Hammasi']].map(([k, lab]) => `
+    box.innerHTML = [['act', 'Yordam kerak'], ['wait', 'Kutilmoqda'], ['done', 'Tugagan'], ['all', 'Hammasi']].map(([k, lab]) => `
       <button class="${this.filter === k ? 'on' : ''}" aria-pressed="${this.filter === k}" onclick="Admin.setFilter('${k}')">${lab}<i>${n[k]}</i></button>`).join('');
   },
   setFilter(f) { this.filter = f; this._shown = 60; this._animateApps = true; this.renderFilters(); this.renderApps(); },
@@ -634,7 +657,8 @@ const Admin = {
       const [r, srv] = await Promise.all([AdminAPI.appDetail(id), AdminAPI.erspStatus().catch(() => this._erspSt || null)]);
       if (!stillHere()) return;
       this.curApp = r.app || r;
-      this._erspSt = srv;
+      this.setErsp(srv);
+      document.querySelectorAll('.adm-robot').forEach(el => { el.outerHTML = this.robotBadge(); });
       if (silent && document.getElementById('nextBox')) return this.paintDetail(this.curApp);
       this.renderAppDetail(this.curApp);
       // Maxfiylik auditi — kim mijoz hujjatlarini ochganini yozib qo'yamiz (fon)
@@ -690,7 +714,7 @@ const Admin = {
 
   // === KEYINGI QADAM — operatorga bitta aniq ish ===
   canRobot(a) {
-    return this.robotOn() && this.can('change_app_status') && this.oneYear(a) && !a.ersp_contract_id
+    return this.robotOn() && this.can('change_app_status') && this.oneYear(a) && !a.ersp_contract_id && a.ersp_status !== 'running'
       && ['new', 'in_review', 'assigned', 'approved'].includes(a.status || 'new');
   },
   renderNext(a) {
@@ -729,6 +753,9 @@ const Admin = {
       ic = I.card; text = "Polis hali yozilmagan bo'lsa, robot yozadi va havolani o'zi yuboradi.";
       if (!this.canRobot(a)) text = "Click yoki Payme havolasini kiriting, mijozga o'zi boradi.";
       btns = robot('Robot yozsin') + byHand(!this.canRobot(a));
+    } else if (es === 'error' && a.ersp_retry_at) {
+      text = 'Hech narsa qilish shart emas. Kutmasangiz, hozir ishga tushiring.';
+      btns = robot('Hozir urinish');
     } else if (es === 'error') {
       ic = I.warn; title = "Robot to'xtadi"; text = esc(a.ersp_error || "Noma'lum xato");
       btns = robot('Qayta urinish') + byHand(!this.canRobot(a)) + shot;
