@@ -1567,3 +1567,46 @@ button.bp-card:focus-visible, button.line-card:focus-visible, button.switch-row:
 .shot .uz-act-btn { padding:8px 11px; }
 .pay-link-btn b { margin-left:auto; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .pay-link-btn { gap:10px; justify-content:flex-start; }
+
+/* ── AI operator ── */
+.ai-card { border:2px solid var(--green-300); margin-top:14px; }
+.ai-card .lc-ic { background:var(--green-700); color:#fff; }
+.flow-alt.ai-help { margin-top:4px; }
+.ai-note { padding:12px 16px; background:var(--gold-l); color:#5E4A12; font-size:14px; line-height:1.45; }
+.ai-note[hidden] { display:none; }
+.ai-shell .chat-bubble { font-size:16px; overflow-wrap:anywhere; }
+.ai-shell .chat-bubble img { display:block; width:120px; max-height:120px; object-fit:cover; border-radius:10px; }
+.ai-shell .chat-inp { min-width:0; font-size:16px; background:var(--paper); color:var(--ink); }
+.ai-shell .chat-input-bar { padding-bottom:calc(12px + env(safe-area-inset-bottom)); }
+#aiAsk { max-width:440px; width:100%; }
+#aiAsk .shot { background:var(--card); }
+.ai-btns { display:flex; flex-wrap:wrap; gap:10px; }
+.ai-btns .btn { flex:1 1 auto; min-height:50px; }
+.ai-sample { width:200px; }
+.ai-sum { padding:18px; border:1px solid var(--line); border-radius:var(--r-lg); background:var(--card); }
+.ai-sum .ch-plate { margin-bottom:8px; }
+.kv2 { display:flex; justify-content:space-between; gap:16px; padding:9px 0; border-bottom:1px solid var(--line); font-size:15px; }
+.kv2 span { color:var(--ink-2); }
+.kv2 b { text-align:right; font-weight:600; }
+.kv2 b span { color:inherit; }
+.ai-sum p { margin:14px 0; font-size:14px; line-height:1.45; color:var(--ink-2); }
+.ai-dots { display:flex; gap:5px; padding:15px; }
+.ai-dots i { width:8px; height:8px; border-radius:50%; background:var(--green-600); animation:aiDot 1s infinite alternate; }
+.ai-dots i:nth-child(2) { animation-delay:.2s; } .ai-dots i:nth-child(3) { animation-delay:.4s; }
+@keyframes aiDot { from { opacity:.2; } to { opacity:1; } }
+@media (prefers-reduced-motion:reduce) { .ai-dots i { animation:none; } }
+
+/* ── Hujjat namunalari ── */
+.smp { display:block; width:100%; height:auto; }
+.shot-pic .smp { width:100%; height:auto; padding:3px; }
+.shot:not(.has) .shot-pic { width:118px; height:84px; background:none; }
+.person .shot:not(.has) .shot-pic { width:104px; height:74px; }
+.smp-btn { display:block; padding:6px 0; border:0; background:none; color:var(--green-700); font:inherit; font-size:13.5px; font-weight:600; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+.shot.has .smp-btn { display:none; }
+.shot .smp-btn + .uz-actions { margin-top:4px; }
+.smp-big { max-width:320px; margin:0 auto 14px; }
+.smp-tips { list-style:none; display:grid; gap:10px; margin:14px 0 4px; }
+.smp-tips li { display:flex; gap:10px; font-size:15px; }
+.smp-tips svg { width:20px; height:20px; flex:none; color:var(--green-600); }
+.smp-tips .no svg { color:#B42318; }
+@media (max-width:420px) { .nav .logo { font-size:15px; white-space:nowrap; } .nav-lang-switch { margin-right:4px; } .nav .btn-sm { padding-left:10px; padding-right:10px; } .nav .logo-mark { width:34px; height:34px; } .nav .logo { gap:8px; } }

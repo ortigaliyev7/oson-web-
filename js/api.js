@@ -62,6 +62,8 @@ const ClientAPI = {
     if (doc) fd.append('doc', doc);
     return req('/ocr', { method:'POST', body: fd, isForm:true, token: clientToken() || null, timeout: 45000 });
   },
+  aiStatus: () => req('/ai-operator/status', { token: clientToken() }),
+  aiChat:   (body) => req('/ai-operator/chat', { method:'POST', body, token: clientToken(), timeout: 90000 }),
   settings: () => req('/settings'),
   statsPublic: () => req('/stats/public'),
   saveDraftServer: (phone, step) => req(`/client/${encodeURIComponent(phone)}/draft`, { method:'POST', body:{ step }, token: clientToken() }),
@@ -103,6 +105,9 @@ const AdminAPI = {
   login2fa: (challenge, code) => req('/auth/login/2fa', { method:'POST', body:{ challenge, code } }),
   me:    () => req('/auth/me', { token: adminToken() }),
   setWorkStatus: (status) => req('/auth/work-status', { method:'PATCH', body:{ status }, token: adminToken() }),
+
+  aiAdmin:   () => req('/ai-operator/admin', { token: adminToken() }),
+  aiUnblock: (id) => req(`/ai-operator/unblock/${id}`, { method:'POST', token: adminToken() }),
 
   allApps:  () => req('/apps?limit=5000', { token: adminToken(), timeout: 30000 }),
   appDetail:(id) => req(`/apps/${id}`, { token: adminToken() }),
