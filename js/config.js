@@ -60,8 +60,9 @@ const LS = {
 
 // === HUDUDLAR (14 ta) — zone: tsh = Toshkent, bsh = boshqa ===
 const REGIONS = [
-  { name: 'Toshkent shahri',   zone: 'tsh' },
-  { name: 'Toshkent viloyati', zone: 'tsh' },
+  // closed — hozircha xizmat ko'rsatilmaydi (serverda ham: services/regions.js)
+  { name: 'Toshkent shahri',   zone: 'tsh', closed: true },
+  { name: 'Toshkent viloyati', zone: 'tsh', closed: true },
   { name: 'Sirdaryo',          zone: 'bsh' },
   { name: 'Jizzax',            zone: 'bsh' },
   { name: 'Samarqand',         zone: 'bsh' },
@@ -77,8 +78,8 @@ const REGIONS = [
 ];
 
 // === DAVLAT RAQAMI KODIDAN VILOYAT (avtomatik aniqlash) ===
-// Raqamning birinchi 2 raqami — viloyat kodi. Jadval taxminiy; noto'g'ri bo'lsa
-// bu yerdan tuzatish mumkin. Mijoz baribir ariza oynasida o'zgartira oladi.
+// Raqamning birinchi 2 raqami — viloyat kodi. Mijozdan hudud so'ralmaydi, shuning uchun
+// jadval serverdagi services/regions.js bilan bir xil bo'lishi shart.
 const PLATE_REGION_RANGES = [
   [ 1,  9, 'Toshkent shahri'],
   [10, 19, 'Toshkent viloyati'],
@@ -172,8 +173,6 @@ const STATUS_COLOR = {
   rejected:{bg:'#FEE2E2',fg:'#7F1D1D'}, pending:{bg:'#FFF1D9',fg:'#BA7517'},
 };
 
-// Mijozga ko'rsatiladigan soddalashtirilgan bosqichlar
-const FLOW_STEPS = ['new','in_review','approved','payment_pending','paid','policy_ready','completed'];
 // Mijoz uchun yakunlangan holatlar (ro'yxatda alohida guruh)
 const DONE_STATUSES = ['policy_ready','completed','rejected'];
 

@@ -60,7 +60,7 @@ const ClientAPI = {
     fd.append('image', dataURLtoBlob(dataUrl), 'photo.jpg');
     fd.append('type', type || 'texpassport');
     if (doc) fd.append('doc', doc);
-    return req('/ocr', { method:'POST', body: fd, isForm:true, token: clientToken() || null, timeout: 25000 });
+    return req('/ocr', { method:'POST', body: fd, isForm:true, token: clientToken() || null, timeout: 45000 });
   },
   settings: () => req('/settings'),
   statsPublic: () => req('/stats/public'),
@@ -91,7 +91,7 @@ const ClientAPI = {
 
   // Ariza yuborish (multipart FormData)
   // Token ixtiyoriy: backend uni ariza tizimga kirgan mijozdan kelganini bilish uchun ishlatadi (avto-rejimlar uchun)
-  submitApp: (formData) => req('/apps', { method:'POST', body: formData, isForm: true, token: clientToken() || null }),
+  submitApp: (formData) => req('/apps', { method:'POST', body: formData, isForm: true, token: clientToken() || null, timeout: 120000 }),
 
   // Mijoz sharhi (polis tayyor bo'lgach)
   submitReview: (data) => req('/reviews', { method:'POST', body: data }),
