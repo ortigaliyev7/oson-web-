@@ -403,6 +403,10 @@ const UZ_RU = {
   "Raqamingiz faqat kirish va arizalaringizni sizga ko'rsatish uchun ishlatiladi.": 'Номер используется только для входа и показа ваших заявок.',
   'Raqamingiz ulanmoqda...': 'Привязываем ваш номер...',
   // AI operator va namunalar
+  'Rasm chiqmayapti': 'Фото не получается', 'Qanday suratga olaman?': 'Как сфотографировать?', 'JSHSHIR qayerda yozilgan?': 'Где найти ПИНФЛ?',
+  'Polis raqami qayerda?': 'Где номер полиса?', 'Texpasport raqami qayerda?': 'Где номер техпаспорта?', 'Cheklovli va cheklovsiz farqi nima?': 'Чем отличается полис без ограничения?',
+  'Narxi qancha?': 'Сколько стоит?', "To'lov qanday qilinadi?": 'Как оплатить?', 'Qanday hujjatlar kerak?': 'Какие документы нужны?',
+  "Qachon tayyor bo'ladi?": 'Когда будет готово?', 'Bu xavfsizmi?': 'Это безопасно?', 'Operator kerak': 'Нужен оператор',
   "O'zingiz yoza olmaysizmi?": "Сложно заполнить самому?",
   "AI operator siz bilan gaplashib, to'ldirib beradi": "ИИ-оператор заполнит всё в переписке",
   "AI operator": "ИИ-оператор",

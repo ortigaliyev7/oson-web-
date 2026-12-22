@@ -1610,3 +1610,8 @@ button.bp-card:focus-visible, button.line-card:focus-visible, button.switch-row:
 .smp-tips svg { width:20px; height:20px; flex:none; color:var(--green-600); }
 .smp-tips .no svg { color:#B42318; }
 @media (max-width:420px) { .nav .logo { font-size:15px; white-space:nowrap; } .nav-lang-switch { margin-right:4px; } .nav .btn-sm { padding-left:10px; padding-right:10px; } .nav .logo-mark { width:34px; height:34px; } .nav .logo { gap:8px; } }
+
+.ai-chips { display:flex; gap:8px; overflow-x:auto; padding:10px 16px 0; scrollbar-width:none; flex:none; }
+.ai-chips::-webkit-scrollbar { display:none; }
+.ai-chips[hidden] { display:none; }
+.ai-chips button { flex:none; min-height:40px; padding:0 14px; border-radius:20px; border:1px solid #BFE3D7; background:var(--card,#fff); color:var(--brand-d,#0F6E56); font:600 14px/1 inherit; font-family:inherit; cursor:pointer; }
