@@ -60,8 +60,8 @@ const I = {
   shieldCheck: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 l8 3 v6 c0 6 -4 9 -8 11 c-4 -2 -8 -5 -8 -11 V5z"/><path d="M9 12 l2 2 l4 -4"/></svg>',
   phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4 h4 l2 5 l-2.5 1.5 a11 11 0 0 0 5 5 L15 13 l5 2 v4 a2 2 0 0 1 -2 2 A16 16 0 0 1 3 6 a2 2 0 0 1 2 -2z"/></svg>',
   doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 h9 l5 5 v15 H6z"/><path d="M14 2 v6 h6"/><path d="M9 13 h6 M9 17 h6"/></svg>',
-  car: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13 l2 -6 a2 2 0 0 1 2 -1 h10 a2 2 0 0 1 2 1 l2 6"/><path d="M3 13 h18 v4 h-2 M5 17 H3 v-4"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>',
-  truck: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7 h11 v10 H2z M13 11 h4 l3 3 v3 h-2"/><circle cx="6" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>',
+  car: '<svg viewBox="0 4 24 16" fill="currentColor"><path d="M1 16v-3.4q0-1.6 1.7-2l3.1-.6 2.7-3.3q1-1.2 2.4-1.2h3.5q1.4 0 2.4 1l3.2 3.3 1.6.5q1.4.4 1.4 1.9V16q0 .9-.9.9H1.9Q1 16.900 1 16Z"/><path fill="#fff" fill-opacity=".92" d="M7.700 10l1.900-2.300q.4-.5 1-.5h1V10Zm5.200-2.800h1.300q.7 0 1.200.5L17.600 10h-4.700Z"/><path fill="#FFD466" d="M20.700 11.600h2v1.500h-1.300q-.7 0-.7-.7Z"/><circle cx="6.4" cy="16.6" r="2.7" fill="#17212F" stroke="#fff" stroke-width=".9"/><circle cx="6.4" cy="16.6" r=".95" fill="#C9D1DE"/><circle cx="17.6" cy="16.6" r="2.7" fill="#17212F" stroke="#fff" stroke-width=".9"/><circle cx="17.6" cy="16.6" r=".95" fill="#C9D1DE"/></svg>',
+  truck: '<svg viewBox="0 4 24 16" fill="currentColor"><rect x="1" y="5" width="13" height="11.500" rx="1.200"/><path d="M4.300 7.300v6M7.500 7.300v6M10.700 7.300v6" stroke="#fff" stroke-opacity=".45" stroke-width=".9" stroke-linecap="round"/><path fill-opacity=".78" d="M14.700 8h3.900q.9 0 1.400.7l2.500 3.500q.5.700.5 1.500v1.900q0 .9-.9.9h-7.400Z"/><path fill="#fff" fill-opacity=".92" d="M16.300 9.500h2.100l1.900 2.800h-4Z"/><path fill="#FFD466" d="M21.500 13.500H23V15h-1.500Z"/><circle cx="6" cy="16.6" r="2.7" fill="#17212F" stroke="#fff" stroke-width=".9"/><circle cx="6" cy="16.6" r=".95" fill="#C9D1DE"/><circle cx="18.2" cy="16.6" r="2.7" fill="#17212F" stroke="#fff" stroke-width=".9"/><circle cx="18.2" cy="16.6" r=".95" fill="#C9D1DE"/></svg>',
   bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9 a6 6 0 0 1 12 0 c0 7 3 8 3 8 H3 s3 -1 3 -8z"/><path d="M10 21 a2 2 0 0 0 4 0"/></svg>',
   user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21 a8 8 0 0 1 16 0"/></svg>',
   home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 l9 -8 l9 8"/><path d="M5 10 v10 h14 V10"/></svg>',
@@ -177,9 +177,37 @@ function fmtPlate(raw) {
   return String(raw || '').toUpperCase().trim();
 }
 
-// Raqam taxtachasi ko'rinishi (Cho'ntak dizayni)
+// O'zbekiston davlat raqami: chapda viloyat kodi, o'ngda bayroq va UZ. Harflar haqiqiy taxtachadagidek chiziladi
+const O_ = 'M3.500 1h3Q9 1 9 3.500v9Q9 15 6.500 15h-3Q1 15 1 12.500v-9Q1 1 3.500 1Z', P_ = 'M1 16V1H6.500Q9 1 9 3.500v3Q9 9 6.500 9H1';
+const PLATE_GLYPH = {
+  0: O_, 1: 'M2 4.800 6.200 1.400V16', 2: 'M1 4.500v-1Q1 1 3.500 1h3Q9 1 9 3.500v1.600Q9 6.500 8 7.700L1.700 15H9.900',
+  3: 'M1 4v-.5Q1 1 3.500 1h3Q9 1 9 3.500v1.700Q9 7.600 6.500 7.600H4M6.500 7.600Q9 7.600 9 10v2.500Q9 15 6.500 15h-3Q1 15 1 12.500V12',
+  4: 'M5.600.3 1.500 11H10M7.200 7.200V16', 5: 'M9.300 1H1.700V7h4.800Q9 7 9 9.500v3Q9 15 6.500 15h-3Q1 15 1 12.500V12',
+  6: 'M8.800 4v-.5Q8.800 1 6.300 1H3.500Q1 1 1 3.500v9Q1 15 3.500 15h3Q9 15 9 12.500v-3Q9 7 6.500 7H1', 7: 'M.2 1h8.400L4 16',
+  8: 'M3.600 1h2.800Q8.600 1 8.600 3.200v2.200Q8.600 7.600 6.400 7.600H3.600Q1.400 7.600 1.400 5.400V3.200Q1.400 1 3.600 1ZM3.500 7.600h3Q9 7.600 9 10v2.600Q9 15 6.500 15h-3Q1 15 1 12.600V10Q1 7.600 3.500 7.600Z',
+  9: 'M1.200 12v.5Q1.200 15 3.700 15h2.800Q9 15 9 12.500v-9Q9 1 6.500 1h-3Q1 1 1 3.500v3Q1 9 3.500 9H9',
+  A: 'M.7 16 4.700.8h.6L9.300 16M2.200 11.200h5.600', B: 'M1 7.600H6Q8.500 7.600 8.500 5.400V3.200Q8.500 1 6 1H1V15H6.500Q9 15 9 12.600V10Q9 7.600 6.500 7.600',
+  C: 'M9 4.500v-1Q9 1 6.500 1h-3Q1 1 1 3.500v9Q1 15 3.500 15h3Q9 15 9 12.500v-1', D: 'M1 1H6Q9 1 9 4v8Q9 15 6 15H1Z',
+  E: 'M9.600 1H1V15H9.600M1 7.800H8', F: 'M9.600 1H1V16M1 7.800H8', G: 'M9 4.500v-1Q9 1 6.500 1h-3Q1 1 1 3.500v9Q1 15 3.500 15h3Q9 15 9 12.500V8.300H5',
+  H: 'M1 0V16M9 0V16M1 7.800H9', I: 'M5 0V16', J: 'M8.500 0V12.500Q8.500 15 6 15H3.500Q1 15 1 12.500v-1', K: 'M1 0V16M9 .2 1.600 9M4 6.600 9.200 15.800',
+  L: 'M1 0V15H9.600', M: 'M1 16V1L5 9 9 1V16', N: 'M1 16V1L9 15V0', O: O_, P: P_, Q: O_ + 'M5.500 11 9.600 16', R: P_ + 'M5 9 9 16',
+  S: 'M9 4v-.5Q9 1 6.500 1h-3Q1 1 1 3.500v1.700Q1 7.600 3.500 7.600h3Q9 7.600 9 10v2.500Q9 15 6.500 15h-3Q1 15 1 12.500V12',
+  T: 'M0 1H10M5 1V16', U: 'M1 0V12.500Q1 15 3.500 15h3Q9 15 9 12.500V0', V: 'M.8 0 5 15 9.200 0', W: 'M.6 0 2.800 15 5 5 7.200 15 9.400 0',
+  X: 'M.8 0 9.200 16M9.200 0 .8 16', Y: 'M.8 0 5 8.500 9.200 0M5 8V16', Z: 'M.4 1H8.600L1.400 15H9.800',
+};
 function plateTag(raw, small) {
-  return `<span data-raw class="ch-plate${small ? ' sm' : ''}"><span class="ch-plate-uz">UZ</span><span class="ch-plate-num">${esc(fmtPlate(raw))}</span></span>`;
+  const parts = fmtPlate(raw).split(' '), cls = `ch-plate${small ? ' sm' : ''}`;
+  if (!parsePlateInput(raw) || parts.length < 3) return `<span data-raw class="${cls} txt">${esc(fmtPlate(raw))}</span>`;
+  const glyphs = (t, x, y, k, step) => [...t].map((c, i) => `<path transform="translate(${x + i * step} ${y}) scale(${k})" d="${PLATE_GLYPH[c]}"/>`).join('');
+  let x = 47, main = '';
+  parts.slice(1).forEach(t => { main += glyphs(t, x, 9.500, 1.560, 19.500); x += t.length * 19.500 + 7; });
+  const w = x + 24;
+  return `<span data-raw class="${cls}" role="img" aria-label="${esc(parts.join(' '))}"><svg viewBox="0 0 ${w} 44" aria-hidden="true">
+    <rect x=".9" y=".9" width="${w - 1.8}" height="42.200" rx="5" fill="#fff" stroke="#14181F" stroke-width="1.800"/><path d="M41 1V43" stroke="#14181F" stroke-width="1.500"/>
+    <g fill="none" stroke="#14181F" stroke-width="2.500" stroke-linejoin="round">${glyphs(parts[0], 10.500, 14.500, 1.120, 14)}${main}</g>
+    <circle cx="5.500" cy="23" r="1.200" fill="#B9A08C"/><circle cx="${w - 5}" cy="23" r="1.200" fill="#B9A08C"/>
+    <path fill="#1EA0D8" d="M${x - 3} 8h19v4h-19z"/><path fill="#E5484D" d="M${x - 3} 12h19v.6h-19zM${x - 3} 15.400h19v.6h-19z"/><path fill="#3FAE3A" d="M${x - 3} 16h19v4h-19z"/>
+    <g fill="none" stroke="#2F86D6" stroke-width="2.400">${glyphs('UZ', x - 2.500, 27, .56, 8.200)}</g></svg></span>`;
 }
 
 // "1 yil cheklovsiz" → "1 yil · Cheklovsiz"
