@@ -142,6 +142,10 @@ function getPrice(vehicle, region, duration) {
   return (PRICES[vehicle] && PRICES[vehicle][zone] && PRICES[vehicle][zone][duration]) || 0;
 }
 
+// === REKLAMA HISOBLAGICHI (Meta Pixel) ===
+// Bo'sh turganda hisoblagich butunlay o'chiq. Pixel raqami ochiq ma'lumot (parol emas).
+const META_PIXEL = '';
+
 // === TO'LOV USULLARI ===
 // Ranglar css/style.css da: .p-click, .p-payme, .p-paynet (kompaniyalarning o'z saytidan olingan)
 const PAY_NAMES = { click: 'Click', payme: 'Payme', paynet: 'Paynet' };

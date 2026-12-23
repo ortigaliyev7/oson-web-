@@ -40,6 +40,7 @@ Object.assign(App, {
     this._prefillOffer = null;
     this._reading = 0;
     this.saveDraft();
+    this.adEvent('InitiateCheckout');
     this._saved = null;
     if (from && this.applySaved(from, stay)) return;
     if (type !== 'renew') this.offerPrefill(); else this.offerSaved();
@@ -791,6 +792,7 @@ Object.assign(App, {
       const res = await ClientAPI.submitApp(this.buildForm());
       const id = (res && (res.id || (res.app && res.app.id))) || '';
       this.clearDraft();
+      this.adEvent('Lead');
       this.go(id ? '/status/' + id : '/apps');
     } catch (e) {
       setLoading(btn, false);
