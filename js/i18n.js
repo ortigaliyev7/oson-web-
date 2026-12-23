@@ -6,6 +6,7 @@
    ============================================================ */
 
 const UZ_RU = {
+  "Yuborsangiz, ma'lumotlaringiz polis yozish uchun ishlatilishiga rozi bo'lasiz.": 'Отправляя заявку, вы соглашаетесь на использование данных для оформления полиса.',
   // Pastki navigatsiya / umumiy
   'Asosiy': 'Главная',
   'Arizalar': 'Заявки',
