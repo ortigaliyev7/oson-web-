@@ -1713,3 +1713,8 @@ button.bp-card:focus-visible, button.line-card:focus-visible, button.switch-row:
 #benA .shot-b { min-width:0; } #benA .shot-b b { overflow-wrap:anywhere; }
 .consent{margin:12px 0 0;font-size:14px;line-height:1.45;color:var(--ink-2);text-align:center}
 .consent a{display:inline-block;padding:6px 0;color:var(--green-700);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.doc-note{display:flex;align-items:flex-start;gap:8px;margin:0 0 14px;font-size:14.5px;line-height:1.45;color:var(--ink-2)}
+.doc-note svg{width:18px;height:18px;flex:none;margin-top:1px;color:var(--green-700)}
+.doc-note a{color:var(--green-700);text-decoration:underline;text-underline-offset:2px}
+.policy-dl+.doc-note{margin-top:12px}
+@media (max-width:359px){.nav .logo{font-size:0;gap:0}.nav-lang-switch{margin-left:auto}}

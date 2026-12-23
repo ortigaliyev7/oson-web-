@@ -6,6 +6,13 @@
    ============================================================ */
 
 const UZ_RU = {
+  'Batafsil': 'Подробнее',
+  "Hujjatlaringiz bizda saqlanmaydi. Polis tayyor bo'lgach, 1–2 kunda o'chiramiz.": 'Мы не храним ваши документы. Удаляем их за 1–2 дня после оформления полиса.',
+  'Hujjatlaringiz bizda saqlanmaydi.': 'Мы не храним ваши документы.',
+  "Polis tayyor bo'lgach, pasport va rasmlarni 1–2 kunda o'chiramiz. Keyingi yil yangilash uchun faqat polis qoladi.": 'После оформления полиса удаляем паспорт и фото за 1–2 дня. Для продления через год остаётся только полис.',
+  "Hujjatlaringiz o'chirildi. Bizda faqat polis va uning ma'lumoti qoldi.": 'Ваши документы удалены. У нас остались только полис и его данные.',
+  "Hujjatlaringiz 1–2 kunda o'chiriladi. Bizda faqat polis va uning ma'lumoti qoladi.": 'Ваши документы удалим за 1–2 дня. У нас останутся только полис и его данные.',
+  'Hujjatlarim saqlanadimi?': 'Мои документы хранятся?',
   "Boshqa mashina bo'lsa, eski polisini suratga oling:": 'Если машина другая, сфотографируйте её старый полис:',
   'Polisingiz bizda bor': 'Ваш полис у нас есть',
   'Hujjat kerak emas, mashinani tanlang.': 'Документы не нужны, выберите машину.',

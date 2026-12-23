@@ -587,6 +587,9 @@ const App = {
     }
   },
 
+  // "1 yil · Cheklovli" — tanlangan tilda
+  termText(d) { return fmtTerm(d).split(' · ').filter(Boolean).map(x => tt(x)).join(' · '); },
+
   // Topbar (ichki sahifalar)
   topbar(title, backTo) {
     const back = backTo
@@ -639,6 +642,7 @@ const App = {
       <p class="land-sub">${tt("Hujjatni suratga oling, davlat narxida to'lang, polisni telefonda oling.")}</p>
       ${this.bigChoice()}
       <ol class="land-steps">${steps.map(([ic, t, x, more], i) => `<li><span class="c${i}">${ic}</span><div><b>${t}</b><p>${x}</p>${more || ''}</div></li>`).join('')}</ol>
+      <div class="hint-row info">${I.lock}<span><b>${tt('Hujjatlaringiz bizda saqlanmaydi.')}</b> ${tt("Polis tayyor bo'lgach, pasport va rasmlarni 1–2 kunda o'chiramiz. Keyingi yil yangilash uchun faqat polis qoladi.")}</span></div>
       <div class="hint-row info">${I.pin}<span>${tt("Toshkent shahri va Toshkent viloyatidan tashqari barcha viloyatlarda ishlaymiz")}</span></div>
     </main>
     <footer class="land-foot"><div class="wrap">
@@ -999,7 +1003,7 @@ const App = {
       const a = live[0], exp = policyExpiry(a), left = daysLeft(exp);
       const total = policyDays(a.duration), soon = left < 30;
       const vehicleName = (VEHICLES.find(v => v.id === a.vehicle) || {}).name || '';
-      const [len, kind] = fmtTerm(a.duration).split(' · ');
+      const [len, kind] = this.termText(a.duration).split(' · ');
       html += `
         <div class="ch-pcard${soon ? ' soon' : ''}" onclick="App.go('/status/${a.id}')" role="button" tabindex="0">
           <div class="pc-top">
@@ -1100,7 +1104,7 @@ const App = {
     if ((st === 'policy_ready' || st === 'completed') && exp) {
       sub = exp > Date.now() ? `${fmtDay(exp)} ${tt('gacha')}` : tt('muddati tugagan');
     } else {
-      sub = fmtTerm(a.duration) || a.region || '';
+      sub = this.termText(a.duration) || a.region || '';
     }
     return `
       <button class="ch-row" onclick="App.go('/status/${a.id}')">
@@ -1155,7 +1159,7 @@ const App = {
     const waiting = ['new', 'in_review', 'assigned', 'approved'].includes(st) && !a.price_offer && !['owner_needed', 'benefit_needed'].includes(a.ersp_status) && !(a.payment_links || []).length;
     const vehicleName = (VEHICLES.find(v=>v.id===a.vehicle)||{}).name || a.vehicle || '';
     const expTs = policyExpiry(a);
-    const term = [fmtTerm(a.duration), isReady && expTs ? `${fmtDay(expTs)} ${tt('gacha')}` : ''].filter(Boolean).join(' · ');
+    const term = [this.termText(a.duration), isReady && expTs ? `${fmtDay(expTs)} ${tt('gacha')}` : ''].filter(Boolean).join(' · ');
     const card = `
       <div class="ch-mature" data-s="${stage}">
         <div>
@@ -1189,7 +1193,8 @@ const App = {
           <div class="pd-ic">${I.pdf}</div>
           <div class="pd-body"><h4>${tt('Polis hujjati')}</h4><p>PDF · ${tt('Yuklab olish')}</p></div>
           <div class="pd-arrow">${I.download}</div>
-        </a>` : ''}
+        </a>
+        <div class="doc-note">${I.lock}<span>${tt(a.docs_purged ? "Hujjatlaringiz o'chirildi. Bizda faqat polis va uning ma'lumoti qoldi." : "Hujjatlaringiz 1–2 kunda o'chiriladi. Bizda faqat polis va uning ma'lumoti qoladi.")}</span></div>` : ''}
       ${isReady && daysLeft(expTs) < 30 && savedPolicies([a]).length ? `<button class="btn btn-primary btn-block" style="margin-top:12px" onclick="App._mine=[App._shown];App.renewSaved('${esc(appId)}')">${I.refresh} ${tt('Polisni yangilash')}</button>` : ''}
 
       ${(() => {
