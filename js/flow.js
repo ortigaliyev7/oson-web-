@@ -157,7 +157,7 @@ Object.assign(App, {
         if (!JSHSHIR_RE.test(cleanCode(p.jshshir))) return `${who}: ${tt("JSHSHIR 14 ta raqam bo'lishi kerak")}`;
         return '';
       };
-      if (!x && !this.isCompany()) {
+      if (!x && !this.isCompany() && !this.ownerNoPass()) {
         const e = need(d.owner || {}, tt('Avtomobil egasi'));
         if (e) return e;
       }
@@ -262,6 +262,7 @@ Object.assign(App, {
       const ok = read((r && r.fields) || {});
       this.saveDraft();
       if (document.getElementById('aiMsgs')) return this.aiPhotoDone(box, ok, dataUrl);
+      if (ok && ok.bad) return status('bad', `${I.warn}<span>${tt(ok.bad)}</span>`);
       if (typeof ok === 'string') return status('ok', `${I.check}<span>${tt(ok)}</span>`);
       status(ok ? 'ok' : 'bad', ok
         ? `${I.check}<span>${tt("O'qildi — quyidagi ma'lumotni tekshiring")}</span>`
@@ -518,14 +519,60 @@ Object.assign(App, {
     if (key === 'owner') return (d.owner = d.owner || {});
     return d.drivers[key];
   },
+  // ---------- ISHONCHNOMA: egasi va hamma haydovchi bitta rasmdan ----------
+  // Egasining JSHSHIRi ishonchnomada bor, pasporti ko'pincha yo'q: bo'lmasa ham davom etiladi
+  ownerNoPass() {
+    const o = this.draft.owner || {};
+    return !!this.draft.attOk && !cleanCode(o.seria) && JSHSHIR_RE.test(cleanCode(o.jshshir));
+  },
+  attorneyBox() {
+    const d = this.draft;
+    if (!d.attOk && !d.attPhoto && !d._attOpen) return `<button class="switch-row att-open" onclick="App.draft._attOpen=true;App.redrawDrivers()">
+      <span>${tt('Ishonchnoma bormi?')}<i>${tt("Haydovchilarni undan o'zimiz yozamiz")}</i></span>${I.arrowRight}</button>`;
+    return `<div class="person"><div class="person-h"><b>${tt('Ishonchnoma')}</b></div>
+      ${this.photoBox('att', "Ishonchnomaning to'liq rasmi", d.attPhoto, 'App.onAttorney(event)', 'attorney')}
+      <div id="attSt" class="hint-row"></div></div>`;
+  },
+  onAttorney(e) {
+    const d = this.draft;
+    this.takePhoto(e, { box: 'att', max: 2200, type: 'id_card', doc: 'attorney', save: (u) => { d.attPhoto = u; }, read: (f) => this.applyAttorney(f) });
+  },
+  applyAttorney(f) {
+    const d = this.draft, a = f.attorney, plate = parsePlateInput(this.plate()) || '';
+    const no = (bad) => { d.attPhoto = ''; d._attOpen = true; return { bad }; };
+    if (!a) return no(f.doc_type === 'attorney' ? "Ishonchnoma to'liq o'qilmadi. Tekis joyga qo'yib, hamma yozuvi ko'rinadigan qilib oling" : "Bu ishonchnomaga o'xshamaydi. Hujjatni to'liq suratga oling");
+    // Bitta belgi xato o'qilgan bo'lishi mumkin, ikkitasi — boshqa mashina
+    if (a.plate && plate && (a.plate.length !== plate.length || [...a.plate].filter((c, i) => c !== plate[i]).length > 1)) return no('Bu ishonchnoma boshqa mashinaga berilgan');
+    d.attOk = true;
+    if (!this.isRenew() && !this.isCompany() && a.owner && a.owner.jshshir) {
+      const o = d.owner = d.owner || {};
+      if (!cleanCode(o.seria) || cleanCode(o.jshshir) === a.owner.jshshir) Object.assign(o, { jshshir: a.owner.jshshir, seria: o.seria || a.owner.seria || '', _att: true });
+    }
+    if (!this.isUnlimited()) {
+      d.drivers = (d.drivers || []).filter(x => x.seria || x.jshshir || x._frontData);
+      if (!d.drivers.length) { d.ownerDrives = false; d._odAsked = true; }
+      for (const p of a.people) {
+        const all = this.allDrivers();
+        if (all.length >= 5) break;
+        if (all.some(x => (p.jshshir && cleanCode(x.jshshir) === p.jshshir) || (p.seria && cleanCode(x.seria) === p.seria))) continue;
+        d.drivers.push({ seria: p.expired ? '' : p.seria, jshshir: p.jshshir, name: p.name, _att: true, _expired: !!p.expired });
+      }
+    }
+    if (!document.getElementById('aiMsgs')) this.redrawDrivers();
+    if (a.expired) return { bad: "Ishonchnoma o'qildi, lekin uning muddati tugagan" };
+    return a.people.some(p => p.expired) ? "O'qildi. Pasporti eskirganlarning hozirgisini qo'shing" : "O'qildi. Egasi va haydovchilarni tekshiring";
+  },
   personCard(key, title) {
     const p = this.person(key), own = key === 'owner', k = own ? `'owner'` : key;
     const front = own ? p.photo : p._frontData, back = own ? p.photoBack : p._backData;
+    // Ishonchnomadan to'liq o'qilgan odamning rasmi kerak emas
+    const done = p._att && !front && PASSPORT_RE.test(cleanCode(p.seria)) && JSHSHIR_RE.test(cleanCode(p.jshshir));
+    const note = done || front || !p._att || cleanCode(p.seria) ? '' : p._expired ? "Ishonchnomadagi pasportining muddati tugagan. Hozirgisini suratga oling" : own ? "Pasporti bo'lsa, suratga oling. Bo'lmasa, shunday davom eting" : '';
     return `
       <div class="person">
-        <div class="person-h"><b>${esc(title)}</b>${own ? '' : `<button class="driver-del" onclick="App.delDriver(${key})" aria-label="${tt("O'chirish")}">${I.x}</button>`}</div>
-        ${this.photoBox(`p${key}A`, 'Pasport yoki ID karta (rasmli tomoni)', front, `App.onPersonPhoto(${k},'front',event)`, 'passport')}
-        <div id="p${key}ASt" class="hint-row"></div>
+        <div class="person-h"><b>${esc(title)}${p.name ? `<i data-raw>${esc(p.name)}</i>` : ''}</b>${own ? '' : `<button class="driver-del" onclick="App.delDriver(${key})" aria-label="${tt("O'chirish")}">${I.x}</button>`}</div>
+        ${done ? '' : this.photoBox(`p${key}A`, 'Pasport yoki ID karta (rasmli tomoni)', front, `App.onPersonPhoto(${k},'front',event)`, 'passport')}
+        <div id="p${key}ASt" class="hint-row ${note && p._expired ? 'bad' : ''}">${note ? `${p._expired ? I.warn : ''}<span>${tt(note)}</span>` : ''}</div>
         <div id="p${key}Back" ${p._needBack || back ? '' : 'hidden'}>
           ${this.photoBox(`p${key}B`, 'ID kartaning orqa tomoni', back, `App.onPersonPhoto(${k},'back',event)`, 'idback')}
           <div id="p${key}BSt" class="hint-row"></div>
@@ -544,14 +591,25 @@ Object.assign(App, {
       box: `p${key}${back ? 'B' : 'A'}`, type: 'id_card', doc: own ? 'owner_passport' : 'driver_doc',
       save: (u) => { p[own ? (back ? 'photoBack' : 'photo') : (back ? '_backData' : '_frontData')] = u; },
       read: (f) => {
+        if (f.doc_type === 'attorney') { // pasport o'rniga ishonchnoma yuborilgan
+          const slot = own ? (back ? 'photoBack' : 'photo') : (back ? '_backData' : '_frontData');
+          this.draft.attPhoto = p[slot]; p[slot] = '';
+          const r = this.applyAttorney(f);
+          if (r.bad && !document.getElementById('aiMsgs')) this.redrawDrivers();
+          return r;
+        }
         if (!back) {
-          // Old tomon almashtirildi — boshqa odamning hujjati bo'lishi mumkin
-          p.seria = ''; p.jshshir = '';
-          ['seria', 'jshshir'].forEach(x => { const i = document.getElementById(`p${key}_${x}`); if (i) i.value = ''; });
+          // Old tomon almashtirildi — boshqa odamning hujjati bo'lishi mumkin. Ishonchnomadagi JSHSHIR qoladi: ID kartaning old tomonida u yo'q
+          const keep = p._att && JSHSHIR_RE.test(cleanCode(p.jshshir)) && (!f.jshshir || f.jshshir === cleanCode(p.jshshir));
+          if (!keep) { p._att = p._expired = false; p.name = ''; }
+          p.seria = ''; if (!keep) p.jshshir = '';
+          ['seria', ...(keep ? [] : ['jshshir'])].forEach(x => { const i = document.getElementById(`p${key}_${x}`); if (i) i.value = ''; });
         }
         if (!PASSPORT_RE.test(cleanCode(p.seria)) && PASSPORT_RE.test(f.pasport || '')) this.put(p, 'seria', `p${key}_seria`, f.pasport);
         if (!JSHSHIR_RE.test(cleanCode(p.jshshir)) && JSHSHIR_RE.test(f.jshshir || '')) this.put(p, 'jshshir', `p${key}_jshshir`, f.jshshir);
+        if (f.license && !p.license) this.put(p, 'license', `p${key}_license`, f.license);
         const full = PASSPORT_RE.test(cleanCode(p.seria)) && JSHSHIR_RE.test(cleanCode(p.jshshir));
+        if (!full && f.license && !p.seria) return { bad: 'Bu haydovchilik guvohnomasi. Pasport yoki ID kartani suratga oling' };
         // ID kartada JSHSHIR orqa tomonda — faqat kerak bo'lsa so'raymiz
         if (!full && !back) { p._needBack = true; const b = document.getElementById(`p${key}Back`); if (b) b.hidden = false; }
         if (!full && !back && p.seria) return "Pasport seriyasi o'qildi — ID karta bo'lsa, orqa tomonini ham oling";
@@ -569,6 +627,7 @@ Object.assign(App, {
     const total = d.drivers.length + (od ? 1 : 0);
     this.root.innerHTML = this.flowHeader('drivers', renew ? 'Kimlar haydaydi?' : unlimited ? 'Mashina kimning nomida?' : 'Egasi va haydovchilar') + `
       ${renew ? `<p class="flow-sub">${tt("Polisga yoziladigan barcha haydovchilarni kiriting")}</p>` : ''}
+      ${unlimited ? '' : this.attorneyBox()}
       ${renew ? '' : company
         ? `<div class="person"><div class="person-h"><b>${tt('Tashkilot avtomobili')}</b></div>
             ${this.inputRow('t_stir', 'Tashkilot STIR raqami', (d.tex || {}).stir, '123456789', "App.texField('stir',this.value)", 'inputmode="numeric" maxlength="9"')}</div>`
@@ -699,7 +758,7 @@ Object.assign(App, {
       drivers: JSON.stringify(drivers.map(p => ({
         jshshir: cleanCode(p.jshshir), seria: cleanCode(p.seria), name: p.name || '', license: cleanCode(p.license), doc_type: p._backData ? 'id' : 'bio',
       }))),
-      tex_plate: parsePlateInput(t.plate) || '', tex_seria: cleanCode(t.seria), tex_model: t.model, tex_year: t.year, tex_vin: t.vin, tex_stir: t.stir,
+      tex_plate: parsePlateInput(t.plate) || '', tex_seria: cleanCode(t.seria), tex_model: t.model, tex_year: t.year, tex_vin: t.vin, tex_stir: this.isCompany() ? t.stir : '',
       owner_seria: cleanCode(own.seria), owner_jshshir: cleanCode(own.jshshir),
     });
     // Taklif: boshqa odam uchun — men taklif qilganman; o'zim uchun — havola (?ref=) egasi
@@ -717,6 +776,7 @@ Object.assign(App, {
       if (unlimited) pic('photo_owner_front', own.photo, 'owner_front.jpg');
       pic('photo_owner_back', own.photoBack, 'owner_back.jpg');
     }
+    if (drivers.length) pic('photo_attorney', d.attPhoto, 'ishonchnoma.jpg');
     drivers.forEach((p, i) => {
       pic('driver_photo_' + i, p._frontData, `doc_${i}_front.jpg`);
       pic('driver_photo_back_' + i, p._backData, `doc_${i}_back.jpg`);

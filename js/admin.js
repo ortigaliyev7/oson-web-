@@ -836,6 +836,7 @@ const Admin = {
     const map = [
       ['photo_tex_front','Texpassport old'],
       ['photo_tex_back','Texpassport orqa'],
+      ['photo_attorney','Ishonchnoma'],
       ['photo_owner_passport','Egasi pasporti'],
       ['photo_owner_front','Egasi hujjati old'],
       ['photo_owner_back','Egasi hujjati orqa'],
