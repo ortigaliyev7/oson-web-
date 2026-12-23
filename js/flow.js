@@ -193,7 +193,12 @@ Object.assign(App, {
           <div class="flow-dots">${steps.map((s, n) => `<i class="${n <= i ? 'on' : ''}"></i>`).join('')}</div>
           <span class="flow-n">${i + 1}/${steps.length}</span>
         </div>
-        <h2 class="flow-q">${tt(title)}</h2>`;
+        <h2 class="flow-q">${tt(title)}</h2>
+        ${['oldpolicy', 'tex', 'drivers'].includes(step) ? this.docNote() : ''}`;
+  },
+  // Hujjat so'raladigan har bir joyda: saqlanmasligi (qoidasi serverda, services/docRetention.js)
+  docNote() {
+    return `<div class="doc-note">${I.lock}<span>${tt("Hujjatlaringiz bizda saqlanmaydi. Polis tayyor bo'lgach, 1–2 kunda o'chiramiz.")} <a href="privacy-policy.html" target="_blank" rel="noopener">${tt('Batafsil')}</a></span></div>`;
   },
   nextBtn(step, label) {
     return `<div class="flow-foot"><button class="btn btn-primary btn-block btn-lg" onclick="App.tryNext('${step}')">${label || tt('Davom etish')} ${I.arrowRight}</button></div>

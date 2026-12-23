@@ -51,7 +51,7 @@ Object.assign(App, {
         </form>
       </div>`;
     const S = this._ai;
-    if (!S.msgs.length) this.aiSay(tt("Assalomu alaykum! Men AI operatorman. Savollarimga javob bering, rasmlarni yuboring — arizani o'zim to'ldiraman."));
+    if (!S.msgs.length) this.aiSay(tt("Assalomu alaykum! Men AI operatorman. Savollarimga javob bering, rasmlarni yuboring — arizani o'zim to'ldiraman.") + ' ' + tt("Hujjatlaringiz bizda saqlanmaydi. Polis tayyor bo'lgach, 1–2 kunda o'chiramiz."));
     S.asked = '';
     this.aiPaint();
     this.aiStep();
@@ -96,7 +96,7 @@ Object.assign(App, {
     if (a.field === 'policy') list.push('Polis raqami qayerda?');
     if (a.field === 'tex') list.push('Texpasport raqami qayerda?');
     if (/duration|cover|summary/.test(id)) list.push("Cheklovli va cheklovsiz farqi nima?");
-    list.push('Narxi qancha?', "To'lov qanday qilinadi?", 'Qanday hujjatlar kerak?', 'Qachon tayyor bo\'ladi?', 'Bu xavfsizmi?', 'Operator kerak');
+    list.push('Narxi qancha?', "To'lov qanday qilinadi?", 'Qanday hujjatlar kerak?', 'Qachon tayyor bo\'ladi?', 'Bu xavfsizmi?', 'Hujjatlarim saqlanadimi?', 'Operator kerak');
     box.hidden = !this.aiFree();
     const key = list.join('|') + getLang();
     if (box.dataset.key === key) return;
