@@ -22,6 +22,7 @@ const App = {
           localStorage.setItem('oson_ref', norm);
         }
       }
+      this.adVisit(params.get('fbclid'));
     } catch (e) {}
     // Saqlangan sessiya
     const u = localStorage.getItem(LS.CLIENT_USER);
@@ -324,6 +325,28 @@ const App = {
   },
 
   go(path) { location.hash = path; },
+
+  // Reklama hisoblagichi: faqat Instagram/Facebook reklamasidan kelganlar sanaladi.
+  // Metaning skripti yuklanmaydi va sahifa manzili yuborilmaydi (unda telefon yoki ariza
+  // raqami bo'lishi mumkin): faqat voqea nomi va reklama bosilgan belgisi ketadi.
+  adVisit(click) {
+    if (!META_PIXEL || !/^[\w-]{10,500}$/.test(click || '')) return;
+    localStorage.setItem('oson_ad', JSON.stringify({ c: click, t: Date.now() }));
+    this.adEvent('PageView');
+  },
+  adEvent(name) {
+    if (!META_PIXEL) return;
+    try {
+      const ad = JSON.parse(localStorage.getItem('oson_ad') || 'null');
+      if (!ad) return;
+      if (Date.now() - ad.t > 7 * 86400e3) return localStorage.removeItem('oson_ad');
+      const img = new Image();
+      img.referrerPolicy = 'origin';
+      img.src = 'https://www.facebook.com/tr/?' + new URLSearchParams({
+        id: META_PIXEL, ev: name, dl: 'https://osugurta.uz/', fbc: `fb.1.${ad.t}.${ad.c}`,
+      });
+    } catch (e) {}
+  },
 
   saveDraft() {
     try {
