@@ -436,7 +436,8 @@ const Admin = {
   // ARIZALAR — navbat: kim harakat qilishi kerakligiga qarab
   // ============================================================
   _shown: 60,
-  oneYear(a) { return /^\s*1\s*yil/i.test(String(a.duration || '')); },
+  // Robot yoza oladigan muddat: 1 yil, 6 oy, 20 kun
+  robotTerm(a) { return /^\s*(1\s*yil|6\s*oy|20\s*kun)/i.test(String(a.duration || '')); },
   robotOn() { const s = this._erspSt; return !!(s && s.configured && !s.dryRun); },
 
   // Ariza qaysi navbatda: act — operator ishi, wait — mijoz yoki robot navbati, done — tugagan
@@ -457,7 +458,7 @@ const Admin = {
     if (es === 'running') return q('wait', 'Robot polisni yozmoqda');
     if (es === 'error' && a.ersp_retry_at) return q('wait', `Portal javob bermadi, robot ${new Date(a.ersp_retry_at).toTimeString().slice(0, 5)} da qayta urinadi`);
     if (es === 'error') return q('act', `Robot to'xtadi: ${a.ersp_error || "noma'lum xato"}`, 'bad');
-    if (!this.oneYear(a)) return q('act', `${a.duration || 'Muddat noma\'lum'} — qo'lda yoziladi`);
+    if (!this.robotTerm(a)) return q('act', `${a.duration || 'Muddat noma\'lum'} — qo'lda yoziladi`);
     if (es === 'dry_run_ok') return q('act', "Sinovdan o'tdi — polisni yozing");
     if (es === 'dry_run_price_mismatch') return q('act', 'Sinovda narx mos kelmadi');
     const since = es === 'benefit_given' ? a.benefit_given_at : es === 'owner_given' ? a.owner_given_at : es === 'price_accepted' ? a.price_consent_at : (a.created_at || a.createdAt);
@@ -716,7 +717,7 @@ const Admin = {
 
   // === KEYINGI QADAM — operatorga bitta aniq ish ===
   canRobot(a) {
-    return this.robotOn() && this.can('change_app_status') && this.oneYear(a) && !a.ersp_contract_id && a.ersp_status !== 'running'
+    return this.robotOn() && this.can('change_app_status') && this.robotTerm(a) && !a.ersp_contract_id && a.ersp_status !== 'running'
       && ['new', 'in_review', 'assigned', 'approved'].includes(a.status || 'new');
   },
   renderNext(a) {
@@ -768,8 +769,8 @@ const Admin = {
     } else if (es === 'error') {
       ic = I.warn; title = "Robot to'xtadi"; text = esc(a.ersp_error || "Noma'lum xato");
       btns = robot('Qayta urinish') + byHand(!this.canRobot(a)) + shot;
-    } else if (!this.oneYear(a)) {
-      ic = I.edit; title = "Qo'lda yoziladi"; text = `Robot faqat 1 yillik polisni yozadi, bu ariza — ${esc(a.duration || "muddati noma'lum")}. Polisni portalda yozib, to'lov havolasini yuboring.`;
+    } else if (!this.robotTerm(a)) {
+      ic = I.edit; title = "Qo'lda yoziladi"; text = `Arizada polis muddati aniq emas (${esc(a.duration || "bo'sh")}), robot yoza olmaydi. Polisni portalda yozib, to'lov havolasini yuboring.`;
       btns = byHand(true);
     } else if (q.g === 'wait') {
       text = 'Odatda 1–2 daqiqa. Natija shu yerda o\'zi chiqadi.';
@@ -861,7 +862,7 @@ const Admin = {
     if (early) h += b('approveApp()', I.check, 'Tasdiqlandi deb belgilash');
     if (st === 'payment_pending') h += b('openPaymentLink()', I.edit, "To'lov havolasini o'zgartirish");
     if (st === 'completed' || st === 'policy_ready') h += b('openFinalize()', I.refresh, 'Polisni qayta yuklash');
-    if (srv && srv.configured && this.oneYear(a) && this.can('change_app_status') && (early || st === 'approved')) h += b('erspRun(true)', I.shieldCheck, 'Robot sinovi (saqlamaydi)');
+    if (srv && srv.configured && this.robotTerm(a) && this.can('change_app_status') && (early || st === 'approved')) h += b('erspRun(true)', I.shieldCheck, 'Robot sinovi (saqlamaydi)');
     if (a.ersp_screenshot && a.ersp_status !== 'error' && a.ersp_status !== 'created_no_links') h += b(`erspShot('${esc(a.ersp_screenshot)}')`, I.eye, 'Robot skrinshoti');
     if (['approved', 'payment_pending', 'paid', 'policy_preparing', 'policy_ready'].includes(st)) {
       h += b('openGross()', I.shieldCheck, a.gross_status === 'confirmed' ? "Gross'da qayta yozish" : "Gross portalida yozish");

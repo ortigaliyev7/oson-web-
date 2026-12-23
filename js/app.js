@@ -1266,7 +1266,7 @@ const App = {
   // Qadamlar robotdan keladi (ersp_step), taxminiy foiz ko'rsatilmaydi
   liveCard(a) {
     const es = a.ersp_status, run = es === 'running', retry = es === 'error' && a.ersp_retry_at;
-    const queued = retry || es === 'price_accepted' || es === 'owner_given' || es === 'benefit_given' || (!es && /^\s*1\s*yil/i.test(a.duration || ''));
+    const queued = retry || es === 'price_accepted' || es === 'owner_given' || es === 'benefit_given' || !es;
     const step = run ? Math.max(1, +a.ersp_step || 1) : 0;
     const [title, sub] = run ? [tt('Polisingiz yozilmoqda'), tt("Odatda bir necha daqiqa oladi")]
       : queued ? [tt('Navbatda turibsiz'), tt(retry ? 'Sug\'urta tizimi band ekan, birozdan keyin yana urinamiz' : 'Hozir polisingizni yozishni boshlaymiz')]
