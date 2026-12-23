@@ -6,6 +6,10 @@
    ============================================================ */
 
 const UZ_RU = {
+  "Boshqa mashina bo'lsa, eski polisini suratga oling:": 'Если машина другая, сфотографируйте её старый полис:',
+  'Polisingiz bizda bor': 'Ваш полис у нас есть',
+  'Hujjat kerak emas, mashinani tanlang.': 'Документы не нужны, выберите машину.',
+  'Polisingiz bizda bor. Qaysi mashinani yangilaymiz? Hujjat kerak emas.': 'Ваш полис у нас есть. Какую машину продлеваем? Документы не нужны.',
   "Holati, to'lov tugmasi va tayyor polis sizda ham ko'rinadi": 'Статус, кнопка оплаты и готовый полис будут видны и вам',
   "Yuborsangiz, ma'lumotlaringiz polis yozish uchun ishlatilishiga rozi bo'lasiz.": 'Отправляя заявку, вы соглашаетесь на использование данных для оформления полиса.',
   // Pastki navigatsiya / umumiy

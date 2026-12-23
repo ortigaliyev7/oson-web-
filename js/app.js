@@ -986,17 +986,18 @@ const App = {
       const r = await ClientAPI.myApps(this.user.phone);
       list = Array.isArray(r) ? r : (r.items || []);
     } catch (e) { return; }
+    this._mine = list;
     if (!document.body.contains(box)) return;
     const now = Date.now();
     const live = list
-      .filter(a => (a.status === 'policy_ready' || a.status === 'completed') && policyExpiry(a) > now)
-      .sort((a, b) => policyExpiry(b) - policyExpiry(a));
+      .filter(a => (a.status === 'policy_ready' || a.status === 'completed') && policyExpiry(a) > now && !newerApp(a, list.filter(x => DONE_STATUSES.includes(x.status))))
+      .sort((a, b) => policyExpiry(a) - policyExpiry(b)); // bir nechta mashina bo'lsa, birinchi tugaydigani
     const pending = list.filter(a => !DONE_STATUSES.includes(a.status))
       .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     let html = '';
     if (live.length) {
       const a = live[0], exp = policyExpiry(a), left = daysLeft(exp);
-      const total = policyDays(a.duration), soon = left <= 21;
+      const total = policyDays(a.duration), soon = left < 30;
       const vehicleName = (VEHICLES.find(v => v.id === a.vehicle) || {}).name || '';
       const [len, kind] = fmtTerm(a.duration).split(' · ');
       html += `
@@ -1011,7 +1012,7 @@ const App = {
             <div class="pc-days"><div><b>${left}</b><span>${tt('kun qoldi')}</span></div>${ringSVG(left / total)}</div>
           </div>
         </div>
-        ${soon ? `<button class="btn btn-primary btn-block ch-renew" onclick="App.begin('renew')">${I.refresh} ${tt('Polisni yangilash')}</button>` : ''}`;
+        ${soon && !newerApp(a, list) ? `<button class="btn btn-primary btn-block ch-renew" onclick="App.renewSaved('${esc(a.id)}')">${I.refresh} ${tt('Polisni yangilash')}</button>` : ''}`;
     }
     if (pending.length) {
       html += `<p class="ch-sect">${tt('Jarayonda')}</p>${pending.slice(0, 2).map(a => this.appListItem(a)).join('')}`;
@@ -1179,6 +1180,7 @@ const App = {
     const box = document.getElementById('statusBox');
     if (!box) return;
     box.dataset.key = this.statusKey(a);
+    this._shown = a;
     box.innerHTML = `
       ${card}
 
@@ -1188,6 +1190,7 @@ const App = {
           <div class="pd-body"><h4>${tt('Polis hujjati')}</h4><p>PDF · ${tt('Yuklab olish')}</p></div>
           <div class="pd-arrow">${I.download}</div>
         </a>` : ''}
+      ${isReady && daysLeft(expTs) < 30 && savedPolicies([a]).length ? `<button class="btn btn-primary btn-block" style="margin-top:12px" onclick="App._mine=[App._shown];App.renewSaved('${esc(appId)}')">${I.refresh} ${tt('Polisni yangilash')}</button>` : ''}
 
       ${(() => {
         if (!['new','in_review','assigned','approved'].includes(st)) return '';

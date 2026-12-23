@@ -820,8 +820,9 @@ const Admin = {
           this.kv('Hudud', a.region),
           this.kv('Model', a.tex_model), this.kv('Yil', a.tex_year), this.kv('VIN', a.tex_vin, true),
         ].join(''))}
+        ${a.docs_purged ? `<p class="muted-text">Hujjat rasmlari va pasport ma'lumotlari maxfiylik uchun o'chirilgan.</p>` : ''}
         ${sec('Egasi', this.kv('Pasport', a.owner_seria, true) + this.kv('JSHSHIR', a.owner_jshshir, true) + this.kv('STIR', a.tex_stir, true))}
-        ${sec('Haydovchilar', drivers.length ? drivers.map((d, i) => `<div class="kv-drv"><i>${i + 1}</i><div>
+        ${a.docs_purged ? '' : sec('Haydovchilar', drivers.length ? drivers.map((d, i) => `<div class="kv-drv"><i>${i + 1}</i><div>
             ${this.kv('Ism', d.name)}${this.kv('Pasport', d.seria, true)}${this.kv('JSHSHIR', d.jshshir, true)}${this.kv('Guvohnoma', d.license, true)}</div></div>`).join('')
           : `<p class="muted-text">${free ? 'Cheklanmagan — istalgan odam haydaydi' : renew ? 'Eski polisdagi haydovchilar qoladi' : 'Kiritilmagan'}</p>`)}
       </div>
@@ -1621,14 +1622,10 @@ const Admin = {
           <div class="setting-row">
             <div class="setting-txt">
               <h3><span class="ic-i">${I.archive}</span> Hujjatlarni avtomatik o'chirish</h3>
-              <p>Polis tayyor bo'lgach, shuncha kundan keyin arizadagi shaxsiy hujjat rasmlari (pasport, texpassport, haydovchi hujjatlari) diskdan o'chiriladi. Tayyor polis saqlanadi. 0 = o'chirilmaydi.</p>
+              <p>Doim yoqilgan. Polis berilgandan 1 kun keyin hujjat rasmlari va pasport ma'lumotlari o'chadi. Polis fayli, polis raqami, mashina raqami va telefon qoladi: keyingi yil mijoz shu bilan hujjatsiz yangilaydi.</p>
+              <p>Rad etilgan ariza hujjatlari ham 1 kundan keyin o'chadi. 30 kun harakatsiz qolgan, to'lanmagan ariza yopiladi.</p>
             </div>
           </div>
-          <div class="field" style="margin-top:6px;max-width:240px">
-            <label>Necha kundan keyin (0 = hech qachon)</label>
-            <input class="inp" id="docRetDays" inputmode="numeric" value="${+s.doc_retention_days||0}" placeholder="0">
-          </div>
-          <button class="btn btn-primary btn-sm" style="margin-top:10px" onclick="Admin.saveDocRetention()">Saqlash</button>
         </div>` : ''}
 
         <div class="adm-card setting-card" data-g="work">
@@ -1805,14 +1802,6 @@ const Admin = {
       const el = document.getElementById('tg2fa');
       if (el) { el.className = 'toggle ' + (enabled?'on':''); el.setAttribute('onclick', `Admin.toggle2fa(${!enabled})`); }
       toast(enabled ? '2FA yoqildi — keyingi kirishda Telegram kodi so\'raladi' : '2FA o\'chirildi', 'ok');
-    } catch (e) { toast(e.message, 'err'); }
-  },
-  async saveDocRetention() {
-    const el = document.getElementById('docRetDays');
-    const days = Math.max(0, Math.round(Number(el ? el.value : 0) || 0));
-    try {
-      await AdminAPI.setSetting('doc_retention_days', days);
-      toast(days ? `Hujjatlar polisdan ${days} kun keyin o\'chiriladi` : 'Avtomatik o\'chirish o\'chirildi', 'ok');
     } catch (e) { toast(e.message, 'err'); }
   },
   async toggleAI(on) {

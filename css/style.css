@@ -1422,6 +1422,13 @@ body.no-scroll{overflow:hidden}
 .prefill-card .pf-top svg{width:16px;height:16px}
 .prefill-card .pf-what{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 6px}
 .prefill-card .pf-what span:not(.ch-plate){font-size:13.5px;color:var(--ink-2)}
+.saved-row{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;width:100%;min-height:52px;padding:10px 0;background:none;border:0;border-top:1px solid var(--green-100);font:inherit;color:inherit;text-align:left;cursor:pointer}
+.saved-row .ch-plate{flex:none}
+.saved-row>b{margin-left:auto;color:var(--green-700)}
+.saved-row>.sr-when{order:3;flex-basis:100%;font-size:14px;color:var(--ink-2)}
+.saved-or{margin:0 0 12px;font-size:15px;color:var(--ink-2)}
+.prefill-card.saved-list .pf-top{text-transform:none;letter-spacing:0;font-size:16px}
+.prefill-card.saved-list p{margin:4px 0 10px}
 .prefill-card p{font-size:14.5px;color:var(--muted);margin-bottom:12px}
 .prefill-card .pf-acts{display:flex;gap:8px;flex-wrap:wrap}
 .prefill-card .pf-acts .btn{flex:1;min-width:140px}

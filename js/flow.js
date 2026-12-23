@@ -19,7 +19,8 @@ Object.assign(App, {
   // ---------- BOSHLASH ----------
   // type: 'renew' — eski polisni yangilash, 'new' — yangi polis
   // stay=true — AI operator ichida: qoralama ochiladi, sahifa almashmaydi
-  begin(type, stay) {
+  // from — bizda yozilgan polis (ro'yxatdagi ariza): raqami va mashinasi tayyor, hujjat so'ralmaydi
+  begin(type, stay, from) {
     if (!this.isAuthed()) {
       try { sessionStorage.setItem('oson_intent', type); } catch (e) {}
       return this.go('/login');
@@ -39,7 +40,9 @@ Object.assign(App, {
     this._prefillOffer = null;
     this._reading = 0;
     this.saveDraft();
-    if (type !== 'renew') this.offerPrefill();
+    this._saved = null;
+    if (from && this.applySaved(from, stay)) return;
+    if (type !== 'renew') this.offerPrefill(); else this.offerSaved();
     if (stay) return;
     const first = '/new/' + this.flowSteps()[0];
     if (location.hash === '#' + first) this.route(); else this.go(first);
@@ -136,7 +139,7 @@ Object.assign(App, {
   stepProblem(step) {
     const d = this.draft, x = this.isRenew();
     if (step === 'oldpolicy') {
-      if (!d.oldPolicyData) return tt('Eski polis rasmini yuklang');
+      if (!d.oldPolicyData && !d.renewOf) return tt('Eski polis rasmini yuklang');
       if (!parsePolicyInput((d.oldPolicy || {}).num)) return tt("Polis seriyasi va raqamini to'g'ri kiriting, masalan EMIL 1234567");
     }
     if (step === 'tex') {
@@ -276,6 +279,7 @@ Object.assign(App, {
   flowOldPolicy() {
     const d = this.draft, op = d.oldPolicy = d.oldPolicy || {};
     this.root.innerHTML = this.flowHeader('oldpolicy', 'Eski polisni suratga oling') + `
+      <div id="prefillSlot"></div>
       ${this.photoBox('oldShot', 'Eski polis rasmi', d.oldPolicyData, 'App.onOldPolicy(event)', 'policy')}
       <div id="oldShotSt" class="hint-row"></div>
       <div class="card-form">
@@ -283,10 +287,58 @@ Object.assign(App, {
         ${this.inputRow('op_plate', 'Mashina raqami', op.plate, '40A123BC', "App.oldField('plate',this.value)")}
         <div id="plateInfo">${this.plateInfo()}</div>
       </div>` + this.nextBtn('oldpolicy');
+    this.renderSaved();
+  },
+  // Bizda yozilgan polislar: rasm ham, pasport ham kerak emas, mijoz faqat tasdiqlaydi
+  async offerSaved() {
+    const draft = this.draft;
+    try {
+      const r = await ClientAPI.myApps(this.user.phone);
+      const list = savedPolicies((r && r.items) || r || []).slice(0, 3);
+      if (!list.length || this.draft !== draft || draft.renewOf || draft.oldPolicyData) return;
+      this._saved = list;
+      this.renderSaved();
+    } catch (e) { /* ixtiyoriy */ }
+  },
+  renderSaved() {
+    if (document.getElementById('aiMsgs')) return this._ai.busy || this._reading ? null : this.aiStep();
+    const slot = document.getElementById('prefillSlot'), d = this.draft;
+    if (!slot || !d || !this.isRenew()) return;
+    slot.innerHTML = !this._saved || d.renewOf || d.oldPolicyData ? '' : `
+      <div class="prefill-card saved-list">
+        <div class="pf-top">${tt('Polisingiz bizda bor')}</div>
+        <p>${tt("Hujjat kerak emas, mashinani tanlang.")}</p>
+        ${this._saved.map((a, i) => `<button class="saved-row" onclick="App.pickSaved(${i})">${plateTag(a.tex_plate, true)}
+          <span class="sr-when">${a.for_other && a.client_name ? `${esc(a.client_name)}, ` : ''}${fmtDay(policyExpiry(a))} ${tt('gacha')}</span><b>${tt('Yangilash')}</b></button>`).join('')}
+      </div>
+      <p class="saved-or">${tt("Boshqa mashina bo'lsa, eski polisini suratga oling:")}</p>`;
+  },
+  pickSaved(i) { const a = (this._saved || [])[i]; if (a) this.applySaved(a); },
+  renewSaved(id) {
+    const a = (this._mine || []).find(x => (x.id || x._id) === id);
+    this.begin('renew', false, a);
+  },
+  // true — polis qo'llandi va mijoz kerakli sahifaga o'tkazildi
+  applySaved(a, stay) {
+    const d = this.draft, num = parsePolicyInput(a.policy_number), plate = parsePlateInput(a.tex_plate);
+    if (!num || !plate) return false;
+    d.renewOf = a.id || a._id;
+    d.oldPolicy = { num: `${num.seria} ${num.number}`, plate, end: +a.policy_end_date || undefined };
+    if (a.vehicle) d.vehicle = a.vehicle;
+    if (DURATIONS.some(x => x.id === a.duration)) d.duration = a.duration;
+    if (a.for_other && a.client_phone) { d.forSelf = false; d.otherPhoneRaw = String(a.client_phone).replace(/\D/g, '').slice(-9); d.otherName = a.client_name || ''; }
+    this._saved = null;
+    this.applyPlate(plate);
+    this.saveDraft();
+    if (stay || document.getElementById('aiMsgs')) return true;
+    if (this.tooEarly()) { this.go('/new/oldpolicy'); this.warnEarly(); return true; }
+    this.go('/new/' + (d.duration && d.vehicle ? 'confirm' : 'duration'));
+    return true;
   },
   oldField(k, v) {
     this.draft.oldPolicy = this.draft.oldPolicy || {};
     this.draft.oldPolicy[k] = v;
+    delete this.draft.renewOf; // qo'lda o'zgartirilgan polis bizdagi yozuvga mos kelmaydi
     if (k === 'num') delete this.draft.oldPolicy.end; // boshqa polis — sanasi noma'lum
     if (k === 'plate') this.applyPlate(v);
     this.saveDraftSoon();
@@ -299,6 +351,7 @@ Object.assign(App, {
       read: (f) => {
         // Yangi rasm — eski rasmdan qolgan ma'lumot aralashib ketmasin
         d.oldPolicy = { num: '', plate: '' };
+        delete d.renewOf;
         ['op_num', 'op_plate'].forEach(id => { const i = document.getElementById(id); if (i) i.value = ''; });
         this.put(d.oldPolicy, 'num', 'op_num', f.policy_seria);
         this.put(d.oldPolicy, 'plate', 'op_plate', f.policy_plate);
@@ -320,7 +373,7 @@ Object.assign(App, {
     showModal(`<h3 class="modal-title">${tt('Polisingiz hali amal qiladi')}</h3>
       <p class="modal-p">${tt('Tugash sanasi')}: <b>${fmtDay(this.draft.oldPolicy.end)}</b>. ${tt("Tugashiga 30 kundan kam qolganda yangilang — hozir olsangiz, ikki polis ustma-ust tushadi.")}</p>
       <div class="modal-actions"><button class="btn btn-primary btn-block" onclick="closeModal();App.clearDraft();App.go('/dashboard')">${tt('Tushunarli')}</button></div>
-      <button class="flow-alt" onclick="closeModal()">${tt("Sana noto'g'ri o'qilgan — rasmni almashtiraman")}</button>`);
+      ${this.draft.renewOf ? '' : `<button class="flow-alt" onclick="closeModal()">${tt("Sana noto'g'ri o'qilgan — rasmni almashtiraman")}</button>`}`);
   },
 
   // ---------- 1-QADAM: TEXPASPORT ----------
@@ -375,7 +428,7 @@ Object.assign(App, {
       if (!list.length) return;
       const full = await ClientAPI.appDetail(list[0].id || list[0]._id);
       const a = full && (full.app || full);
-      if (!a || !a.tex_plate || this.draft !== draft || draft._prefilled) return;
+      if (!a || !a.tex_plate || !TEX_RE.test(cleanCode(a.tex_seria)) || this.draft !== draft || draft._prefilled) return;
       this._prefillOffer = a;
       this.renderPrefillOffer();
     } catch (e) { /* ixtiyoriy */ }
@@ -650,7 +703,7 @@ Object.assign(App, {
     if (d.bonus_used > 0) put({ bonus_used: d.bonus_used });
     if (renew) {
       const op = parsePolicyInput((d.oldPolicy || {}).num);
-      put({ old_policy_seria: op.seria, old_policy_number: op.number, old_policy_plate: parsePlateInput(this.plate()) });
+      put({ renew_of: d.renewOf || '', old_policy_seria: op.seria, old_policy_number: op.number, old_policy_plate: parsePlateInput(this.plate()) });
       pic('photo_renew_policy', d.oldPolicyData, 'policy.jpg');
     } else {
       pic('photo_tex_front', d.texPhotoData, 'tex_front.jpg');
