@@ -447,6 +447,7 @@ const Admin = {
     if (st === 'rejected' || st === 'cancelled') return q('done', 'Rad etilgan', 'off');
     if (st === 'paid' || st === 'policy_preparing') return q('act', "To'landi — polis faylini yuklang");
     if (st === 'payment_pending') return q('wait', "Mijoz to'lashi kutilmoqda");
+    if (es === 'benefit_needed') return q('wait', 'Mijozdan imtiyoz guvohnomasi kutilmoqda');
     if (es === 'created_no_links') return q('act', "Shartnoma yozildi, to'lov havolasi olinmadi", 'bad');
     if (es === 'price_confirm') return q('wait', 'Mijoz yangi narxni tasdiqlashi kerak');
     if (es === 'owner_needed') return q('wait', 'Mijozdan egasining pasporti kutilmoqda');
@@ -459,7 +460,7 @@ const Admin = {
     if (!this.oneYear(a)) return q('act', `${a.duration || 'Muddat noma\'lum'} — qo'lda yoziladi`);
     if (es === 'dry_run_ok') return q('act', "Sinovdan o'tdi — polisni yozing");
     if (es === 'dry_run_price_mismatch') return q('act', 'Sinovda narx mos kelmadi');
-    const since = es === 'owner_given' ? a.owner_given_at : es === 'price_accepted' ? a.price_consent_at : (a.created_at || a.createdAt);
+    const since = es === 'benefit_given' ? a.benefit_given_at : es === 'owner_given' ? a.owner_given_at : es === 'price_accepted' ? a.price_consent_at : (a.created_at || a.createdAt);
     const fresh = Date.now() - new Date(since || 0).getTime() < 10 * 60000;
     if ((fresh || a.robot_ok) && this._erspSt && this._erspSt.auto && this.robotOn()) return q('wait', 'Robot polisni yozmoqda');
     return q('act', 'Yangi ariza');
@@ -737,7 +738,9 @@ const Admin = {
       ic = I.upload; title = 'Polis faylini yuklang'; text = "To'lov qabul qilindi. Tayyor polisni yuklasangiz, mijozga o'zi yuboriladi.";
       btns = B('btn-primary', 'openFinalize()', I.upload, 'Polisni yuklash');
     } else if (st === 'payment_pending') {
-      text = "Mijozga to'lov tugmalari yuborilgan. Pul tushganini tekshirgach, belgilang.";
+      text = this.robotOn() && /^\d{4,12}$/.test(a.ersp_contract_id || '')
+        ? "Mijozga to'lov tugmalari yuborilgan. Mijoz to'lasa, robot polisni o'zi olib yuboradi."
+        : "Mijozga to'lov tugmalari yuborilgan. Pul tushganini tekshirgach, belgilang.";
       btns = B('btn-primary', 'markPaid()', I.check, "To'landi") + this.payLinks(a);
     } else if (es === 'created_no_links') {
       ic = I.warn; text = "Shartnoma ERSP da bor, robotni qayta ishga tushirmang. Havolani portaldan olib, shu yerdan yuboring.";
@@ -745,6 +748,9 @@ const Admin = {
     } else if (es === 'price_confirm') {
       const o = a.price_offer || {};
       text = `Portaldagi narx boshqacha chiqdi: ${fmtSom(o.old || a.price)} o'rniga <b>${fmtSom(o.amount)}</b>. Mijoz rozi bo'lsa, robot o'zi davom etadi.`;
+    } else if (es === 'benefit_needed') {
+      const o = a.benefit_offer || {};
+      text = `Egasida imtiyoz bor: ${fmtSom(o.full || a.price)} o'rniga <b>${fmtSom(o.amount)}</b>. Mijoz guvohnoma rasmini yuborsa yoki oddiy narxni tanlasa, robot o'zi davom etadi.`;
     } else if (es === 'owner_needed') {
       text = "Robot egasini topa olmadi. Mijoz ilovada egasining hozirgi pasportini yuborsa, robot o'zi davom etadi.";
     } else if (st === 'need_more_info') {
@@ -832,6 +838,7 @@ const Admin = {
       ['photo_owner_front','Egasi hujjati old'],
       ['photo_owner_back','Egasi hujjati orqa'],
       ['photo_renew_policy','Eski polis'],
+      ['photo_benefit','Imtiyoz guvohnomasi'],
     ];
     const out = [];
     map.forEach(([k,lab])=>{ if (a[k]) out.push({ url:`${UPLOADS}/${a[k]}`, label:lab }); });
