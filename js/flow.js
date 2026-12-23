@@ -227,7 +227,7 @@ Object.assign(App, {
       </div>`;
   },
   // Rasmni siqib qoralamaga yozadi, keyin o'qiydi. save(dataUrl), read(fields, text) — hujjatga xos qismi
-  takePhoto(e, { box, max = 1400, type, doc, save, read }) {
+  takePhoto(e, { box, max = 1800, type, doc, save, read }) {
     const f = e.target.files && e.target.files[0];
     if (!f) return;
     const draft = this.draft;
@@ -238,7 +238,7 @@ Object.assign(App, {
     const spin = (txt) => status('wait', `<span class="spinner"></span><span>${tt(txt)}</span>`);
     spin('Yuklanmoqda...');
     this._reading = (this._reading || 0) + 1;
-    compressImage(f, max, 0.78, async (dataUrl) => {
+    compressImage(f, max, 0.84, async (dataUrl) => {
       const done = () => { this._reading = Math.max(0, this._reading - 1); };
       if (this.draft !== draft) return done(); // shu orada yangi ariza boshlangan
       if (!dataUrl) { done(); return status('bad', `${I.warn}<span>${tt("Rasmni ochib bo'lmadi — boshqasini tanlang")}</span>`); }

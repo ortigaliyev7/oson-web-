@@ -394,9 +394,18 @@ function compressImage(file, maxDim, quality, cb) {
         else { w = Math.round(w * maxDim / h); h = maxDim; }
       }
       try {
-        const canvas = document.createElement('canvas');
-        canvas.width = w; canvas.height = h;
-        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        // Katta rasm bosqichma-bosqich (har safar ko'pi bilan 2 barobar) kichraytiriladi — mayda harflar buzilmaydi
+        const draw = (src, cw, ch) => {
+          const c = document.createElement('canvas');
+          c.width = cw; c.height = ch;
+          const g = c.getContext('2d');
+          g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+          g.drawImage(src, 0, 0, cw, ch);
+          return c;
+        };
+        let src = img, cw = img.width, ch = img.height;
+        while (cw > w * 2) { cw = Math.round(cw / 2); ch = Math.round(ch / 2); src = draw(src, cw, ch); }
+        const canvas = draw(src, w, h);
         cb(canvas.toDataURL('image/jpeg', quality || 0.7));
       } catch (err) { cb(e.target.result); }
     };
