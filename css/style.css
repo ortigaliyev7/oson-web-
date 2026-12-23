@@ -1718,4 +1718,4 @@ button.bp-card:focus-visible, button.line-card:focus-visible, button.switch-row:
 .doc-note a{color:var(--green-700);text-decoration:underline;text-underline-offset:2px}
 .policy-dl+.doc-note{margin-top:12px}
 @media (max-width:359px){.nav .logo{font-size:0;gap:0}.nav-lang-switch{margin-left:auto}}
-.person-h b i{display:block;font-style:normal;font-weight:500;font-size:14px;color:var(--ink-2);margin-top:2px}.att-open svg{width:20px;height:20px;flex:none;color:var(--green-700)}.ai-who{margin:0 0 8px;font-weight:600;font-size:15px}
+.person-h b i{display:block;font-style:normal;font-weight:500;font-size:14px;color:var(--ink-2);margin-top:2px}.att-open svg{width:20px;height:20px;flex:none;color:var(--green-700)}
