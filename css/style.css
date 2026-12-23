@@ -1702,3 +1702,5 @@ button.bp-card:focus-visible, button.line-card:focus-visible, button.switch-row:
 .own-ask { background:#fff; border:2px solid var(--coral); border-radius:20px; padding:18px 16px; margin:14px 0; }
 .own-ask h3 { margin:0 0 6px; font-size:20px; }
 .own-ask p { margin:0 0 14px; font-size:16px; line-height:1.45; }
+#benA:not(.has) .shot-pic { width:64px; flex:0 0 64px; min-width:0; }
+#benA .shot-b { min-width:0; } #benA .shot-b b { overflow-wrap:anywhere; }

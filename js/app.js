@@ -207,6 +207,12 @@ const App = {
         if (location.hash === `#/status/${d.app_id}`) this.viewStatus(d.app_id);
         this.refreshNotifCount();
       });
+      socket.on('benefit_needed', (d) => {
+        playNotifSound();
+        toast("Polis arzonroq bo'lishi mumkin", 'success');
+        if (location.hash === `#/status/${d.app_id}`) this.viewStatus(d.app_id);
+        this.refreshNotifCount();
+      });
       socket.on('robot_step', (d) => {
         if (location.hash !== `#/status/${d.app_id}`) return;
         if (document.querySelector('.live.run')) this.liveStep(d.step);
@@ -1145,7 +1151,7 @@ const App = {
       : isReady ? 4
       : (st === 'paid' || st === 'policy_preparing') ? 3
       : (st === 'approved' || st === 'payment_pending') ? 2 : 1;
-    const waiting = ['new', 'in_review', 'assigned', 'approved'].includes(st) && !a.price_offer && a.ersp_status !== 'owner_needed' && !(a.payment_links || []).length;
+    const waiting = ['new', 'in_review', 'assigned', 'approved'].includes(st) && !a.price_offer && !['owner_needed', 'benefit_needed'].includes(a.ersp_status) && !(a.payment_links || []).length;
     const vehicleName = (VEHICLES.find(v=>v.id===a.vehicle)||{}).name || a.vehicle || '';
     const expTs = policyExpiry(a);
     const term = [fmtTerm(a.duration), isReady && expTs ? `${fmtDay(expTs)} ${tt('gacha')}` : ''].filter(Boolean).join(' · ');
@@ -1187,10 +1193,11 @@ const App = {
         if (!['new','in_review','assigned','approved'].includes(st)) return '';
         if (waiting) return this.liveCard(a);
         if (a.ersp_status === 'owner_needed') return this.ownerAskCard(a, appId);
+        if (a.ersp_status === 'benefit_needed' && a.benefit_offer) return this.benefitCard(a, appId);
         const o = a.price_offer;
         if (a.ersp_status !== 'price_confirm' || !o || !(+o.amount > 0)) return '';
         return `<div class="ch-ask" id="priceAsk"><b>${tt('Narxni tasdiqlang')}</b>
-          ${tt("Sug'urta kompaniyasi hisoblagan haqiqiy narx arizadagidan farq qildi")}
+          ${tt(o.why === 'benefit_used' ? "Bu imtiyoz oldin ishlatilgan ekan, polis oddiy narxda yoziladi" : "Sug'urta kompaniyasi hisoblagan haqiqiy narx arizadagidan farq qildi")}
           <div class="sum-row"><span>${tt('Arizada')}</span><b>${fmtSom(+o.old||0)}</b></div>
           <div class="sum-row"><span>${tt('Haqiqiy narx')}</span><b>${fmtSom(+o.amount)}</b></div>
           <button class="btn btn-primary btn-block" style="margin-top:12px" onclick="App.priceConsent('${esc(appId)}',${+o.amount},true,this)">${tt('Roziman, davom etish')}</button>
@@ -1259,7 +1266,7 @@ const App = {
   // Qadamlar robotdan keladi (ersp_step), taxminiy foiz ko'rsatilmaydi
   liveCard(a) {
     const es = a.ersp_status, run = es === 'running', retry = es === 'error' && a.ersp_retry_at;
-    const queued = retry || es === 'price_accepted' || es === 'owner_given' || (!es && /^\s*1\s*yil/i.test(a.duration || ''));
+    const queued = retry || es === 'price_accepted' || es === 'owner_given' || es === 'benefit_given' || (!es && /^\s*1\s*yil/i.test(a.duration || ''));
     const step = run ? Math.max(1, +a.ersp_step || 1) : 0;
     const [title, sub] = run ? [tt('Polisingiz yozilmoqda'), tt("Odatda bir necha daqiqa oladi")]
       : queued ? [tt('Navbatda turibsiz'), tt(retry ? 'Sug\'urta tizimi band ekan, birozdan keyin yana urinamiz' : 'Hozir polisingizni yozishni boshlaymiz')]
@@ -1407,6 +1414,59 @@ const App = {
       status(full ? 'ok' : 'bad', full ? `${I.check}<span>${tt("O'qildi — quyidagi ma'lumotni tekshiring")}</span>`
         : `${I.warn}<span>${tt("To'liq o'qilmadi — bo'sh joyni hujjatga qarab yozing yoki qayta suratga oling")}</span>`);
     });
+  },
+  // ---------- IMTIYOZ GUVOHNOMASI (pensiya, nogironlik) ----------
+  benefitCard(a, id) {
+    const o = a.benefit_offer, p = this._ben = this._ben && this._ben.id === id && this._ben.at === o.at ? this._ben : { id, at: o.at };
+    return `<section class="own-ask" id="benAsk">
+      <h3>${tt("Polis arzonroq bo'lishi mumkin")}</h3>
+      <p>${tt('Mashina egasiga imtiyoz bor. Guvohnomasini yuborsangiz, arzon narxda yozamiz.')}</p>
+      <div class="sum-row"><span>${tt('Oddiy narx')}</span><b>${fmtSom(+o.full || 0)}</b></div>
+      <div class="sum-row"><span>${tt('Imtiyoz bilan')}</span><b>${fmtSom(+o.amount || 0)}</b></div>
+      ${this.photoBox('benA', o.doc || 'Imtiyoz guvohnomasi', p.photo, 'App.onBenefitPhoto(event)')}
+      <div id="benASt" class="hint-row" role="status">${p.photo ? '' : `<span>${tt("Guvohnomani to'liq ochib suratga oling")}</span>`}</div>
+      <button class="btn btn-primary btn-block" id="benSend" ${p.photo ? '' : 'disabled'} onclick="App.sendBenefit(this,true)">${tt('Yuborish')}</button>
+      <button class="btn btn-ghost btn-block" style="margin-top:8px" onclick="App.sendBenefit(this,false)">${tt('Oddiy narxda davom etish')}</button>
+    </section>`;
+  },
+  benefitHint(cls, html) { const el = document.getElementById('benASt'); if (el) { el.className = 'hint-row ' + cls; el.innerHTML = html; } },
+  onBenefitPhoto(e) {
+    const f = e.target.files && e.target.files[0], p = this._ben;
+    if (!f || !p) return;
+    compressImage(f, 1800, 0.82, (url) => {
+      if (this._ben !== p) return;
+      if (!url) return this.benefitHint('bad', `${I.warn}<span>${tt("Rasmni ochib bo'lmadi — boshqasini tanlang")}</span>`);
+      p.photo = url;
+      const el = document.getElementById('benA');
+      if (el) { el.classList.add('has'); el.querySelector('.shot-pic').innerHTML = `<img src="${url}" alt="">`; }
+      this.benefitHint('', '');
+      const b = document.getElementById('benSend');
+      if (b) b.disabled = false;
+    });
+  },
+  async sendBenefit(btn, use) {
+    const p = this._ben;
+    if (!p || (use && !p.photo)) return;
+    const all = document.querySelectorAll('#benAsk button');
+    all.forEach(b => { b.disabled = true; });
+    setLoading(btn, true);
+    if (use) this.benefitHint('wait', `<span class="spinner"></span><span>${tt('Guvohnoma tekshirilmoqda...')}</span>`);
+    try {
+      await ClientAPI.benefit(p.id, use ? p.photo : null);
+      this._ben = null;
+      toast(tt(use ? 'Guvohnoma tanildi. Polis yozilmoqda' : 'Rahmat! Polis yozilmoqda'), 'success');
+    } catch (e) {
+      if (e.status !== 409) {
+        setLoading(btn, false);
+        all.forEach(b => { b.disabled = false; });
+        const s = document.getElementById('benSend');
+        if (s) s.disabled = !p.photo;
+        this.benefitHint('bad', `${I.warn}<span>${esc(tt(e.message))}</span>`);
+        return;
+      }
+      toast(tt(e.message), 'err');
+    }
+    if (location.hash === `#/status/${p.id}`) this.viewStatus(p.id);
   },
   async sendOwnerPassport(btn) {
     const p = this._own, seria = cleanCode(p.seria), jshshir = cleanCode(p.jshshir);
