@@ -1394,7 +1394,7 @@ const App = {
     if (!f || !p) return;
     const status = (cls, html) => { const el = document.getElementById(box + 'St'); if (el) { el.className = 'hint-row ' + cls; el.innerHTML = html; } };
     status('wait', `<span class="spinner"></span><span>${tt("Rasm o'qilmoqda...")}</span>`);
-    compressImage(f, 1400, 0.78, async (url) => {
+    compressImage(f, 1800, 0.84, async (url) => {
       if (this._own !== p) return;
       if (!url) return status('bad', `${I.warn}<span>${tt("Rasmni ochib bo'lmadi — boshqasini tanlang")}</span>`);
       p[back ? 'back' : 'photo'] = url;
@@ -1768,7 +1768,7 @@ const App = {
       <style>
         .cam-overlay{position:fixed;inset:0;z-index:99999;background:#000;display:flex;flex-direction:column}
         .cam-video{flex:1;width:100%;min-height:0;object-fit:cover;background:#000}
-        .cam-hint{position:absolute;top:calc(16px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);color:#fff;font-size:13.5px;font-weight:600;background:rgba(0,0,0,.45);padding:8px 16px;border-radius:99px}
+        .cam-hint{position:absolute;top:calc(16px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);color:#fff;font-size:15px;font-weight:600;white-space:nowrap;background:rgba(0,0,0,.55);padding:8px 16px;border-radius:99px}
         .cam-bar{display:flex;align-items:center;justify-content:space-between;padding:22px 30px calc(26px + env(safe-area-inset-bottom));background:#000;gap:20px}
         .cam-shot{width:74px;height:74px;border-radius:50%;background:#fff;border:5px solid rgba(255,255,255,.35);cursor:pointer;flex-shrink:0;transition:transform .1s}
         .cam-shot:active{transform:scale(.92)}
@@ -1776,7 +1776,7 @@ const App = {
         .cam-btn svg{width:24px;height:24px}
       </style>
       <div class="cam-overlay">
-        <div class="cam-hint">Hujjatni ramkaga to'liq joylang</div>
+        <div class="cam-hint">${tt("Hujjatni ramkaga to'liq joylang")}</div>
         <video class="cam-video" autoplay playsinline muted></video>
         <div class="cam-bar">
           <button class="cam-btn cam-cancel" type="button" aria-label="Bekor">${I.x}</button>
@@ -1785,35 +1785,88 @@ const App = {
         </div>
       </div>`;
 
-    const video = root.querySelector('.cam-video');
-    let stream = null, facing = 'environment';
+    const video = root.querySelector('.cam-video'), hint = root.querySelector('.cam-hint'), shot = root.querySelector('.cam-shot');
+    // O'lcham so'ralmasa brauzer 640x480 beradi va hujjat xira chiqadi. Android'da rasm alohida (takePhoto) to'liq
+    // o'lchamda olinadi, iPhone'da kadrning o'zi olinadi — shuning uchun u yerda 4K so'raladi.
+    const still = typeof ImageCapture !== 'undefined' && !!ImageCapture.prototype.takePhoto;
+    const size = still ? { width: { ideal: 1920 }, height: { ideal: 1080 } } : { width: { ideal: 3840 }, height: { ideal: 2160 } };
+    let stream = null, facing = 'environment', turn = 0, busy = false;
+    const track = () => stream && stream.getVideoTracks()[0];
+    const caps = () => { const t = track(); try { return (t && t.getCapabilities && t.getCapabilities()) || {}; } catch (e) { return {}; } };
+    const focus = async (mode, extra) => {
+      if (!(caps().focusMode || []).includes(mode)) return false;
+      try { await track().applyConstraints({ advanced: [{ focusMode: mode, ...extra }] }); return true; } catch (e) { return false; }
+    };
     const stop = () => { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } };
-    const close = () => { stop(); root.innerHTML = ''; };
+    const close = () => { turn++; stop(); root.innerHTML = ''; };
     const start = async () => {
+      const my = ++turn;
       stop();
+      const open = (video) => md.getUserMedia({ video, audio: false });
+      let st;
       try {
-        stream = await md.getUserMedia({ video: { facingMode: { ideal: facing } }, audio: false });
-        video.srcObject = stream;
+        try { st = await open({ facingMode: { ideal: facing }, ...size }); }
+        catch (e) {
+          if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) throw e;
+          st = await open({ facingMode: { ideal: facing } });
+        }
       } catch (e) {
+        if (my !== turn) return;
         close();
         toast('Kameraga ruxsat berilmadi — galereyadan tanlang', 'error');
-        this._legacyCapture(onCapture);
+        return this._legacyCapture(onCapture);
       }
+      if (my !== turn) return st.getTracks().forEach(t => t.stop()); // shu orada yopilgan
+      stream = st;
+      // Ba'zi Android'larda fokuslay olmaydigan qo'shimcha (keng/makro) linza ochiladi — asosiysiga o'tamiz
+      if (facing === 'environment' && Array.isArray(caps().focusMode) && !caps().focusMode.includes('continuous')) {
+        const main = (await md.enumerateDevices().catch(() => [])).find(d => d.kind === 'videoinput' && /\b0, facing back/i.test(d.label));
+        if (my !== turn) return;
+        if (main && main.deviceId !== track().getSettings().deviceId) {
+          stop();
+          try { st = await open({ deviceId: { exact: main.deviceId }, ...size }); }
+          catch (e) { st = await open({ facingMode: { ideal: facing } }).catch(() => null); }
+          if (my !== turn || !st) { if (st) st.getTracks().forEach(t => t.stop()); return; }
+          stream = st;
+        }
+      }
+      video.srcObject = stream;
+      focus('continuous');
     };
-    root.querySelector('.cam-cancel').onclick = close;
-    root.querySelector('.cam-flip').onclick = () => { facing = facing === 'environment' ? 'user' : 'environment'; start(); };
-    root.querySelector('.cam-shot').onclick = () => {
+    const done = (blob) => {
+      const file = new File([blob], `photo_${Date.now()}.jpg`, { type: blob.type || 'image/jpeg' });
+      close();
+      try { onCapture({ target: { files: [file] } }); } catch (e) {}
+    };
+    const grab = () => new Promise((ok) => {
       const w = video.videoWidth, h = video.videoHeight;
-      if (!stream || !w || !h) return;
+      if (!stream || !w || !h) return ok(null);
       const canvas = document.createElement('canvas');
       canvas.width = w; canvas.height = h;
       canvas.getContext('2d').drawImage(video, 0, 0, w, h);
-      canvas.toBlob((blob) => {
-        if (!blob) { toast('Rasm olinmadi, qayta urining', 'error'); return; }
-        const file = new File([blob], `photo_${Date.now()}.jpg`, { type: 'image/jpeg' });
-        close();
-        try { onCapture({ target: { files: [file] } }); } catch (e) {}
-      }, 'image/jpeg', 0.92);
+      canvas.toBlob(ok, 'image/jpeg', 0.95);
+    });
+    root.querySelector('.cam-cancel').onclick = close;
+    root.querySelector('.cam-flip').onclick = () => { if (busy) return; facing = facing === 'environment' ? 'user' : 'environment'; start(); };
+    // Ekranga bosilsa, kamera qayta fokuslanadi
+    video.onclick = async () => { if (!busy && await focus('single-shot')) setTimeout(() => { if (!busy) focus('continuous'); }, 2500); };
+    shot.onclick = async () => {
+      if (busy || !stream || !video.videoWidth) return;
+      busy = true; shot.disabled = true; shot.style.opacity = .5;
+      hint.textContent = tt('Qimirlatmang...');
+      const my = turn, frame = await grab(); // zaxira: to'liq rasm olinmasa shu kadr ishlatiladi
+      let blob = null;
+      if (still) {
+        try {
+          blob = await Promise.race([new ImageCapture(track()).takePhoto(), new Promise((r) => setTimeout(() => r(null), 5000))]);
+          if (blob && blob.size < 20000) blob = null;
+        } catch (e) { blob = null; }
+      }
+      if (my !== turn) return;
+      if (blob || frame) return done(blob || frame);
+      busy = false; shot.disabled = false; shot.style.opacity = '';
+      hint.textContent = tt("Hujjatni ramkaga to'liq joylang");
+      toast(tt('Rasm olinmadi, qayta urining'), 'error');
     };
     start();
   },
