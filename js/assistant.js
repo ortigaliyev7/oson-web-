@@ -156,8 +156,15 @@ Object.assign(App, {
       const p = key === 'owner' ? (d.owner || {}) : d.drivers[key], own = key === 'owner', k = own ? "'owner'" : key;
       const sOk = PASSPORT_RE.test(cleanCode(p.seria)), jOk = JSHSHIR_RE.test(cleanCode(p.jshshir));
       const front = own ? p.photo : p._frontData, back = own ? p.photoBack : p._backData, n = own ? 'owner' : String(key + 1);
+      if (own && d._ownSkip && this.ownerNoPass()) return null;
       if (!(sOk && jOk)) {
-        if (!front) return { id: 'p-front' + n, person: n, text: `${who}: ${tt('pasport yoki ID kartasining rasmli tomonini suratga oling.')}`, html: shot(`p${key}A`, 'Rasmli tomoni', '', `App.onPersonPhoto(${k},'front',event)`, 'passport') };
+        // Ism AI matniga qo'shilmaydi (matn serverga boradi), faqat ekranda ko'rinadi
+        const nm = p.name ? `<p class="ai-who" data-raw>${esc(p.name)}</p>` : '';
+        const att = d.attOk || this.isUnlimited() ? '' : btns([['Ishonchnoma bor', 'App.draft._attAsk=true;App.aiStep()']]);
+        if (!front && own && this.ownerNoPass()) return { id: 'p-ownpass', person: n, text: `${who}: ${tt("pasporti bo'lsa, rasmli tomonini suratga oling.")}`,
+          html: shot('pownerA', 'Rasmli tomoni', '', "App.onPersonPhoto('owner','front',event)", 'passport') + btns([["Pasporti yo'q, davom etish", 'App.draft._ownSkip=true;App.aiStep()']]) };
+        if (!front && p._expired) return { id: 'p-front' + n, person: n, text: `${who}: ${tt('ishonchnomadagi pasportining muddati tugagan. Hozirgisini suratga oling.')}`, html: nm + shot(`p${key}A`, 'Rasmli tomoni', '', `App.onPersonPhoto(${k},'front',event)`, 'passport') };
+        if (!front) return { id: 'p-front' + n, person: n, text: `${who}: ${tt('pasport yoki ID kartasining rasmli tomonini suratga oling.')}`, html: shot(`p${key}A`, 'Rasmli tomoni', '', `App.onPersonPhoto(${k},'front',event)`, 'passport') + att };
         if (!jOk && !back && !p._noBack) return { id: 'p-back' + n, person: n, text: `${who}: ${tt("JSHSHIR o'qilmadi. ID karta bo'lsa, orqa tomonini suratga oling.")}`,
           html: shot(`p${key}B`, 'ID karta, orqa tomoni', '', `App.onPersonPhoto(${k},'back',event)`, 'idback') + btns([["Raqamni o'zim yozaman", `App.person(${k})._noBack=true;App.aiStep()`]]) };
         if (!sOk) return type('passport', `${who}: ${tt('pasport raqamini yozing, masalan: AA1234567')}`, 'passport', n);
@@ -166,6 +173,8 @@ Object.assign(App, {
       if (this.needLicense() && (!own || this.ownerDrives()) && !String(p.license || '').trim()) return type('license', `${who}: ${tt('haydovchilik guvohnomasi raqamini yozing, masalan: AF1234567')}`, '', n);
       return null;
     };
+    if (d._attAsk && !d.attOk && !this.isUnlimited()) return { id: 'p-att', text: tt("Ishonchnomani to'liq suratga oling. Egasi va haydovchilarni undan o'zim yozaman."),
+      html: shot('att', "Ishonchnomaning to'liq rasmi", '', 'App.onAttorney(event)', 'attorney') + btns([['Pasport bilan davom etaman', 'App.draft._attAsk=false;App.aiStep()']]) };
     if (!renew && this.isCompany()) {
       if (!/^\d{9}$/.test(cleanCode((d.tex || {}).stir))) return type('stir', tt('Tashkilot mashinasi ekan. STIR raqamini yozing (9 ta raqam)'));
     } else if (!renew) {
@@ -194,7 +203,7 @@ Object.assign(App, {
         ${plateTag(this.plate())}
         ${row('Hudud', esc(tt(d.region)))}
         ${renew ? row('Eski polis', raw((d.oldPolicy || {}).num || '')) : row('Texpasport', raw(cleanCode((d.tex || {}).seria)))}
-        ${renew ? '' : this.isCompany() ? row('STIR', raw((d.tex || {}).stir)) : row('Egasi', raw(cleanCode((d.owner || {}).seria)))}
+        ${renew ? '' : this.isCompany() ? row('STIR', raw((d.tex || {}).stir)) : row('Egasi', raw(cleanCode((d.owner || {}).seria) || cleanCode((d.owner || {}).jshshir)))}
         ${row('Mashina turi', tt(d.vehicle === 'yuk' ? 'Yuk' : 'Yengil'))}
         ${row('Muddat', tt(d.duration.replace(/ \S+$/, '')))}
         ${row('Kim haydaydi?', who)}
@@ -246,6 +255,8 @@ Object.assign(App, {
     const plate = parsePlateInput(this.plate());
     if (box === 'oldShot' && ok === true) this.aiSay(`${tt("Rahmat, o'qidim")}: ${this.draft.oldPolicy.num}, ${fmtPlate(plate)}.`);
     else if (box.startsWith('tex') && plate) this.aiSay(`${tt("Rahmat, o'qidim")}: ${fmtPlate(plate)}.`);
+    else if (ok && ok.bad) this.aiSay(tt(ok.bad) + '.');
+    else if (box === 'att') this.aiSay(`${tt(ok)}.`);
     else this.aiSay(ok ? tt("Rahmat, o'qidim.") : tt("Rasm to'liq o'qilmadi."));
     this.aiStep();
   },
@@ -459,6 +470,7 @@ function docSample(kind) {
     tex: `${card}${L(48, 13, 64, .5)}${mark(16, 27, 84, 20, '40 A 123 BC', 11)}${L(16, 58, 100)}${L(16, 70, 82)}${L(16, 82, 110)}`,
     texback: `${card}${L(16, 15, 110)}${L(16, 27, 92)}${L(16, 39, 118)}${L(16, 51, 70)}${mark(42, 70, 78, 20, 'AAF1234567', 11)}`,
     passport: `${card}${L(48, 12, 64, .5)}${face(13, 25)}${L(58, 28, 60)}${L(58, 40, 44)}${mark(58, 52, 76, 18, 'AA1234567', 11)}${L(13, 80, 130)}${L(13, 90, 130)}`,
+    attorney: `<rect x="3" y="3" width="154" height="98" rx="5" fill="#fff" stroke="#7BC6AF" stroke-width="5"/>${L(48, 14, 64, .5)}${L(16, 27, 128)}${L(16, 37, 128)}${L(16, 47, 92)}${mark(16, 57, 128, 17, 'JSHSHIR 30101901234567', 9)}${L(16, 81, 128)}${L(16, 90, 80)}`,
     idback: `${card}${L(16, 14, 60)}${mark(16, 27, 112, 19, '30101901234567', 11)}${L(16, 56, 74)}${L(16, 78, 128, .4)}${L(16, 88, 128, .4)}`,
   }[kind];
   return body ? `<svg class="smp" viewBox="0 0 160 104" role="img" aria-label="${tt('Namuna')}" data-raw>${body}</svg>` : '';
@@ -468,6 +480,7 @@ const SAMPLE_TIPS = {
   tex: 'Old tomonida mashina raqami yozilgan.',
   texback: 'Texpasport raqami: 3 ta harf va raqamlar.',
   passport: "Pasportning rasmli beti yoki ID kartaning rasm bor tomoni. Raqami: 2 ta harf va 7 ta raqam.",
+  attorney: "Notarius bergan ishonchnoma. Hamma yozuvi rasmga tushsin: egasi va haydovchilar shundan o'qiladi.",
   idback: 'JSHSHIR — 14 ta raqam. ID kartaning orqa tomonida, pasportda esa rasmli betda.',
 };
 App.showSample = function (kind) {
