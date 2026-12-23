@@ -158,12 +158,9 @@ Object.assign(App, {
       const front = own ? p.photo : p._frontData, back = own ? p.photoBack : p._backData, n = own ? 'owner' : String(key + 1);
       if (own && d._ownSkip && this.ownerNoPass()) return null;
       if (!(sOk && jOk)) {
-        // Ism AI matniga qo'shilmaydi (matn serverga boradi), faqat ekranda ko'rinadi
-        const nm = p.name ? `<p class="ai-who" data-raw>${esc(p.name)}</p>` : '';
         const att = d.attOk || this.isUnlimited() ? '' : btns([['Ishonchnoma bor', 'App.draft._attAsk=true;App.aiStep()']]);
         if (!front && own && this.ownerNoPass()) return { id: 'p-ownpass', person: n, text: `${who}: ${tt("pasporti bo'lsa, rasmli tomonini suratga oling.")}`,
           html: shot('pownerA', 'Rasmli tomoni', '', "App.onPersonPhoto('owner','front',event)", 'passport') + btns([["Pasporti yo'q, davom etish", 'App.draft._ownSkip=true;App.aiStep()']]) };
-        if (!front && p._expired) return { id: 'p-front' + n, person: n, text: `${who}: ${tt('ishonchnomadagi pasportining muddati tugagan. Hozirgisini suratga oling.')}`, html: nm + shot(`p${key}A`, 'Rasmli tomoni', '', `App.onPersonPhoto(${k},'front',event)`, 'passport') };
         if (!front) return { id: 'p-front' + n, person: n, text: `${who}: ${tt('pasport yoki ID kartasining rasmli tomonini suratga oling.')}`, html: shot(`p${key}A`, 'Rasmli tomoni', '', `App.onPersonPhoto(${k},'front',event)`, 'passport') + att };
         if (!jOk && !back && !p._noBack) return { id: 'p-back' + n, person: n, text: `${who}: ${tt("JSHSHIR o'qilmadi. ID karta bo'lsa, orqa tomonini suratga oling.")}`,
           html: shot(`p${key}B`, 'ID karta, orqa tomoni', '', `App.onPersonPhoto(${k},'back',event)`, 'idback') + btns([["Raqamni o'zim yozaman", `App.person(${k})._noBack=true;App.aiStep()`]]) };

@@ -555,24 +555,24 @@ Object.assign(App, {
         const all = this.allDrivers();
         if (all.length >= 5) break;
         if (all.some(x => (p.jshshir && cleanCode(x.jshshir) === p.jshshir) || (p.seria && cleanCode(x.seria) === p.seria))) continue;
-        d.drivers.push({ seria: p.expired ? '' : p.seria, jshshir: p.jshshir, name: p.name, _att: true, _expired: !!p.expired });
+        d.drivers.push({ seria: p.seria, jshshir: p.jshshir, name: p.name, _att: true });
       }
     }
     if (!document.getElementById('aiMsgs')) this.redrawDrivers();
     if (a.expired) return { bad: "Ishonchnoma o'qildi, lekin uning muddati tugagan" };
-    return a.people.some(p => p.expired) ? "O'qildi. Pasporti eskirganlarning hozirgisini qo'shing" : "O'qildi. Egasi va haydovchilarni tekshiring";
+    return "O'qildi. Egasi va haydovchilarni tekshiring";
   },
   personCard(key, title) {
     const p = this.person(key), own = key === 'owner', k = own ? `'owner'` : key;
     const front = own ? p.photo : p._frontData, back = own ? p.photoBack : p._backData;
     // Ishonchnomadan to'liq o'qilgan odamning rasmi kerak emas
     const done = p._att && !front && PASSPORT_RE.test(cleanCode(p.seria)) && JSHSHIR_RE.test(cleanCode(p.jshshir));
-    const note = done || front || !p._att || cleanCode(p.seria) ? '' : p._expired ? "Ishonchnomadagi pasportining muddati tugagan. Hozirgisini suratga oling" : own ? "Pasporti bo'lsa, suratga oling. Bo'lmasa, shunday davom eting" : '';
+    const note = done || front || !p._att || cleanCode(p.seria) ? '' : own ? "Pasporti bo'lsa, suratga oling. Bo'lmasa, shunday davom eting" : '';
     return `
       <div class="person">
         <div class="person-h"><b>${esc(title)}${p.name ? `<i data-raw>${esc(p.name)}</i>` : ''}</b>${own ? '' : `<button class="driver-del" onclick="App.delDriver(${key})" aria-label="${tt("O'chirish")}">${I.x}</button>`}</div>
         ${done ? '' : this.photoBox(`p${key}A`, 'Pasport yoki ID karta (rasmli tomoni)', front, `App.onPersonPhoto(${k},'front',event)`, 'passport')}
-        <div id="p${key}ASt" class="hint-row ${note && p._expired ? 'bad' : ''}">${note ? `${p._expired ? I.warn : ''}<span>${tt(note)}</span>` : ''}</div>
+        <div id="p${key}ASt" class="hint-row">${note ? `<span>${tt(note)}</span>` : ''}</div>
         <div id="p${key}Back" ${p._needBack || back ? '' : 'hidden'}>
           ${this.photoBox(`p${key}B`, 'ID kartaning orqa tomoni', back, `App.onPersonPhoto(${k},'back',event)`, 'idback')}
           <div id="p${key}BSt" class="hint-row"></div>
@@ -601,7 +601,7 @@ Object.assign(App, {
         if (!back) {
           // Old tomon almashtirildi — boshqa odamning hujjati bo'lishi mumkin. Ishonchnomadagi JSHSHIR qoladi: ID kartaning old tomonida u yo'q
           const keep = p._att && JSHSHIR_RE.test(cleanCode(p.jshshir)) && (!f.jshshir || f.jshshir === cleanCode(p.jshshir));
-          if (!keep) { p._att = p._expired = false; p.name = ''; }
+          if (!keep) { p._att = false; p.name = ''; }
           p.seria = ''; if (!keep) p.jshshir = '';
           ['seria', ...(keep ? [] : ['jshshir'])].forEach(x => { const i = document.getElementById(`p${key}_${x}`); if (i) i.value = ''; });
         }
