@@ -6,6 +6,7 @@
    ============================================================ */
 
 const UZ_RU = {
+  "Holati, to'lov tugmasi va tayyor polis sizda ham ko'rinadi": 'Статус, кнопка оплаты и готовый полис будут видны и вам',
   "Yuborsangiz, ma'lumotlaringiz polis yozish uchun ishlatilishiga rozi bo'lasiz.": 'Отправляя заявку, вы соглашаетесь на использование данных для оформления полиса.',
   // Pastki navigatsiya / umumiy
   'Asosiy': 'Главная',

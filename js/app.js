@@ -1002,7 +1002,7 @@ const App = {
       html += `
         <div class="ch-pcard${soon ? ' soon' : ''}" onclick="App.go('/status/${a.id}')" role="button" tabindex="0">
           <div class="pc-top">
-            <span class="pc-lab">${tt('Amaldagi polis')}</span>
+            <span class="pc-lab">${a.for_other && a.client_name ? esc(a.client_name) : tt('Amaldagi polis')}</span>
             <span class="pc-status">${soon ? tt('Tez tugaydi') : tt('Faol')}</span>
           </div>
           ${a.tex_plate ? plateTag(a.tex_plate) : `<b class="pc-veh">${esc(a.tex_model || vehicleName)}</b>`}
@@ -1106,7 +1106,7 @@ const App = {
         <span class="ch-row-chip v-${a.vehicle==='yuk'?'yuk':'yengil'}">${a.vehicle==='yuk'?I.truck:I.car}</span>
         <span class="ch-row-b">
           <span class="ch-row-t">${title}</span>
-          <span class="ch-row-s">${esc(a.tex_model || vehicleName)} · ${esc(sub)}</span>
+          <span class="ch-row-s">${a.for_other ? `${esc(a.client_name || tt('Boshqa odam uchun'))} · ` : ''}${esc(a.tex_model || vehicleName)} · ${esc(sub)}</span>
           <span class="ch-row-st">${statusBadge(st)}</span>
         </span>
         <span class="ch-row-go">${I.arrowRight}</span>

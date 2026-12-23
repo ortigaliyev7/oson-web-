@@ -577,6 +577,7 @@ Object.assign(App, {
               <input id="otherPhone" type="tel" inputmode="numeric" maxlength="9" placeholder="901234567" value="${esc(d.otherPhoneRaw || '')}" oninput="App.onOtherPhone(this)"></div></div>
           <div class="field"><label for="otherName">${tt('Mijoz ismi')}</label>
             <input class="inp" id="otherName" value="${esc(d.otherName || '')}" oninput="App.draft.otherName=this.value;App.saveDraftSoon()"></div>
+          <div class="hint-row">${I.info || I.card}<span>${tt("Holati, to'lov tugmasi va tayyor polis sizda ham ko'rinadi")}</span></div>
           <div id="directBonusPreview"></div>
         </div>`}
 
