@@ -233,6 +233,18 @@ function policyDays(duration) {
   const d = String(duration || '');
   return d.startsWith('6 oy') ? 182 : d.startsWith('20 kun') ? 20 : 365;
 }
+// Shu mashinaga keyinroq yuborilgan (rad etilmagan) ariza bor-yo'qligi
+function newerApp(a, list) {
+  const plate = parsePlateInput(a.tex_plate);
+  return !!plate && list.some(x => x !== a && x.status !== 'rejected' && parsePlateInput(x.tex_plate) === plate && (+x.createdAt || 0) > (+a.createdAt || 0));
+}
+// Hujjatsiz yangilash mumkin bo'lgan polislar: raqami yozilgan, har bir mashinaning oxirgisi, tugashi yaqini birinchi
+function savedPolicies(list) {
+  return list.filter(a => ['policy_ready', 'completed'].includes(a.status) && parsePlateInput(a.tex_plate) && parsePolicyInput(a.policy_number)
+      && !(REGIONS.find(x => x.name === regionFromPlate(a.tex_plate)) || {}).closed
+      && !newerApp(a, list))
+    .sort((a, b) => policyExpiry(a) - policyExpiry(b));
+}
 function policyExpiry(a) {
   if (!a) return 0;
   if (a.policy_expires_at) return +a.policy_expires_at;

@@ -124,15 +124,19 @@ Object.assign(App, {
         text: `${tt('Yana shu mashina uchunmi?')} ${fmtPlate(this._prefillOffer.tex_plate)}`,
         html: btns([['Ha', 'App.aiYes(true)', true], ["Yo'q", 'App.aiYes(false)']]) };
     }
+    if (renew && this._saved && !d.renewOf && !d.oldPolicyData) {
+      return { id: 'saved', text: tt('Polisingiz bizda bor. Qaysi mashinani yangilaymiz? Hujjat kerak emas.'),
+        html: btns([...this._saved.map((a, i) => [fmtPlate(a.tex_plate), `App.pickSaved(${i});App.aiStep()`, true]), ['Boshqa mashina', 'App._saved=null;App.aiStep()']]) };
+    }
     const closed = () => ({ id: 'closed', text: tt("Toshkent shahri va viloyati avtomobillariga hozircha xizmat ko'rsatmaymiz"), html: btns([['Boshqa mashina', 'App.aiRestart()', true]]) });
     if (renew) {
       const op = d.oldPolicy || {};
-      if (!d.oldPolicyData) return { id: 'p-old', text: tt("Eski polisni suratga oling. Hammasi ko'rinsin, yozuvi tiniq bo'lsin."), html: shot('oldShot', 'Eski polis rasmi', '', 'App.onOldPolicy(event)', 'policy') };
+      if (!d.oldPolicyData && !d.renewOf) return { id: 'p-old', text: tt("Eski polisni suratga oling. Hammasi ko'rinsin, yozuvi tiniq bo'lsin."), html: shot('oldShot', 'Eski polis rasmi', '', 'App.onOldPolicy(event)', 'policy') };
       if (!parsePolicyInput(op.num)) return type('policy', tt("Polis raqamini yozib yuboring. U QR-kod tagida bo'ladi, masalan: EMIL 1234567"), 'policy');
       if (!parsePlateInput(op.plate)) return type('plate', tt('Mashina raqamini yozing, masalan: 40A123BC'));
       if (this.regionClosed()) return closed();
       if (this.tooEarly()) return { id: 'early', text: `${tt('Polisingiz hali amal qiladi')}. ${tt('Tugash sanasi')}: ${fmtDay(op.end)}. ${tt('Tugashiga 30 kundan kam qolganda yangilaymiz.')}`,
-        html: btns([['Boshqa polis', 'App.aiRestart()', true], ["Sana noto'g'ri — qayta suratga olaman", 'delete App.draft.oldPolicyData;App.draft.oldPolicy={};App.aiStep()']]) };
+        html: btns([['Boshqa polis', 'App.aiRestart()', true], ["Sana noto'g'ri — qayta suratga olaman", 'delete App.draft.oldPolicyData;delete App.draft.renewOf;App.draft.oldPolicy={};App.aiStep()']]) };
     } else {
       const t = d.tex || {};
       if (!d.texPhotoData && !d._prefilled) return { id: 'p-texA', text: tt('Texpasportning old tomonini suratga oling.'), html: shot('texA', 'Texpasport, old tomoni', '', "App.onTexPhoto('front',event)", 'tex') };
@@ -286,13 +290,13 @@ Object.assign(App, {
         const x = parsePolicyInput(code);
         if (!this.isRenew()) return '';
         if (!x) return tt("Polis seriyasi va raqamini to'g'ri kiriting, masalan EMIL 1234567");
-        d.oldPolicy = d.oldPolicy || {}; d.oldPolicy.num = `${x.seria} ${x.number}`; delete d.oldPolicy.end;
+        d.oldPolicy = d.oldPolicy || {}; d.oldPolicy.num = `${x.seria} ${x.number}`; delete d.oldPolicy.end; delete d.renewOf;
         return '';
       }
       case 'plate': {
         const x = parsePlateInput(code);
         if (!x) return tt("Davlat raqamini to'g'ri kiriting, masalan 40A123BC");
-        if (this.isRenew()) { d.oldPolicy = d.oldPolicy || {}; d.oldPolicy.plate = x; } else setTex('plate', x);
+        if (this.isRenew()) { d.oldPolicy = d.oldPolicy || {}; d.oldPolicy.plate = x; delete d.renewOf; } else setTex('plate', x);
         this.applyPlate(x);
         return '';
       }
