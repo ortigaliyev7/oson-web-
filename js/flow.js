@@ -582,7 +582,8 @@ Object.assign(App, {
 
       <div class="hint-row info">${I.card}<span>${tt("Hozir to'lamaysiz. Polis yozilgach to'lov tugmalari chiqadi")}</span></div>
       ${payBrands()}
-      <div class="flow-foot"><button class="btn btn-primary btn-block btn-lg" id="submitBtn" onclick="App.submitApplication()">${tt('Arizani yuborish')}</button></div>
+      <div class="flow-foot"><button class="btn btn-primary btn-block btn-lg" id="submitBtn" onclick="App.submitApplication()">${tt('Arizani yuborish')}</button>
+        <p class="consent">${tt("Yuborsangiz, ma'lumotlaringiz polis yozish uchun ishlatilishiga rozi bo'lasiz.")} <a href="privacy-policy.html" target="_blank" rel="noopener">${tt('Maxfiylik siyosati')}</a></p></div>
       </div></div>`;
     this.renderBonusDiscount();
     this.renderDirectBonusPreview();
@@ -634,7 +635,7 @@ Object.assign(App, {
       client_name: d.forSelf === false ? d.otherName || '' : me.name || me.full_name || '',
       app_type: d.app_type, vehicle: d.vehicle, region: d.region, duration: d.duration, price: d.price || 0,
       pay_method: d.bonus_used > 0 ? 'card' : '',
-      owner_doc: unlimited ? 'passport' : '',
+      owner_doc: unlimited ? 'passport' : '', privacy_consent: 1,
       driver_count: drivers.length,
       drivers: JSON.stringify(drivers.map(p => ({
         jshshir: cleanCode(p.jshshir), seria: cleanCode(p.seria), name: p.name || '', license: cleanCode(p.license), doc_type: p._backData ? 'id' : 'bio',

@@ -8,14 +8,14 @@
 .admin-login{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px}
 .al-card{background:var(--card);border-radius:24px;padding:40px 32px;width:100%;max-width:400px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
 .al-logo{width:64px;height:64px;margin:0 auto 20px}
-.al-card h1{font-family:'Sora',sans-serif;font-size:26px;font-weight:800;text-align:center;color:var(--ink);margin-bottom:6px}
+.al-card h1{font-family:'Sora','Inter',sans-serif;font-size:26px;font-weight:800;text-align:center;color:var(--ink);margin-bottom:6px}
 .al-card>p{text-align:center;color:var(--muted);font-size:14px}
 .al-foot{color:rgba(255,255,255,.7);font-size:13px;margin-top:24px}
 
 /* ───── LAYOUT ───── */
 
 
-.adm-h1{font-family:'Sora',sans-serif;font-size:26px;font-weight:700;color:var(--ink);margin-bottom:22px}
+.adm-h1{font-family:'Sora','Inter',sans-serif;font-size:26px;font-weight:700;color:var(--ink);margin-bottom:22px}
 .adm-card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:22px;margin-bottom:18px}
 .adm-card-title{font-size:15px;font-weight:700;color:var(--ink);margin-bottom:16px}
 .muted-text{color:var(--muted);font-size:14px}
@@ -82,7 +82,7 @@
 
 /* PROFIL */
 .adm-profile-head{display:flex;align-items:center;gap:16px}
-.aph-av{width:60px;height:60px;border-radius:50%;background:linear-gradient(135deg,var(--green-500),var(--green-700));color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;font-family:'Sora',sans-serif}
+.aph-av{width:60px;height:60px;border-radius:50%;background:linear-gradient(135deg,var(--green-500),var(--green-700));color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;font-family:'Sora','Inter',sans-serif}
 .adm-profile-head b{display:block;font-size:18px;color:var(--ink)}
 .adm-profile-head span{font-size:13.5px;color:var(--muted)}
 
@@ -109,7 +109,7 @@
 .staff-status.off{background:var(--danger-l);color:var(--danger)}
 .staff-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:14px}
 .staff-stats>div{text-align:center}
-.staff-stats b{display:block;font-size:18px;font-weight:700;color:var(--ink);font-family:'Sora',sans-serif}
+.staff-stats b{display:block;font-size:18px;font-weight:700;color:var(--ink);font-family:'Sora','Inter',sans-serif}
 .staff-stats span{font-size:11px;color:var(--muted)}
 .staff-actions{display:flex;gap:8px}
 .staff-actions .btn{flex:1}
@@ -192,7 +192,7 @@
 .gross-warn svg{width:17px;height:17px;flex-shrink:0}
 .gross-done{text-align:center;padding:18px 8px}
 .gross-done svg{width:52px;height:52px;color:var(--green-600);margin-bottom:6px}
-.gross-done h3{font-family:'Sora',sans-serif;font-size:20px;font-weight:700;color:var(--ink);margin-bottom:8px}
+.gross-done h3{font-family:'Sora','Inter',sans-serif;font-size:20px;font-weight:700;color:var(--ink);margin-bottom:8px}
 .gross-done p{color:var(--ink-2);font-size:14px;margin:4px 0}
 
 /* ===== Bonuslar (referral) admin ===== */
@@ -224,7 +224,7 @@
 /* Bonus overview: umumiy to'lanmagan summasi */
 .adm-card-title-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px}
 .adm-card-title-row .adm-card-title{margin-bottom:0}
-.bonus-total-unpaid{font-family:'Sora',sans-serif;font-weight:800;font-size:18px;color:#B91C1C}
+.bonus-total-unpaid{font-family:'Sora','Inter',sans-serif;font-weight:800;font-size:18px;color:#B91C1C}
 .flag-badge{display:inline-block;background:#FEF3E2;color:#B45309;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;margin-left:6px;vertical-align:middle}
 
 /* ===== Ommaviy xabar (broadcast) admin ===== */
@@ -317,7 +317,7 @@
    ════════════════════════════════════════════════════════════ */
 .adm-layout{display:flex;min-height:100vh}
 .adm-side{position:sticky;top:0;height:100vh;width:232px;flex:none;display:flex;flex-direction:column;gap:18px;padding:22px 14px;background:var(--card);border-right:1px solid var(--line)}
-.adm-brand{white-space:nowrap;display:flex;align-items:center;gap:10px;padding:0 8px;font-family:'Sora',sans-serif;font-size:15.5px}
+.adm-brand{white-space:nowrap;display:flex;align-items:center;gap:10px;padding:0 8px;font-family:'Sora','Inter',sans-serif;font-size:15.5px}
 .adm-brand-logo{width:34px;height:34px;flex:none}
 .adm-nav{flex:1;display:flex;flex-direction:column;gap:4px}
 .adm-nav a{display:flex;align-items:center;gap:12px;min-height:46px;padding:0 12px;border-radius:12px;color:var(--ink-2);font-size:15px;font-weight:600}
@@ -369,7 +369,7 @@
 
 /* Ariza sahifasi */
 .ad-head{display:flex;align-items:center;flex-wrap:wrap;gap:12px 16px;margin-bottom:16px}
-.ad-num{font:800 24px 'Sora',sans-serif}
+.ad-num{font:800 24px 'Sora','Inter',sans-serif}
 .ad-who{flex:1;min-width:180px}
 .ad-who b{display:block;font-size:17px;line-height:1.3}
 .ad-who span{font-size:14px;color:var(--ink-2)}
@@ -434,7 +434,7 @@ button.kv.ok b{color:var(--green-600)}
 .stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
 .stat-card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px}
 .sc-lab{font-size:14px;color:var(--ink-2)}
-.sc-val{margin-top:6px;font:700 24px/1.2 'Sora',sans-serif;overflow-wrap:anywhere}
+.sc-val{margin-top:6px;font:700 24px/1.2 'Sora','Inter',sans-serif;overflow-wrap:anywhere}
 .day-chart{display:flex;gap:10px;height:190px}
 .dc-col{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:6px}
 .dc-col b{font-size:13.5px;font-variant-numeric:tabular-nums}
