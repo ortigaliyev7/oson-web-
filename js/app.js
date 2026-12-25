@@ -1288,19 +1288,19 @@ const App = {
       // Faqat holat o'zgarsa qayta chizamiz — sahifa bekorga sakramasin
       if (a && box && box.dataset.key !== key) return this.renderStatus(a);
       if (a && a.ersp_status === 'running') this.liveStep(a.ersp_step);
-      this.pollStatus(id, left - 1);
+      this.pollStatus(id, a && a.ersp_status === 'queued' ? left : left - 1); // navbatda kutish cheklanmaydi
     }, 15000);
   },
-  statusKey(a) { return [a.status, a.ersp_status, a.ersp_retry_at ? 1 : 0, (a.payment_links || []).length].join(); },
+  statusKey(a) { return [a.status, a.ersp_status, a.ersp_retry_at ? 1 : 0, a.queue_ahead || 0, (a.payment_links || []).length].join(); },
 
   // ---------- KUTISH OYNASI: polis yozilishi jonli ko'rinadi ----------
   // Qadamlar robotdan keladi (ersp_step), taxminiy foiz ko'rsatilmaydi
   liveCard(a) {
     const es = a.ersp_status, run = es === 'running', retry = es === 'error' && a.ersp_retry_at;
-    const queued = retry || es === 'price_accepted' || es === 'owner_given' || es === 'benefit_given' || !es;
+    const queued = retry || es === 'price_accepted' || es === 'owner_given' || es === 'benefit_given' || es === 'queued' || !es;
     const step = run ? Math.max(1, +a.ersp_step || 1) : 0;
     const [title, sub] = run ? [tt('Polisingiz yozilmoqda'), tt("Odatda bir necha daqiqa oladi")]
-      : queued ? [tt('Navbatda turibsiz'), tt(retry ? 'Sug\'urta tizimi band ekan, birozdan keyin yana urinamiz' : 'Hozir polisingizni yozishni boshlaymiz')]
+      : queued ? [tt('Navbatda turibsiz'), a.queue_ahead > 0 ? `${tt('Sizdan oldingi arizalar')}: ${+a.queue_ahead}` : tt(retry ? 'Sug\'urta tizimi band ekan, birozdan keyin yana urinamiz' : 'Hozir polisingizni yozishni boshlaymiz')]
       : [tt("Ma'lumotlar tekshirilmoqda"), tt("Biror narsa kerak bo'lsa, o'zimiz yozamiz")];
     const ROWS = [[a.vehicle === 'yuk' ? I.truck : I.car, tt('Mashina')], [I.user, tt('Mashina egasi')], [I.users || I.user, tt('Haydovchilar')], [I.doc, tt('Shartnoma')]];
     clearInterval(this._tipT);

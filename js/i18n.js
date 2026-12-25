@@ -405,6 +405,7 @@ const UZ_RU = {
   'Polisingiz yozilmoqda': 'Ваш полис оформляется',
   'Odatda bir necha daqiqa oladi': 'Обычно занимает несколько минут',
   'Navbatda turibsiz': 'Вы в очереди',
+  'Sizdan oldingi arizalar': 'Заявок перед вами',
   'Sug\'urta tizimi band ekan, birozdan keyin yana urinamiz': 'Система страховой занята, скоро попробуем ещё раз',
   'Hozir polisingizni yozishni boshlaymiz': 'Сейчас начнём оформлять ваш полис',
   'Ma\'lumotlar tekshirilmoqda': 'Данные проверяются',

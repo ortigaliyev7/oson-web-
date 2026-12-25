@@ -455,6 +455,7 @@ const Admin = {
     if (st === 'need_more_info') return q('wait', 'Mijozdan hujjat kutilmoqda');
     if (es === 'price_declined') return q('act', 'Mijoz yangi narxga rozi emas', 'bad');
     if (st === 'approved') return q('act', "To'lov havolasini yuboring");
+    if (es === 'queued') return q('wait', 'Robot navbatida turibdi');
     if (es === 'running') return q('wait', 'Robot polisni yozmoqda');
     if (es === 'error' && a.ersp_retry_at) return q('wait', `Portal javob bermadi, robot ${new Date(a.ersp_retry_at).toTimeString().slice(0, 5)} da qayta urinadi`);
     if (es === 'error') return q('act', `Robot to'xtadi: ${a.ersp_error || "noma'lum xato"}`, 'bad');
@@ -717,7 +718,7 @@ const Admin = {
 
   // === KEYINGI QADAM — operatorga bitta aniq ish ===
   canRobot(a) {
-    return this.robotOn() && this.can('change_app_status') && this.robotTerm(a) && !a.ersp_contract_id && a.ersp_status !== 'running'
+    return this.robotOn() && this.can('change_app_status') && this.robotTerm(a) && !a.ersp_contract_id && !['queued', 'running'].includes(a.ersp_status)
       && ['new', 'in_review', 'assigned', 'approved'].includes(a.status || 'new');
   },
   renderNext(a) {
