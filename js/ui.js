@@ -104,15 +104,12 @@ const I = {
   trophy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4 h10 v5 a5 5 0 0 1 -10 0z"/><path d="M7 5 H4 v2 a3 3 0 0 0 3 3 M17 5 h3 v2 a3 3 0 0 1 -3 3 M9 19 h6 M12 14 v5"/></svg>',
 };
 
-// Logo — yangi brend qalqoni (yashil qalqon + oq avto + belgi), shaffof fon
+// Logo: "O" harfi yo'l, ustida "tayyor" belgisi. SVG ichki yozilgan: alohida
+// fayl yuklanmaydi va to'q fonda ranglari CSS orqali almashadi (lm-road, lm-check).
+let logoMarkN = 0;
 function logoMarkSVG() {
-  // WebP 54.8 KB -> 8.3 KB. <picture> zaxira beradi: WebP'ni tushunmagan
-  // brauzer <source>'ni o'tkazib yuborib PNG oladi. width/height esa rasm
-  // kelgunicha joy band qilib turadi — sahifa sakramaydi.
-  return `<picture class="logo-pic">
-    <source srcset="icons/logo-mark.webp" type="image/webp">
-    <img src="icons/logo-mark.png" alt="Oson Sug'urtam" class="logo-img" loading="eager" width="213" height="257" decoding="async">
-  </picture>`;
+  const id = 'lm' + (++logoMarkN);   // bitta sahifada bir nechta logo bo'lishi mumkin
+  return `<svg class="logo-svg" viewBox="0 0 100 100" role="img" aria-label="Oson Sug'urtam"><mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><path fill="#fff" d="M0 0h100v100H0z"/><path d="M35.5 48.5 48.5 61.5 100.500 1.300" fill="none" stroke="#000" stroke-width="20.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M54.11 16.25A34 34 0 0 1 62.38 18.33M35.77 19.12A34 34 0 0 1 43.89 16.55M21.66 31.21A34 34 0 0 1 27.23 24.75M16.02 48.90A34 34 0 0 1 17.36 40.49M20.51 66.92A34 34 0 0 1 17.23 59.06M33.80 79.89A34 34 0 0 1 26.88 74.93M51.93 83.95A34 34 0 0 1 43.43 83.36M69.48 77.87A34 34 0 0 1 61.93 81.84M81.22 63.48A34 34 0 0 1 76.88 70.82M83.64 45.06A34 34 0 0 1 83.81 53.58" fill="none" stroke="#000" stroke-width="3"/></mask><circle cx="50" cy="50" r="34" fill="none" class="lm-road" stroke-width="17" mask="url(#${id})"/><path d="M35.5 48.5 L48.5 61.5 L86.5 17.5" fill="none" class="lm-check" stroke-width="12.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 }
 
 // === DARAJA TOSHI ===
