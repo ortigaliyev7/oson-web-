@@ -9,10 +9,12 @@ const Admin = {
   filter: 'act',
   pollTimer: null,
 
-  init() {
+  async init() {
     this.root = document.getElementById('admin');
+    const inTg = await this.loadTg();
     const a = localStorage.getItem(LS.ADMIN_USER);
     if (a) { try { this.admin = JSON.parse(a); } catch {} }
+    if (inTg) await this.tgAuto();
     window.addEventListener('hashchange', () => this.route());
     // Token yaroqsiz (401) bo'lsa — tozalab, login'ga qaytaramiz (osilib qolmasligi uchun)
     window.addEventListener('oson:session-expired', () => {
@@ -31,6 +33,38 @@ const Admin = {
     this.route();
     this.startIdleWatch();
     if (this.isAuthed()) this.initSocket();
+  },
+
+  // === TELEGRAM ICHIDA (botdagi /admin tugmasi) ===
+  tg() { const t = window.Telegram && window.Telegram.WebApp; return t && t.initData ? t : null; },
+  // Telegram kutubxonasi faqat panel Telegram ichida ochilganda yuklanadi
+  async loadTg() {
+    let saved = false;
+    try { saved = !!sessionStorage.getItem('__telegram__initParams'); } catch {}
+    if (!/tgWebAppData=/.test(location.hash) && !saved) return false;
+    await new Promise((res) => {
+      const s = document.createElement('script');
+      s.src = 'https://telegram.org/js/telegram-web-app.js';
+      s.onload = s.onerror = res; setTimeout(res, 8000);
+      document.head.appendChild(s);
+    });
+    const tg = this.tg();
+    if (/tgWebAppData=/.test(location.hash)) history.replaceState(null, '', location.pathname + '#/apps');
+    if (!tg) return false;
+    const safe = (fn) => { try { fn(); } catch (e) {} };
+    safe(() => tg.ready()); safe(() => tg.expand()); safe(() => tg.disableVerticalSwipes && tg.disableVerticalSwipes());
+    // Rasm, chek, to'lov havolalari Telegram orqali ochiladi
+    document.addEventListener('click', (e) => {
+      const a = e.target && e.target.closest && e.target.closest('a[href]');
+      if (!a || a.hasAttribute('download') || !/^https?:$/.test(a.protocol) || (a.origin === location.origin && a.target !== '_blank')) return;
+      e.preventDefault();
+      safe(() => /^(t\.me|telegram\.me)$/i.test(a.hostname) ? tg.openTelegramLink(a.href) : tg.openLink(a.href));
+    }, true);
+    return true;
+  },
+  // Saqlangan sessiya bo'lmasa yoki eskirgan bo'lsa ham Telegram imzosi bilan kiradi
+  async tgAuto() {
+    try { this.saveAdmin(await AdminAPI.tgWebApp(this.tg().initData)); return true; } catch (e) { this._tgErr = e.message; return false; }
   },
 
   // === REAL VAQT (Socket.io) — yangi ariza, status, mijoz xabari darhol keladi ===
@@ -102,6 +136,7 @@ const Admin = {
   // LOGIN
   // ============================================================
   viewLogin() {
+    this._tgReq = null;
     document.body.className = 'admin-body admin-login-bg';
     this.root.innerHTML = `
       <div class="admin-login">
@@ -122,9 +157,60 @@ const Admin = {
           <button class="btn btn-primary btn-block btn-lg" id="al_btn" style="margin-top:20px" onclick="Admin.doLogin()">
             Kirish
           </button>
+          <div class="al-or"><span>yoki</span></div>
+          <button class="btn btn-tg btn-block btn-lg" id="al_tg" onclick="Admin.tgLogin()">${telegramLogoSVG()} <span>Telegram orqali kirish</span></button>
         </div>
         <p class="al-foot">© 2026 «EVAZ» MChJ</p>
       </div>`;
+  },
+
+  // Bosh admin: sahifadagi raqamni botda tanlaydi va parolsiz kiradi
+  async tgLogin() {
+    const btn = document.getElementById('al_tg');
+    setLoading(btn, true, 'Kutib turing...');
+    if (this.tg() && await this.tgAuto()) return this.afterLogin();
+    try {
+      this._tgReq = await AdminAPI.tgStart();
+    } catch (e) {
+      setLoading(btn, false);
+      return toast(e.message || 'Xatolik yuz berdi', 'err');
+    }
+    this.renderTgWait();
+    this.pollTg();
+  },
+  renderTgWait() {
+    const r = this._tgReq;
+    this.root.innerHTML = `
+      <div class="admin-login">
+        <div class="al-card">
+          <div class="al-logo">${logoMarkSVG()}</div>
+          <h1>Telegram orqali kirish</h1>
+          <p>Botda shu raqamni tanlang</p>
+          <div class="al-num" id="al_num">${esc(String(r.num))}</div>
+          <a class="btn btn-tg btn-block btn-lg" href="${BOT_LINK}?start=${esc(r.start)}" target="_blank" rel="noopener">${telegramLogoSVG()} <span>Botni ochish</span></a>
+          <p class="al-hint">Botda «Boshlash» (Start) chiqsa, uni bosing. Raqamni tanlagach shu sahifaga qayting, panel o'zi ochiladi.</p>
+          <button class="btn btn-ghost btn-block" style="margin-top:14px" onclick="Admin.viewLogin()">Orqaga</button>
+        </div>
+        <p class="al-foot">© 2026 «EVAZ» MChJ</p>
+      </div>`;
+  },
+  pollTg() {
+    clearTimeout(this._tgT);
+    const id = this._tgReq && this._tgReq.id;
+    const again = () => { this._tgT = setTimeout(tick, 2000); };
+    const tick = async () => {
+      if (!this._tgReq || this._tgReq.id !== id) return;
+      if (!document.getElementById('al_num')) { this._tgReq = null; return; }
+      let r;
+      try { r = await AdminAPI.tgCheck(id); } catch (e) { return again(); }
+      if (!this._tgReq || this._tgReq.id !== id) return;
+      if (r.state === 'new') return again();
+      this._tgReq = null;
+      if (r.state === 'ok') return this.finishAdminLogin(r);
+      toast(r.state === 'no' ? 'Kirish rad etildi' : 'Vaqt tugadi, qaytadan bosing', 'err');
+      this.viewLogin();
+    };
+    again();
   },
 
   async doLogin() {
@@ -147,13 +233,16 @@ const Admin = {
     }
   },
 
-  finishAdminLogin(r) {
+  saveAdmin(r) {
     localStorage.setItem(LS.ADMIN_TOKEN, r.token);
     this.admin = r.admin;
     localStorage.setItem(LS.ADMIN_USER, JSON.stringify(r.admin));
+  },
+  finishAdminLogin(r) { this.saveAdmin(r); this.afterLogin(); },
+  afterLogin() {
     if (this._resetIdle) this._resetIdle();
     this.initSocket();
-    this.go('/apps');
+    if (location.hash === '#/apps') this.route(); else this.go('/apps');
   },
 
   // 2FA — Telegram'ga yuborilgan kodni so'rash

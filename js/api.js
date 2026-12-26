@@ -128,6 +128,10 @@ const ClientAPI = {
 /* ---------- ADMIN AUTH ---------- */
 const AdminAPI = {
   login: (username, password) => req('/auth/login', { method:'POST', body:{ username, password } }),
+  // Bosh admin: Telegram orqali kirish
+  tgStart: () => req('/auth/tg/start', { method:'POST', body:{} }),
+  tgCheck: (id) => req('/auth/tg/check', { method:'POST', body:{ id } }),
+  tgWebApp: (initData) => req('/auth/tg/webapp', { method:'POST', body:{ initData } }),
   login2fa: (challenge, code) => req('/auth/login/2fa', { method:'POST', body:{ challenge, code } }),
   me:    () => req('/auth/me', { token: adminToken() }),
   setWorkStatus: (status) => req('/auth/work-status', { method:'PATCH', body:{ status }, token: adminToken() }),
