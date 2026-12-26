@@ -1719,3 +1719,44 @@ button.bp-card:focus-visible, button.line-card:focus-visible, button.switch-row:
 .policy-dl+.doc-note{margin-top:12px}
 @media (max-width:359px){.nav .logo{font-size:0;gap:0}.nav-lang-switch{margin-left:auto}}
 .person-h b i{display:block;font-style:normal;font-weight:500;font-size:14px;color:var(--ink-2);margin-top:2px}.att-open svg{width:20px;height:20px;flex:none;color:var(--green-700)}
+
+/* ── AI operator oynasi: kirish sahifasi va bosh sahifa ── */
+.op-box { margin:0 0 22px; padding:18px; border-radius:var(--r-lg); background:var(--violet-l); border:1px solid #D5C9F7; color:var(--ink); text-align:left; }
+.op-head { display:flex; align-items:center; gap:12px; }
+.op-face { width:48px; height:48px; flex:none; display:grid; place-items:center; border-radius:16px; background:var(--violet); color:#fff; }
+.op-face svg { width:36px; height:36px; }
+.op-t b { display:block; font:700 18px/1.2 'Sora','Inter',sans-serif; letter-spacing:-.02em; }
+.op-t i { display:block; margin-top:3px; font-style:normal; font-size:14.5px; color:var(--ink-2); }
+.op-box p { margin:12px 0; font-size:15.5px; line-height:1.45; color:var(--ink-2); }
+.op-ask { display:flex; gap:8px; }
+.op-ask input { flex:1; min-width:0; height:52px; padding:0 16px; border:1.5px solid #C4B4F3; border-radius:14px; background:var(--card); color:var(--ink); font:inherit; font-size:16px; }
+.op-ask input:focus { outline:3px solid #CFC2F6; border-color:var(--violet); }
+.op-ask button { width:52px; height:52px; flex:none; display:grid; place-items:center; border:0; border-radius:14px; background:var(--violet); color:#fff; cursor:pointer; }
+.op-ask button svg { width:22px; height:22px; }
+.op-chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+.op-chips button { min-height:42px; padding:0 15px; border:1px solid #C4B4F3; border-radius:21px; background:var(--card); color:#4A2DB0; font:600 14.5px/1.2 'Inter',sans-serif; cursor:pointer; }
+.op-chips button.main { background:var(--violet); border-color:var(--violet); color:#fff; }
+.op-ask button:focus-visible, .op-chips button:focus-visible, .ai-acts button:focus-visible, .ai-acts a:focus-visible { outline:3px solid var(--green-300); outline-offset:2px; }
+.auth-side-in { width:100%; max-width:400px; min-width:0; }
+.auth-side-in .op-box { margin:26px 0 0; }
+.ai-shell .chat-bubble { white-space:pre-line; }
+.ai-acts { display:flex; flex-wrap:wrap; gap:8px; margin:-4px 0 2px; }
+.ai-acts button, .ai-acts a { display:inline-flex; align-items:center; min-height:44px; padding:0 16px; border:0; border-radius:14px; background:var(--violet-l); color:#4A2DB0; font:600 15px/1.2 'Inter',sans-serif; text-decoration:none; cursor:pointer; }
+.support-ai { width:100%; border:0; font:inherit; font-size:15px; font-weight:600; text-align:left; cursor:pointer; background:var(--violet-l); }
+.support-ai .op-face { width:40px; height:40px; border-radius:13px; }
+.support-ai .op-face svg { width:30px; height:30px; color:#fff; }
+.support-ai small { display:block; margin-top:2px; font-size:14px; font-weight:500; color:var(--ink-2); }
+
+/* ── Bonusni kartaga olish ── */
+.po-card { padding:18px; margin-bottom:14px; border:1px solid #C3D6F8; border-radius:var(--r-lg); background:var(--card); }
+.po-card.paid { border-color:var(--green-300); }
+.po-top { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:8px; font-size:17px; }
+.po-top span { flex:none; font:800 19px/1.2 'Sora','Inter',sans-serif; color:var(--blue-d); }
+.po-card.paid .po-top span { color:var(--green-700); }
+.po-card p, .po-go p { margin:12px 0 0; font-size:15px; line-height:1.45; color:var(--ink-2); }
+.po-card .btn-block { margin-top:14px; }
+.po-btns { display:flex; flex-wrap:wrap; gap:10px; margin-top:12px; }
+.po-btns .btn { flex:1 1 auto; }
+.po-go { margin-bottom:14px; }
+.po-num { font-size:20px; letter-spacing:.04em; font-variant-numeric:tabular-nums; }
+.err-text { min-height:22px; margin:8px 0; font-size:15px; font-weight:600; color:#B42318; }

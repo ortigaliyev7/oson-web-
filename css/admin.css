@@ -463,3 +463,26 @@ button.kv.ok b{color:var(--green-600)}
 
 .adm-robot{height:44px;font-size:14px}.adm-robot b{font-weight:600}
 .mg-old{margin-top:14px}.mg-old .mg-list{margin-top:12px}
+
+/* ── Bonusni kartaga to'lash va AI savollari ── */
+.po-row{padding:14px 0;border-bottom:1px solid var(--line)}
+.po-row:last-of-type{border-bottom:none}
+.po-row-top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:16px}
+.po-sum{flex:none;font-weight:800;color:var(--green-700)}
+.po-due{margin:4px 0 8px;font-size:14px;color:var(--ink-2)}
+.po-row.late .po-due b,.po-bad{color:#B42318}
+.po-act,.bur-act{display:flex;flex-wrap:wrap;gap:8px}
+.po-act{margin-top:10px}
+.po-set{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:14px}
+.po-file{display:block;margin:14px 0 4px;padding:18px;border:2px dashed var(--line-2);border-radius:14px;text-align:center;font-size:15px;font-weight:600;color:var(--green-700);cursor:pointer;overflow-wrap:anywhere}
+.po-file input{position:absolute;opacity:0;width:1px;height:1px}
+.po-file:focus-within{outline:3px solid var(--green-300)}
+.po-file svg{width:20px;height:20px;vertical-align:-4px}
+.aq-h{margin:18px 0 4px;font-size:15px}
+.aq-row{padding:12px 0;border-bottom:1px solid var(--line)}
+.aq-row b{display:block;font-size:15px;overflow-wrap:anywhere}
+.aq-row span{display:block;margin-top:3px;font-size:14px;color:var(--ink-2);overflow-wrap:anywhere}
+.aq-row em{font-style:normal;font-weight:700;color:#92400E}
+.aq-check{display:flex;align-items:center;gap:10px;min-height:40px;font-size:15px}
+.aq-check input{width:20px;height:20px}
+@media(max-width:600px){.bonus-user-row{flex-wrap:wrap}.bur-act{width:100%}}

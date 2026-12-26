@@ -7,6 +7,9 @@
    • AI (o'z serverimizdagi bepul qoidalar) — erkin gapni tushunib, amallar qaytaradi. Har bir amal shu
      yerda tekshirib qo'llanadi; arizani faqat mijozning o'zi "Yuborish"ni bosib yuboradi.
 
+   Kirmagan mehmon ham gaplashadi va arizani to'ldiradi; kirish faqat yuborish, ariza holati,
+   polislar va bonus uchun kerak. Bilmagan savolini operatorga (odamga) yuboradi.
+
    Pasport, JSHSHIR, davlat raqami, polis raqami serverga yozishmada ketmaydi: [PASPORT_1] kabi
    belgiga almashtiriladi, qiymati shu telefonda qoladi.
    ============================================================ */
@@ -20,27 +23,44 @@ const AI_CODES = [ // tartib muhim: uzunroq/aniqroq naqsh oldin
 ];
 const AI_FIELD_KIND = { passport: 'PASPORT', jshshir: 'JSHSHIR', plate: 'MASHINA', policy: 'HUJJAT', tex: 'HUJJAT', stir: 'RAQAM' };
 
+const AI_SHOW = ['status', 'policies', 'pay', 'bonus', 'payout', 'login', 'human', 'offer_human'];
+// Operator yuzi (chizma)
+function opFace() {
+  return `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M9 25v-3a15 15 0 0 1 30 0v3" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><rect x="5" y="23" width="7" height="12" rx="3.5" fill="currentColor"/><rect x="36" y="23" width="7" height="12" rx="3.5" fill="currentColor"/><rect x="13" y="16" width="22" height="22" rx="9" fill="#fff"/><circle cx="20" cy="26" r="2.2" fill="#3B2597"/><circle cx="28" cy="26" r="2.2" fill="#3B2597"/><path d="M20 31.5c1.2 1.4 2.5 2 4 2s2.800-.6 4-2" fill="none" stroke="#3B2597" stroke-width="2" stroke-linecap="round"/><path d="M39.500 35c0 5-4 7.500-10 7.500" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round"/><circle cx="28" cy="42.500" r="2.500" fill="currentColor"/></svg>`;
+}
+
 Object.assign(App, {
-  openAI() {
-    if (!this.isAuthed()) {
-      try { sessionStorage.setItem('oson_intent', 'ai'); } catch (e) {}
-      return this.go('/login');
-    }
+  // text — bosh sahifadagi oynada yozilgan savol: sahifa ochilgach o'zi yuboriladi
+  openAI(text) {
+    this._aiFirst = String(text || '').trim();
+    closeModal();
+    if (document.getElementById('aiMsgs')) return this.aiFirst();
     this.go('/ai');
   },
-  aiCard() {
-    return `<button class="line-card ai-card" onclick="App.openAI()">
-      <span class="lc-ic">${I.sparkle}</span>
-      <span class="lc-t"><b>${tt("O'zingiz yoza olmaysizmi?")}</b><i>${tt("AI operator siz bilan gaplashib, to'ldirib beradi")}</i></span>${I.arrowRight}
-    </button>`;
+  // Kirish sahifasi, bosh sahifa va kirgandan keyingi sahifadagi oyna
+  aiBox() {
+    const ask = this.isAuthed() ? ['Arizam qayerda?', 'Narxi qancha?', 'Bonusni qanday olaman?'] : ['Narxi qancha?', 'Qanday hujjatlar kerak?', 'Bu xavfsizmi?'];
+    return `<section class="op-box">
+      <div class="op-head"><span class="op-face">${opFace()}</span>
+        <span class="op-t"><b>${tt('AI operator')}</b><i>${tt('Kecha-kunduz javob beradi, bepul')}</i></span></div>
+      <p>${tt("Savolingizni yozing yoki sug'urtani men bilan oling: rasm yuborasiz, qolganini o'zim to'ldiraman.")}</p>
+      <form class="op-ask" onsubmit="event.preventDefault();App.openAI(this.q.value)">
+        <input name="q" maxlength="600" autocomplete="off" enterkeyhint="send" placeholder="${tt('Savolingizni yozing...')}" aria-label="${tt('Savolingizni yozing...')}">
+        <button aria-label="${tt('Yuborish')}">${I.send}</button>
+      </form>
+      <div class="op-chips"><button type="button" class="main" onclick="App.openAI()">${tt("Sug'urta olish")}</button>${ask.map(t => `<button type="button" onclick="App.openAI(this.textContent)">${tt(t)}</button>`).join('')}</div>
+    </section>`;
   },
 
   // ---------- SAHIFA ----------
   viewAI() {
-    const who = this.user && this.user.phone;
-    if (!this._ai || this._ai.who !== who) this._ai = { who, msgs: [], codes: {}, n: 0, on: false, blocked: 0, busy: false, asked: '' };
+    const who = (this.user && this.user.phone) || '';
+    // Mehmon kirgach suhbati va to'ldirgani davom etadi; boshqa odam kirsa yangi suhbat
+    if (this._ai && !this._ai.who && who) { this._ai.who = who; this._ai.on = false; }
+    if (!this._ai || this._ai.who !== who) this._ai = { who, msgs: [], codes: {}, n: 0, on: false, blocked: 0, busy: false, asked: '', last: '' };
+    if (!who && this.draft && this.draft._ownerPhone) this.draft = null; // shu telefondan avval kirgan odamning qoralamasi mehmonga ko'rinmaydi
     document.body.className = 'no-scroll';
-    this.root.innerHTML = this.topbar('AI operator', '/dashboard') + `
+    this.root.innerHTML = this.topbar('AI operator', who ? '/dashboard' : '/') + `
       <div class="chat-shell ai-shell">
         <div class="ai-note" id="aiNote" hidden></div>
         <div class="chat-messages" id="aiMsgs" role="log" aria-live="polite"></div>
@@ -51,11 +71,54 @@ Object.assign(App, {
         </form>
       </div>`;
     const S = this._ai;
-    if (!S.msgs.length) this.aiSay(tt("Assalomu alaykum! Men AI operatorman. Savollarimga javob bering, rasmlarni yuboring — arizani o'zim to'ldiraman.") + ' ' + tt("Hujjatlaringiz bizda saqlanmaydi. Polis tayyor bo'lgach, 1–2 kunda o'chiramiz."));
+    const fresh = !S.msgs.length;
+    if (fresh) this.aiSay(tt("Assalomu alaykum! Men AI operatorman. Savolingizga javob beraman, sug'urtani ham o'zim rasmiylashtiraman: siz rasm yuborasiz, qolganini men to'ldiraman.") + ' ' + tt("Hujjatlaringiz bizda saqlanmaydi. Polis tayyor bo'lgach, 1–2 kunda o'chiramiz."));
     S.asked = '';
+    if (this._aiFirst && !this.draft) { S.ask = this.aiAsk(); S.asked = S.ask.id; this.aiPaint(); } else this.aiStep();
+    this.aiState().then(() => { if (this._aiFirst) this.aiFirst(); else if (fresh) this.aiHello(); });
+  },
+  aiFirst() {
+    const t = this._aiFirst;
+    this._aiFirst = '';
+    if (t) this.aiSend(t);
+  },
+  // Kirgan mijozga birinchi gap: kutib turgan ish bo'lsa, o'zi aytadi
+  async aiHello() {
+    const S = this._ai;
+    if (!this.isAuthed() || this.draft) return;
+    const list = await this.aiMine();
+    if (!list || this._ai !== S || this.draft || S.msgs.length > 2 || S.busy) return;
+    const wait = list.find(a => this.aiWaits(a));
+    const old = !wait && savedPolicies(list).find(a => { const n = daysLeft(policyExpiry(a)); return n >= 0 && n < EARLY_DAYS; });
+    if (wait) this.aiSay(this.aiAppText(wait), { acts: [['Arizani ochish', `App.go('/status/${wait.id}')`]] });
+    else if (old) this.aiSay(`${fmtPlate(old.tex_plate)}: ${tt('polisingiz tugashiga qolgan kun')} — ${daysLeft(policyExpiry(old))}. ${tt('Hujjatsiz yangilab beraman.')}`, { acts: [['Polisni yangilash', `App.aiRenew('${old.id}')`]] });
+    else return;
     this.aiPaint();
+  },
+  async aiMine() {
+    try {
+      const r = await ClientAPI.myApps(this.user.phone);
+      this._mine = ((r && r.items) || (Array.isArray(r) ? r : [])).slice().sort((a, b) => (+b.createdAt || 0) - (+a.createdAt || 0));
+      return this._mine;
+    } catch (e) { return null; }
+  },
+  aiRenew(id) {
+    this.begin('renew', true, (this._mine || []).find(x => x.id === id));
+    this._ai.asked = '';
     this.aiStep();
-    this.aiState();
+  },
+  // Mijozdan javob yoki to'lov kutilayotgan ariza
+  aiWaits(a) {
+    return { price: 'Narxni tasdiqlashingiz kerak.', owner: 'Mashina egasining pasporti kerak.', benefit: "Imtiyoz bo'yicha guvohnoma rasmi kerak.",
+      info: "Hujjat yetishmayapti, arizani ochib ko'ring.", pay: "Polis yozildi, to'lovingiz kutilmoqda." }[a.wait] || '';
+  },
+  aiAppText(a) {
+    const name = a.tex_plate ? fmtPlate(a.tex_plate) : String(a.app_number || tt('Arizangiz')), exp = policyExpiry(a);
+    const text = this.aiWaits(a) ? tt(this.aiWaits(a))
+      : a.status === 'rejected' ? tt('ariza rad etilgan. Sababi ariza ichida yozilgan.')
+      : DONE_STATUSES.includes(a.status) ? `${tt('polis tayyor')}${exp ? `, ${fmtDay(exp)} ${tt('gacha')}` : ''}.`
+      : tt("polisingiz yozilmoqda. Tayyor bo'lsa, o'zimiz xabar beramiz.");
+    return `${name}: ${text}`;
   },
   async aiState() {
     const S = this._ai;
@@ -80,7 +143,8 @@ Object.assign(App, {
     const box = document.getElementById('aiMsgs');
     if (!box) return;
     const S = this._ai;
-    box.innerHTML = S.msgs.map(m => `<div class="chat-bubble ${m.me ? 'mine' : 'them'}" ${m.me ? 'data-raw' : ''}>${m.img ? `<img src="${m.img}" alt="">` : ''}${esc(m.text)}</div>`).join('')
+    box.innerHTML = S.msgs.map(m => `<div class="chat-bubble ${m.me ? 'mine' : 'them'}" ${m.me ? 'data-raw' : ''}>${m.img ? `<img src="${m.img}" alt="">` : ''}${esc(m.text)}</div>`
+        + (m.acts ? `<div class="ai-acts">${m.acts.map(([lab, act]) => /^(tel:|https:)/.test(act) ? `<a href="${esc(act)}" ${/^tel/.test(act) ? '' : 'target="_blank" rel="noopener"'}>${tt(lab)}</a>` : `<button onclick="${act}">${tt(lab)}</button>`).join('')}</div>` : '')).join('')
       + (S.busy ? `<div class="chat-bubble them ai-dots" aria-label="${tt('Javob yozilmoqda')}"><i></i><i></i><i></i></div>` : '')
       + `<div id="aiAsk">${S.busy ? '' : (S.ask && S.ask.html) || ''}</div>`;
     this.aiChips();
@@ -96,7 +160,8 @@ Object.assign(App, {
     if (a.field === 'policy') list.push('Polis raqami qayerda?');
     if (a.field === 'tex') list.push('Texpasport raqami qayerda?');
     if (/duration|cover|summary/.test(id)) list.push("Cheklovli va cheklovsiz farqi nima?");
-    list.push('Narxi qancha?', "To'lov qanday qilinadi?", 'Qanday hujjatlar kerak?', 'Qachon tayyor bo\'ladi?', 'Bu xavfsizmi?', 'Hujjatlarim saqlanadimi?', 'Operator kerak');
+    if (this.isAuthed()) list.push('Arizam qayerda?');
+    list.push('Narxi qancha?', "To'lov qanday qilinadi?", 'Qanday hujjatlar kerak?', 'Qachon tayyor bo\'ladi?', 'Bu xavfsizmi?', 'Bonusni qanday olaman?', "Avariya bo'lsa nima qilaman?", 'Hujjatlarim saqlanadimi?', 'Operator kerak');
     box.hidden = !this.aiFree();
     const key = list.join('|') + getLang();
     if (box.dataset.key === key) return;
@@ -207,8 +272,9 @@ Object.assign(App, {
         ${row("To'lov", fmtSom(Math.max(0, d.price - (d.bonus_used || 0))))}
         <p>${tt("Hozir to'lamaysiz. Polis yozilgach to'lov tugmalari chiqadi")}</p>
         ${payBrands()}
-        <button class="btn btn-primary btn-block btn-lg" id="submitBtn" onclick="App.aiSubmit()">${tt('Arizani yuborish')}</button>
-        <button class="flow-alt" onclick="App.go('/new/confirm')">${I.edit} ${tt("O'zim o'zgartiraman")}</button>
+        ${this.isAuthed() ? '' : `<p>${tt("Yuborish uchun Telegram orqali bitta tugma bilan kirasiz. To'ldirganlaringiz saqlanib turadi.")}</p>`}
+        <button class="btn btn-primary btn-block btn-lg" id="submitBtn" onclick="App.aiSubmit()">${tt(this.isAuthed() ? 'Arizani yuborish' : 'Kirish va yuborish')}</button>
+        ${this.isAuthed() ? `<button class="flow-alt" onclick="App.go('/new/confirm')">${I.edit} ${tt("O'zim o'zgartiraman")}</button>` : ''}
       </div>` };
   },
   // Savol o'zgargan bo'lsa yozadi, keyin oynani yangilaydi
@@ -224,7 +290,13 @@ Object.assign(App, {
     if (this._ai.busy) return;
     const bad = this.flowSteps().map(s => this.stepProblem(s)).find(Boolean);
     if (bad) return toast(bad, 'err');
+    if (!this.isAuthed()) return this.aiLogin();
     this.submitApplication().then(() => { if (!this.draft) this._ai = null; });
+  },
+
+  aiLogin() {
+    try { sessionStorage.setItem('oson_intent', 'ai'); } catch (e) {}
+    this.go('/login');
   },
 
   // ---------- TUGMALAR ----------
@@ -270,8 +342,7 @@ Object.assign(App, {
       return '';
     }
     if (a.type === 'restart') { this.clearDraft(); this._prefillOffer = null; this._ai.asked = ''; return ''; }
-    if (a.type === 'open_form') { setTimeout(() => this.go(this.draft ? '/new/confirm' : '/dashboard'), 1500); return ''; }
-    if (a.type === 'human') { setTimeout(() => this.openSupport(), 600); return ''; }
+    if (a.type === 'open_form') { setTimeout(() => this.go(this.draft ? '/new/confirm' : this.isAuthed() ? '/dashboard' : '/'), 1500); return ''; }
     if (a.type === 'show_summary') { if (d) { d._drvDone = true; this._ai.asked = ''; } return ''; }
     if (!d) return a.type === 'set' ? tt('Avval tanlang: eski polisni yangilaymizmi yoki yangi polis olamizmi?') : '';
     if (a.type === 'change_drivers') { if (this.isRenew()) { d.changeDrivers = true; d._drvDone = false; } return ''; }
@@ -351,6 +422,51 @@ Object.assign(App, {
     return '';
   },
 
+  // ---------- KO'RSATIB BERADIGAN AMALLAR ----------
+  // Javob ostidagi tugmalar: ariza holati, polis, to'lov, bonus, jonli operator
+  tgLink() { return (this.appSettings && this.appSettings.contact_admin_tg_url) || BOT_LINK; },
+  async aiShow(a, r) {
+    const login = (why) => this.aiSay(tt(why), { acts: [['Telegram orqali kirish', 'App.aiLogin()']] });
+    const people = [["Qo'ng'iroq qilish", 'tel:+998907772477'], ['Telegramda yozish', this.tgLink()]];
+    if (a.type === 'human') {
+      this.aiSay(tt('Operator: +998 90 777 24 77'), { acts: this.isAuthed() ? [...people, ['Savolimni yozib qoldiraman', 'App.aiToHuman()']] : people });
+    } else if (a.type === 'offer_human') {
+      this._ai.msgs[this._ai.msgs.length - 1].acts = this.isAuthed() && r.qid ? [['Operatorga yuborish', `App.aiHuman('${esc(r.qid)}')`]] : people;
+    } else if (a.type === 'login') {
+      if (!this.isAuthed()) login('Kirish tugmasi shu yerda:');
+    } else if (!this.isAuthed()) {
+      login(a.type === 'bonus' || a.type === 'payout' ? "Bonusingizni ko'rish uchun kiring." : "Arizangizni ko'rish uchun kiring.");
+    } else if (a.type === 'bonus' || a.type === 'payout') {
+      const ub = await ClientAPI.refUser(this.user.phone).catch(() => null);
+      this.aiSay(ub ? `${tt('Bonus balansingiz')}: ${fmtSom(ub.balance)}` : tt("Balansingiz bonus bo'limida."), { acts: [["Bonus bo'limi", "App.go('/bonus')"]] });
+    } else {
+      const list = await this.aiMine();
+      if (!list) return this.aiSay(tt("Hozir ko'ra olmadim, birozdan keyin so'rang."));
+      const ready = list.filter(x => ['policy_ready', 'completed'].includes(x.status));
+      const show = a.type === 'policies' ? ready : a.type === 'pay' ? list.filter(x => x.wait === 'pay') : list.filter(x => !DONE_STATUSES.includes(x.status)).concat(list.filter(x => DONE_STATUSES.includes(x.status)).slice(0, 1));
+      if (!show.length) { if (a.type !== 'pay') this.aiSay(tt(a.type === 'policies' ? "Sizda hali tayyor polis yo'q." : "Sizda hali ariza yo'q.")); return; }
+      show.slice(0, 3).forEach(x => this.aiSay(this.aiAppText(x), { acts: [[a.type === 'policies' ? 'Polisni ochish' : 'Arizani ochish', `App.go('/status/${esc(x.id)}')`]] }));
+    }
+  },
+  aiToHuman() {
+    this._ai.toHuman = true;
+    this.aiSay(tt("Savolingizni bitta xabarda yozing, operatorga yetkazaman. Javobi shu ilovaga va Telegramga keladi."));
+    this.aiPaint();
+    const inp = document.getElementById('aiInp');
+    if (inp) inp.focus();
+  },
+  async aiHuman(qid, text) {
+    const S = this._ai;
+    if (S.busy) return;
+    S.busy = true; this.aiPaint();
+    let ok = false, msg = '';
+    try { await ClientAPI.aiHuman({ qid: qid || '', text: text || '' }); ok = true; } catch (e) { msg = e.message; }
+    S.busy = false;
+    if (ok) S.msgs.forEach(m => { if (m.acts && m.acts.some(([, x]) => x === `App.aiHuman('${qid}')`)) delete m.acts; });
+    this.aiSay(ok ? tt("Operatorga yubordim. Javobi shu ilovaga va Telegramga keladi.") : tt(msg));
+    this.aiPaint();
+  },
+
   // ---------- YOZISHMA ----------
   aiMask(text) {
     const S = this._ai, found = [];
@@ -375,6 +491,7 @@ Object.assign(App, {
     const m = this.aiMask(text);
     const history = S.msgs.slice(-10).filter(x => x.text).map(x => ({ me: !!x.me, text: x.me ? x.masked || this.aiHide(x.text) : this.aiHide(x.text) }));
     this.aiSay(text, { me: true, masked: m.text });
+    if (S.toHuman && !ready) { S.toHuman = false; return this.aiHuman('', text); }
     const ask = S.ask || {};
     const rest = m.text.replace(/\[[A-Z]+_\d+\]/g, '').replace(/[\s.,;:№#-]/g, '');
 
@@ -401,7 +518,7 @@ Object.assign(App, {
     }
     // 3) AI
     if (!this.aiFree()) {
-      this.aiSay(tt("Buni hozir tushuna olmadim. Pastdagi tugmadan foydalaning yoki operatorga yozing."));
+      this.aiSay(tt("Buni hozir tushuna olmadim. Pastdagi tugmadan foydalaning yoki operatorga yozing."), { acts: [["Qo'ng'iroq qilish", 'tel:+998907772477'], ['Telegramda yozish', this.tgLink()]] });
       return this.aiPaint();
     }
     S.busy = true; this.aiPaint();
@@ -414,9 +531,9 @@ Object.assign(App, {
       else if (c === 'off') S.on = false;
       fail = c === 'limit' ? e.message : c === 'blocked' ? '' : tt("Hozir javob bera olmadim. Pastdagi tugma bilan davom etamiz.");
     }
-    S.busy = false;
     if (this._ai !== S) return;
     if (r) {
+      if (r.id) S.last = r.id;
       const cyr = r.lang === 'uz_cyr', say = (t) => this.aiSay(cyr ? toCyr(t) : t);
       if (r.reply) say(r.reply);
       if (r.topic === 'offtopic') {
@@ -425,8 +542,11 @@ Object.assign(App, {
       } else if (this.draft === draft) {
         const errs = [...new Set((r.actions || []).map(a => this.aiDo(a)).filter(Boolean))];
         errs.forEach(say);
+        for (const a of (r.actions || []).filter(x => AI_SHOW.includes(x.type))) await this.aiShow(a, r);
       }
     } else if (fail) this.aiSay(fail);
+    S.busy = false;
+    if (this._ai !== S) return;
     this.aiBar();
     this.aiStep();
   },
@@ -434,7 +554,8 @@ Object.assign(App, {
   // AI'ga ketadigan holat: shaxsiy raqamlarsiz, faqat "bor / yo'q"
   aiInfo() {
     const d = this.draft, a = this._ai.ask || {};
-    if (!d || !d.app_type) return { asking: a.text || '', price: `yengil, 1 yil cheklovli — ${getPrice('yengil', "Farg'ona", '1 yil cheklovli')} so'm`, other_price: `1 yil cheklovsiz — ${getPrice('yengil', "Farg'ona", '1 yil cheklovsiz')} so'm` };
+    const last = this._ai.last || '';
+    if (!d || !d.app_type) return { last, asking: a.text || '', price: `yengil, 1 yil cheklovli — ${getPrice('yengil', "Farg'ona", '1 yil cheklovli')} so'm`, other_price: `1 yil cheklovsiz — ${getPrice('yengil', "Farg'ona", '1 yil cheklovsiz')} so'm` };
     const renew = this.isRenew(), t = d.tex || {}, op = d.oldPolicy || {}, has = [];
     const add = (c, n) => { if (c) has.push(n); };
     add(d.oldPolicyData, 'eski polis rasmi'); add(renew && parsePolicyInput(op.num), 'eski polis raqami'); add(parsePlateInput(this.plate()), 'mashina raqami');
@@ -445,7 +566,7 @@ Object.assign(App, {
     const alt = d.duration && (/cheklovsiz/.test(d.duration) ? d.duration.replace('cheklovsiz', 'cheklovli') : d.duration.replace('cheklovli', 'cheklovsiz'));
     const veh = d.vehicle || 'yengil';
     return {
-      type: renew ? 'eski polisni yangilash' : 'yangi polis', asking: this.aiHide(a.text), filled: has.join(', '), region: d.region || '', vehicle: d.vehicle || 'aniqlanmagan',
+      last, type: renew ? 'eski polisni yangilash' : 'yangi polis', asking: this.aiHide(a.text), filled: has.join(', '), region: d.region || '', vehicle: d.vehicle || 'aniqlanmagan',
       duration: d.duration || 'tanlanmagan', price: `${getPrice(veh, d.region, d.duration || '1 yil cheklovli')} so'm (${d.duration || '1 yil cheklovli'})`,
       other_price: `${getPrice(veh, d.region, alt || '1 yil cheklovsiz')} so'm (${alt || '1 yil cheklovsiz'})`,
       drivers: this.isUnlimited() ? 'kerak emas' : renew && !this.newDrivers() ? 'eski polisdagidek' : String(this.allDrivers().length),
