@@ -581,6 +581,7 @@ const UZ_RU = {
   "Eski polisni suratga oling. Hammasi ko'rinsin, yozuvi tiniq bo'lsin.": "Сфотографируйте старый полис целиком, чтобы текст был чётким.",
   "Polis raqamini yozib yuboring. U QR-kod tagida bo'ladi, masalan: EMIL 1234567": "Напишите номер полиса. Он под QR-кодом, например: EMIL 1234567",
   "Mashina raqamini yozing, masalan: 40A123BC": "Напишите номер машины, например: 40A123BC",
+  "G va H harflari o'xshash. Guvohnomaga qarab, harflarni tekshiring": "Буквы G и H похожи. Сверьте буквы с техпаспортом",
   "Tugashiga 30 kundan kam qolganda yangilaymiz.": "Продлеваем, когда остаётся меньше 30 дней.",
   "Sana noto'g'ri — qayta suratga olaman": "Дата неверна — сниму заново",
   "Texpasportning old tomonini suratga oling.": "Сфотографируйте лицевую сторону техпаспорта.",
