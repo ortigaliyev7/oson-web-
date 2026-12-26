@@ -511,7 +511,7 @@ Object.assign(App, {
       <div class="q-lab">${tt('Qancha muddatga?')}</div>
       ${seg('term', [['1 yil', '1 yil'], ['6 oy', '6 oy'], ['20 kun', '20 kun']], term)}
       <div class="q-lab">${tt('Mashina turi')}</div>
-      ${seg('veh', [['yengil', 'Yengil', '', I.car], ['yuk', 'Yuk', '', I.truck]], d.vehicle)}
+      ${seg('veh', [['yengil', 'Yengil', '', I.car], ['yuk', 'Yuk', '', I.truck], ['avtobus', 'Avtobus', '', I.bus]], d.vehicle)}
       <div class="price-box"><span>${tt('Davlat narxi')}</span><b>${fmtSom(getPrice(d.vehicle, d.region, d.duration))}</b></div>` + this.nextBtn('duration');
   },
   pickPlan(name, v) {
@@ -701,7 +701,7 @@ Object.assign(App, {
       <div class="summary-card">
         <div class="sum-plate">${plateTag(this.plate())}<span>${esc(tt(d.region))}</span></div>
         ${renew ? row('Eski polis', esc((d.oldPolicy || {}).num || ''), 'oldpolicy') : ''}
-        ${row('Mashina turi', tt(d.vehicle === 'yuk' ? 'Yuk' : 'Yengil'), 'duration')}
+        ${row('Mashina turi', tt(vehShort(d.vehicle)), 'duration')}
         ${row('Muddat', tt(d.duration.replace(/ \S+$/, '')), 'duration')}
         ${row('Kim haydaydi?', esc(who), this.isUnlimited() ? '' : 'drivers')}
         ${d.bonus_used ? row('Bonus chegirma', `−${fmtSom(d.bonus_used)}`) : ''}

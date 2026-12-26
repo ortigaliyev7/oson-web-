@@ -111,8 +111,9 @@ function regionFromPlate(plate) {
 
 // === AVTOMOBIL TURLARI ===
 const VEHICLES = [
-  { id: 'yengil', name: 'Yengil avtomobil', desc: 'Sedan, hatchback, universal, SUV' },
-  { id: 'yuk',    name: 'Yuk avtomobili',   desc: 'Yuk mashinalari va tijorat transporti' },
+  { id: 'yengil',  name: 'Yengil avtomobil', short: 'Yengil', desc: 'Sedan, hatchback, universal, SUV' },
+  { id: 'yuk',     name: 'Yuk avtomobili',   short: 'Yuk', desc: 'Yuk mashinalari va tijorat transporti' },
+  { id: 'avtobus', name: 'Avtobus yoki mikroavtobus', short: 'Avtobus', desc: "Yo'lovchi tashishga mo'ljallangan" },
 ];
 
 // === MUDDATLAR ===
@@ -128,12 +129,16 @@ const DURATIONS = [
 // === NARXLAR (so'm) ===
 const PRICES = {
   yengil: {
-    tsh: { '1 yil cheklovli':192000,'1 yil cheklovsiz':384000,'6 oy cheklovli':134400,'6 oy cheklovsiz':268800,'20 kun cheklovli':38400,'20 kun cheklovsiz':76800 },
-    bsh: { '1 yil cheklovli':160000,'1 yil cheklovsiz':320000,'6 oy cheklovli':112000,'6 oy cheklovsiz':224000,'20 kun cheklovli':32000,'20 kun cheklovsiz':64000 },
+    tsh: { '1 yil cheklovli':192000,'1 yil cheklovsiz':384000,'6 oy cheklovli':134400,'6 oy cheklovsiz':268800,'20 kun cheklovli':76800,'20 kun cheklovsiz':153600 },
+    bsh: { '1 yil cheklovli':160000,'1 yil cheklovsiz':320000,'6 oy cheklovli':112000,'6 oy cheklovsiz':224000,'20 kun cheklovli':64000,'20 kun cheklovsiz':128000 },
   },
   yuk: {
-    tsh: { '1 yil cheklovli':336000,'1 yil cheklovsiz':672000,'6 oy cheklovli':235200,'6 oy cheklovsiz':470400,'20 kun cheklovli':67200,'20 kun cheklovsiz':134400 },
-    bsh: { '1 yil cheklovli':280000,'1 yil cheklovsiz':560000,'6 oy cheklovli':196000,'6 oy cheklovsiz':392000,'20 kun cheklovli':56000,'20 kun cheklovsiz':112000 },
+    tsh: { '1 yil cheklovli':336000,'1 yil cheklovsiz':672000,'6 oy cheklovli':235200,'6 oy cheklovsiz':470400,'20 kun cheklovli':134400,'20 kun cheklovsiz':268800 },
+    bsh: { '1 yil cheklovli':280000,'1 yil cheklovsiz':560000,'6 oy cheklovli':196000,'6 oy cheklovsiz':392000,'20 kun cheklovli':112000,'20 kun cheklovsiz':224000 },
+  },
+  avtobus: {
+    tsh: { '1 yil cheklovli':384000,'1 yil cheklovsiz':768000,'6 oy cheklovli':268800,'6 oy cheklovsiz':537600,'20 kun cheklovli':153600,'20 kun cheklovsiz':307200 },
+    bsh: { '1 yil cheklovli':320000,'1 yil cheklovsiz':640000,'6 oy cheklovli':224000,'6 oy cheklovsiz':448000,'20 kun cheklovli':128000,'20 kun cheklovsiz':256000 },
   },
 };
 

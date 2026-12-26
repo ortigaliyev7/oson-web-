@@ -111,6 +111,12 @@ const ClientAPI = {
   refEstimate: (region, vehicle, price, via, duration) => req(`/referral/estimate?region=${encodeURIComponent(region||'')}&vehicle=${encodeURIComponent(vehicle||'')}&price=${encodeURIComponent(price||0)}&via=${encodeURIComponent(via||'link')}&duration=${encodeURIComponent(duration||'')}`),
   refUser:     (phone) => req(`/referral/user/${encodeURIComponent(phone)}`, { token: clientToken() }),
 
+  // Mashinalarim: muddatlar, yangilash
+  cars:      () => req('/garage', { token: clientToken() }),
+  saveCar:   (plate, body) => req(`/garage/${encodeURIComponent(plate)}`, { method:'PUT', body, token: clientToken() }),
+  removeCar: (plate) => req(`/garage/${encodeURIComponent(plate)}`, { method:'DELETE', token: clientToken() }),
+  renewCars: (plates) => req('/garage/renew', { method:'POST', body:{ plates }, token: clientToken(), timeout: 60000 }),
+
   // Bonusni kartaga olish
   payoutRequest: (card, holder, sure) => req('/referral/payout', { method:'POST', body:{ card, holder, sure }, token: clientToken() }),
   payoutCancel:  () => req('/referral/payout', { method:'DELETE', token: clientToken() }),

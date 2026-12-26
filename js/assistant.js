@@ -24,7 +24,9 @@ const AI_CODES = [ // tartib muhim: uzunroq/aniqroq naqsh oldin
 ];
 const AI_FIELD_KIND = { passport: 'PASPORT', jshshir: 'JSHSHIR', birth: 'SANA', plate: 'MASHINA', policy: 'HUJJAT', tex: 'HUJJAT', stir: 'RAQAM' };
 
-const AI_SHOW = ['status', 'policies', 'pay', 'bonus', 'payout', 'login', 'human', 'offer_human'];
+const AI_SHOW = ['status', 'policies', 'pay', 'bonus', 'payout', 'login', 'human', 'offer_human', 'garage', 'accident', 'other'];
+// Javob ostida tegishli sahifani ochadigan tugma
+const AI_PAGES = { garage: ['Mashinalarim', '/cars'], accident: ['Avariya yordami', '/accident'], other: ["Boshqa sug'urtalar", '/other'] };
 // Operator yuzi (chizma)
 function opFace() {
   return `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M9 25v-3a15 15 0 0 1 30 0v3" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><rect x="5" y="23" width="7" height="12" rx="3.5" fill="currentColor"/><rect x="36" y="23" width="7" height="12" rx="3.5" fill="currentColor"/><rect x="13" y="16" width="22" height="22" rx="9" fill="#fff"/><circle cx="20" cy="26" r="2.2" fill="#3B2597"/><circle cx="28" cy="26" r="2.2" fill="#3B2597"/><path d="M20 31.5c1.2 1.4 2.5 2 4 2s2.800-.6 4-2" fill="none" stroke="#3B2597" stroke-width="2" stroke-linecap="round"/><path d="M39.500 35c0 5-4 7.500-10 7.500" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round"/><circle cx="28" cy="42.500" r="2.500" fill="currentColor"/></svg>`;
@@ -212,7 +214,7 @@ Object.assign(App, {
       if (this.regionClosed()) return closed();
       if (!TEX_RE.test(cleanCode(t.seria))) return type('tex', tt('Texpasport raqamini yozing: 3 ta harf va raqamlar, masalan: AAF1234567'), 'texback');
     }
-    if (!d.vehicle) return { id: 'vehicle', text: tt('Mashina yengilmi yoki yuk mashinasimi?'), html: pick('vehicle', [['Yengil', 'yengil'], ['Yuk', 'yuk']]) };
+    if (!d.vehicle) return { id: 'vehicle', text: tt('Mashinangiz qaysi turda?'), html: pick('vehicle', [['Yengil', 'yengil'], ['Yuk', 'yuk'], ['Avtobus yoki mikroavtobus', 'avtobus']]) };
     if (!d.duration) {
       const p = (c) => fmtSom(getPrice(d.vehicle, d.region, '1 yil ' + c));
       return { id: 'coverage', text: `${tt('Mashinani kim haydaydi?')} ${tt("Aniq odamlar bo'lsa")} — ${p('cheklovli')}, ${tt("istalgan odam bo'lsa")} — ${p('cheklovsiz')} (${tt('1 yil')}).`,
@@ -269,7 +271,7 @@ Object.assign(App, {
         ${renew ? row('Eski polis', raw((d.oldPolicy || {}).num || '')) : row('Texpasport', raw(cleanCode((d.tex || {}).seria)))}
         ${renew ? '' : this.seriaInfo()}
         ${renew ? '' : this.isCompany() ? row('STIR', raw((d.tex || {}).stir)) : row('Egasi', raw(cleanCode((d.owner || {}).seria) || cleanCode((d.owner || {}).jshshir)))}
-        ${row('Mashina turi', tt(d.vehicle === 'yuk' ? 'Yuk' : 'Yengil'))}
+        ${row('Mashina turi', tt(vehShort(d.vehicle)))}
         ${row('Muddat', tt(d.duration.replace(/ \S+$/, '')))}
         ${row('Kim haydaydi?', who)}
         ${row("To'lov", fmtSom(Math.max(0, d.price - (d.bonus_used || 0))))}
@@ -410,7 +412,7 @@ Object.assign(App, {
         else { if (!/^[A-Z]{2}\d{6,8}$/.test(x)) return tt("Guvohnoma raqamini to'g'ri kiriting, masalan AF1234567"); p.license = x; }
         return '';
       }
-      case 'vehicle': if (['yengil', 'yuk'].includes(v)) { d.vehicle = v; d._vehicleByHand = true; } return '';
+      case 'vehicle': if (PRICES[v]) { d.vehicle = v; d._vehicleByHand = true; } return '';
       case 'coverage': case 'term': {
         const [term, cov] = d.duration ? d.duration.match(/^(.*) (\S+)$/).slice(1) : [d._term || '1 yil', ''];
         if (a.field === 'term') { if (['1 yil', '6 oy', '20 kun'].includes(v)) { d._term = v; if (cov) d.duration = `${v} ${cov}`; } }
@@ -436,6 +438,9 @@ Object.assign(App, {
       this.aiSay(tt('Operator: +998 90 777 24 77'), { acts: this.isAuthed() ? [...people, ['Savolimni yozib qoldiraman', 'App.aiToHuman()']] : people });
     } else if (a.type === 'offer_human') {
       this._ai.msgs[this._ai.msgs.length - 1].acts = this.isAuthed() && r.qid ? [['Operatorga yuborish', `App.aiHuman('${esc(r.qid)}')`]] : people;
+    } else if (AI_PAGES[a.type]) {
+      const [lab, to] = AI_PAGES[a.type], last = this._ai.msgs[this._ai.msgs.length - 1];
+      if (last && !last.me) last.acts = [...(last.acts || []), [lab, `App.go('${to}')`]];
     } else if (a.type === 'login') {
       if (!this.isAuthed()) login('Kirish tugmasi shu yerda:');
     } else if (!this.isAuthed()) {

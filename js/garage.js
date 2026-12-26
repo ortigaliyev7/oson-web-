@@ -1,0 +1,317 @@
+/* ============================================================
+   MASHINALARIM — mashinalar, muhim muddatlar, bir bosishda va avto yangilash
+   AVARIYA YORDAMI — qadamlar, telefonlar, tayyor xabar
+   BOSHQA SUG'URTALAR — so'rov operatorga boradi
+
+   Bu yerda pasport yoki rasm so'ralmaydi: faqat davlat raqami, nomi va sanalar.
+   Ro'yxat telefonda ham saqlanadi, internet bo'lmaganda ham ochiladi.
+   ============================================================ */
+
+const CAR_DATES = [['tex', 'Texpasport', 'doc'], ['inspect', "Texnik ko'rik", 'checkCircle'], ['license', 'Haydovchilik guvohnomasi', 'user'], ['gas', 'Gaz balloni tekshiruvi', 'clock']];
+const CAR_KIND = Object.fromEntries([['policy', "Sug'urta polisi"], ...CAR_DATES]);
+const CARS_KEY = 'oson_cars';
+const INSURER_TEL = '+998712051919';
+const NOTICE_PDF = 'https://myinsurance.uz/files/europrotocol_uz.pdf';
+const OTHER_INS = [
+  { id: 'osgop', ic: 'bus', t: "Yo'lovchi tashish (OSGOP)", x: 'Taksi, avtobus va mikroavtobus egalari uchun', f: [['Mashina raqami', '60A123BC'], ["O'rindiqlar soni", '4']] },
+  { id: 'osgor', ic: 'users', t: 'Ish beruvchi (OSGOR)', x: 'Ishchisi bor tashkilotlar uchun', f: [['Tashkilot STIR raqami', '301234567'], ['Ishchilar soni', '5']] },
+];
+
+const humanDay = (d) => String(d || '').split('-').reverse().join('.');
+const dayTone = (n) => (n < 0 ? 'late' : n <= 7 ? 'late' : n <= 30 ? 'soon' : 'ok');
+const dayText = (n) => (n < 0 ? tt("Muddati o'tgan") : n === 0 ? tt('Bugun tugaydi') : n === 1 ? tt('Ertaga tugaydi') : `${n} ${tt('kun qoldi')}`);
+
+Object.assign(App, {
+  // ---------- RO'YXAT ----------
+  carsLocal() {
+    try { const c = JSON.parse(localStorage.getItem(CARS_KEY)); return c && c.phone === this.user.phone && Array.isArray(c.items) ? c.items : null; } catch { return null; }
+  },
+  async loadCars() {
+    const r = await ClientAPI.cars();
+    this._cars = r.items || [];
+    try { localStorage.setItem(CARS_KEY, JSON.stringify({ phone: this.user.phone, items: this._cars })); } catch { /* xotira to'la */ }
+    return this._cars;
+  },
+  // Avval telefondagi nusxa, keyin yangisi: sahifa darhol ochiladi, internet bo'lmasa ham ko'rinadi
+  async withCars(boxId, draw) {
+    const had = this._cars || this.carsLocal(), here = () => document.getElementById(boxId);
+    if (had) { this._cars = had; draw(had); }
+    try {
+      const fresh = await this.loadCars();
+      if (here()) draw(fresh);
+    } catch (e) {
+      const box = here();
+      if (!box) return;
+      if (had) box.insertAdjacentHTML('afterbegin', `<div class="hint-row warn">${I.warn}<span>${tt("Internet yo'q. Oxirgi saqlangan ma'lumot ko'rsatilmoqda.")}</span></div>`);
+      else box.innerHTML = this.errorBlock(e.message);
+    }
+  },
+
+  viewCars(plate) {
+    document.body.className = '';
+    if (plate) return this.viewCar(plate);
+    this.root.innerHTML = this.topbar('Mashinalarim') + `
+      <div class="app-shell"><div class="wrap app-main app-view"><div id="carsBox">${this.loadingBlock()}</div></div></div>${this.bottomNav('cars')}`;
+    this.withCars('carsBox', (list) => setHTML('carsBox', this.carsHTML(list)));
+  },
+  carsHTML(list) {
+    const add = `<button class="btn btn-ghost btn-block" onclick="App.carForm()">${I.plus} ${tt("Mashina qo'shish")}</button>`;
+    if (!list.length) {
+      return `<div class="empty-block"><div class="eb-ic">${I.car}</div><h3>${tt("Hali mashina yo'q")}</h3>
+        <p>${tt("Mashinangizni qo'shing, polis va hujjat muddatlarini o'zimiz eslatamiz.")}</p></div>${add}`;
+    }
+    const ready = list.filter(c => c.renew && !c.closed);
+    return `${ready.length > 1 ? `<button class="btn btn-primary btn-block car-all" onclick="App.renewSheet()">${I.refresh} ${tt('Hammasini yangilash')} (${ready.length})</button>` : ''}
+      ${list.map(c => this.carCard(c)).join('')}${add}
+      <p class="car-note">${tt("Muddat tugashiga 30, 7 va 1 kun qolganda hamda oxirgi kuni shu yerga va Telegramga xabar yuboramiz.")}</p>`;
+  },
+  carCard(c) {
+    const chips = [c.policy && ['policy', c.policy.days], ...CAR_DATES.map(([k]) => c.dates[k] && [k, c.dates[k].days])].filter(Boolean);
+    return `<div class="car-card" role="button" tabindex="0" onclick="App.go('/cars/${esc(c.plate)}')">
+      <div class="cc-head">${plateTag(c.plate)}<span class="cc-go">${I.arrowRight}</span></div>
+      ${c.model ? `<div class="cc-model" data-raw>${esc(c.model)}</div>` : ''}
+      ${c.open ? `<div class="cc-open">${tt('Ariza')}: ${statusBadge(c.open.status)}</div>` : ''}
+      <div class="cc-chips">${chips.length ? chips.map(([k, n]) => `<span class="cc-chip ${dayTone(n)}"><b>${tt(k === 'policy' ? "Sug'urta polisi" : CAR_KIND[k])}</b>${dayText(n)}</span>`).join('') : `<span class="cc-chip">${tt('Sanalarni kiriting, eslatib turamiz')}</span>`}</div>
+      ${c.renew && !c.closed ? `<button class="btn btn-primary btn-block" onclick="event.stopPropagation();App.renewSheet('${esc(c.plate)}')">${I.refresh} ${tt('Polisni yangilash')}</button>` : ''}
+    </div>`;
+  },
+
+  // ---------- BITTA MASHINA ----------
+  viewCar(plate) {
+    const p = String(plate).toUpperCase().replace(/[^A-Z0-9]/g, '');
+    this.root.innerHTML = this.topbar('', '/cars') + `
+      <div class="app-shell"><div class="wrap app-main app-view"><div id="carBox">${this.loadingBlock()}</div></div></div>${this.bottomNav('cars')}`;
+    this.withCars('carBox', (list) => this.drawCar(list.find(c => c.plate === p)));
+  },
+  drawCar(c) {
+    if (!c) return setHTML('carBox', this.emptyBlock(I.car, tt('Mashina topilmadi'), tt("U ro'yxatdan olib tashlangan bo'lishi mumkin."), tt('Mashinalarim'), "App.go('/cars')"));
+    this._car = c;
+    const p = c.policy, plate = esc(c.plate), buy = !c.open && !c.closed && !(p && p.ours && p.days >= 30);
+    setHTML('carBox', `
+      <div class="car-top"><span class="ch-row-chip v-${vehClass(c.vehicle)}">${vehIcon(c.vehicle)}</span><div>${plateTag(c.plate)}${c.model ? `<b data-raw>${esc(c.model)}</b>` : `<b>${tt('Nomi yozilmagan')}</b>`}</div>
+        <button class="icon-btn" aria-label="${tt("Ma'lumotlarni tahrirlash")}" onclick="App.carForm(true)">${I.edit}</button></div>
+      <p class="ch-sect">${tt("Sug'urta polisi")}</p>
+      <div class="card-form car-pol">
+        ${p ? `<div class="car-line ${dayTone(p.days)}"><span>${humanDay(p.end)} ${tt('gacha')}</span><b>${dayText(p.days)}</b></div>` : `<p>${tt('Polis muddati hali kiritilmagan.')}</p>`}
+        ${c.open ? `<button class="btn btn-ghost btn-block" onclick="App.go('/status/${esc(c.open.id)}')">${tt('Arizani ochish')} ${I.arrowRight}</button>`
+          : c.renew && !c.closed ? `<button class="btn btn-primary btn-block" onclick="App.renewSheet('${plate}')">${I.refresh} ${tt('Polisni yangilash')}</button>`
+          : buy ? `<button class="btn btn-primary btn-block" onclick="${p ? "App.begin('renew')" : "App.go('/dashboard')"}">${tt("Sug'urta olish")}</button>` : ''}
+        ${p && p.ours && p.id ? `<button class="btn btn-ghost btn-block" onclick="App.go('/status/${esc(p.id)}')">${I.pdf} ${tt('Polisni ochish')}</button>` : ''}
+        ${!p || !p.ours ? this.carDate('policy', p && { day: p.end, days: p.days }) : ''}
+        ${c.closed ? `<p>${tt("Toshkent shahri va viloyati raqamlariga hozircha polis yozmaymiz, faqat muddatini eslatamiz.")}</p>` : ''}
+      </div>
+      ${c.can_auto ? `<button class="switch-row" role="switch" aria-checked="${c.auto}" onclick="App.carAuto(${!c.auto})">
+        <span>${tt('Avto yangilash')}<i>${tt(c.auto ? "Yoqilgan. Tugashiga 7 kun qolganda yangi polisni yozib, to'lov tugmasini yuboramiz." : "Yangi polisni o'zimiz yozib, to'lov tugmasini yuboramiz")}</i></span><span class="toggle ${c.auto ? 'on' : ''}"><span class="toggle-knob"></span></span></button>` : ''}
+      <p class="ch-sect">${tt('Hujjat muddatlari')}</p>
+      <div class="card-form car-dates">${CAR_DATES.map(([k]) => this.carDate(k, c.dates[k])).join('')}</div>
+      <p class="car-note">${tt("Sanani hujjatingizdan ko'chiring. Muddat tugashiga 30, 7 va 1 kun qolganda hamda oxirgi kuni eslatamiz.")}</p>
+      <button class="btn btn-ghost btn-block btn-danger" onclick="App.carRemoveAsk()">${tt("Ro'yxatdan olib tashlash")}</button>`);
+  },
+  carDate(k, d) {
+    return `<div class="car-date"><label for="cd_${k}">${tt(k === 'policy' ? 'Polis tugash sanasi' : CAR_KIND[k])}${d ? `<b class="${dayTone(d.days)}">${dayText(d.days)}</b>` : ''}</label>
+      <input class="inp" type="date" id="cd_${k}" value="${d ? esc(d.day) : ''}" min="2020-01-01" max="2055-12-31" onchange="App.carSetDate('${k}',this)"></div>`;
+  },
+  async carSave(body, msg) {
+    const plate = this._car.plate;
+    try {
+      const r = await ClientAPI.saveCar(plate, body);
+      this._cars = (this._cars || []).map(c => (c.plate === plate && r.item ? r.item : c));
+      if (document.getElementById('carBox')) this.drawCar(r.item);
+      this.loadCars().catch(() => {});
+      toast(tt(msg || 'Saqlandi'), 'ok');
+      return true;
+    } catch (e) { toast(tt(e.message), 'err'); if (document.getElementById('carBox')) this.drawCar(this._car); return false; }
+  },
+  carSetDate(k, inp) {
+    if (inp.validity && inp.validity.badInput) return;
+    const v = inp.value, d = this._car.dates[k], was = k === 'policy' ? (this._car.policy || {}).end || '' : d ? d.day : '';
+    if (v === was) return;
+    if (v && (v < '2020-01-01' || v > '2055-12-31')) return; // yil hali to'liq yozilmagan
+    this.carSave(k === 'policy' ? { policy_end: v } : { dates: { [k]: v } }, v ? "Saqlandi, o'zimiz eslatamiz" : "Sana o'chirildi");
+  },
+  carAuto(on) {
+    if (!on) return this.carSave({ auto: false }, "Avto yangilash o'chirildi");
+    const c = this._car;
+    showModal(`<h3 class="modal-title">${I.refresh} ${tt('Avto yangilash')}</h3>
+      <ol class="g-steps"><li>${tt("Polis tugashiga 7 kun qolganda yangisini o'zimiz yozamiz: muddati va haydovchilari eskisidek bo'ladi.")}</li>
+        <li>${tt("To'lov tugmasi shu ilovaga va Telegramga keladi.")}</li><li>${tt("Pul o'zi yechilmaydi. To'lamasangiz, polis olinmaydi va hech narsa to'lamaysiz.")}</li></ol>
+      <p class="modal-p">${plateTag(c.plate, true)} ${tt("Shu mashina uchun saqlangan polis ma'lumotim bilan yangi polis yozilishiga roziman.")}</p>
+      <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">${tt('Bekor qilish')}</button><button class="btn btn-primary" onclick="closeModal();App.carSave({auto:true},'Avto yangilash yoqildi')">${tt('Roziman')}</button></div>`);
+  },
+  carForm(edit) {
+    const c = edit ? this._car : {}, veh = c.vehicle || 'yengil';
+    showModal(`<h3 class="modal-title">${tt(edit ? 'Mashina' : "Mashina qo'shish")}</h3>
+      ${edit ? `<p class="modal-p">${plateTag(c.plate)}</p>` : `<div class="field"><label for="cf_plate">${tt('Mashina raqami')}</label><input class="inp" id="cf_plate" autocapitalize="characters" autocomplete="off" maxlength="12" placeholder="60A123BC" oninput="this.value=this.value.toUpperCase()"></div>`}
+      <div class="field"><label for="cf_model">${tt('Mashina nomi')}</label><input class="inp" id="cf_model" maxlength="40" value="${esc(c.model || '')}" placeholder="Cobalt"></div>
+      <div class="field"><label for="cf_veh">${tt('Mashina turi')}</label><select class="inp" id="cf_veh">${VEHICLES.map(v => `<option value="${v.id}"${v.id === veh ? ' selected' : ''}>${tt(v.short)}</option>`).join('')}</select></div>
+      <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">${tt('Bekor qilish')}</button><button class="btn btn-primary" id="cfBtn" onclick="App.carFormSave(${!!edit})">${tt('Saqlash')}</button></div>`);
+  },
+  async carFormSave(edit) {
+    const val = (id) => document.getElementById(id).value.trim(), body = { model: val('cf_model'), vehicle: val('cf_veh') };
+    if (edit) { closeModal(); return this.carSave(body); }
+    const plate = parsePlateInput(val('cf_plate'));
+    if (!plate) return toast(tt("Mashina raqamini to'g'ri yozing, masalan 60A123BC"), 'err');
+    const btn = document.getElementById('cfBtn');
+    setLoading(btn, true);
+    try {
+      await ClientAPI.saveCar(plate, body);
+      this._cars = null; localStorage.removeItem(CARS_KEY);
+      closeModal();
+      this.go('/cars/' + plate);
+    } catch (e) { setLoading(btn, false); toast(tt(e.message), 'err'); }
+  },
+  carRemoveAsk() {
+    showModal(`<h3 class="modal-title">${tt("Ro'yxatdan olib tashlaymizmi?")}</h3>
+      <p class="modal-p">${plateTag(this._car.plate, true)} ${tt("Sanalar o'chadi va eslatmalar to'xtaydi. Polis va arizalaringiz joyida qoladi.")}</p>
+      <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">${tt('Bekor qilish')}</button><button class="btn btn-danger-solid" onclick="App.carRemove()">${tt('Olib tashlash')}</button></div>`);
+  },
+  async carRemove() {
+    closeModal();
+    try {
+      await ClientAPI.removeCar(this._car.plate);
+      this._cars = null; localStorage.removeItem(CARS_KEY);
+      this.go('/cars');
+    } catch (e) { toast(tt(e.message), 'err'); }
+  },
+
+  // ---------- BIR BOSISHDA YANGILASH (bitta yoki hamma mashina) ----------
+  renewSheet(plate) {
+    const list = (this._cars || []).filter(c => c.renew && !c.closed && (!plate || c.plate === plate));
+    if (!list.length) return;
+    this._renew = new Set(list.map(c => c.plate));
+    showModal(`<h3 class="modal-title">${I.refresh} ${tt('Polisni yangilash')}</h3>
+      <div class="rn-list">${list.map(c => `<label class="rn-row">${list.length > 1 ? `<input type="checkbox" checked onchange="App.renewPick('${esc(c.plate)}',this.checked)">` : ''}${plateTag(c.plate, true)}
+        <span>${esc(this.termText(c.renew.duration))}${c.renew.for_other ? `<i>${esc(c.renew.for_other)}</i>` : ''}</span><b>${c.renew.price ? fmtSom(c.renew.price) : ''}</b></label>`).join('')}</div>
+      ${list.length > 1 ? `<div class="rn-sum"><span>${tt('Jami')}</span><b id="rnSum"></b></div>` : ''}
+      <p class="modal-p">${tt("Hujjat kerak emas: muddat va haydovchilar eski polisdagidek qoladi. To'lov tugmasi shu yerga va Telegramga keladi.")}</p>
+      <p class="modal-p sm">${tt("Yuborish bilan shaxsiy ma'lumotlarim ishlatilishiga rozilik beraman.")} <a href="privacy-policy.html" target="_blank" rel="noopener">${tt('Maxfiylik siyosati')}</a></p>
+      <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">${tt('Bekor qilish')}</button><button class="btn btn-primary" id="rnBtn" onclick="App.renewGo(this)">${tt('Yangilash')}</button></div>`);
+    this.renewSum();
+  },
+  renewPick(p, on) { if (on) this._renew.add(p); else this._renew.delete(p); this.renewSum(); },
+  renewSum() {
+    const el = document.getElementById('rnSum'), btn = document.getElementById('rnBtn');
+    if (el) el.textContent = fmtSom((this._cars || []).filter(c => this._renew.has(c.plate)).reduce((s, c) => s + ((c.renew || {}).price || 0), 0));
+    if (btn) btn.disabled = !this._renew.size;
+  },
+  async renewGo(btn) {
+    setLoading(btn, true);
+    try {
+      const { results } = await ClientAPI.renewCars([...this._renew]);
+      this.loadCars().catch(() => {});
+      if (results.length === 1 && results[0].ok) { closeModal(); return this.go('/status/' + results[0].id); }
+      showModal(`<h3 class="modal-title">${tt(results.some(r => r.ok) ? 'Arizalar yuborildi' : "Yuborib bo'lmadi")}</h3>
+        <div class="rn-list">${results.map(r => `<div class="rn-row">${plateTag(r.plate, true)}<span class="${r.ok ? 'ok' : 'err'}">${esc(tt(r.ok ? 'Yozilmoqda' : r.error))}</span></div>`).join('')}</div>
+        <div class="modal-actions"><button class="btn btn-primary" onclick="closeModal();App.go('/apps')">${tt('Arizalarim')}</button></div>`);
+    } catch (e) { setLoading(btn, false); toast(tt(e.message), 'err'); }
+  },
+
+  // ---------- BOSH SAHIFA ----------
+  homeTiles() {
+    const t = (path, ic, cls, lab) => `<button class="h-tile" onclick="App.go('${path}')"><span class="lc-ic ${cls}">${ic}</span><b>${tt(lab)}</b></button>`;
+    return `<div class="h-tiles">${t('/cars', I.car, '', 'Mashinalarim')}${t('/accident', I.warn, 'coral', "Avariya bo'ldi")}${t('/other', I.shield, 'blue', "Boshqa sug'urtalar")}${t('/bonus', I.gift, 'gold', 'Bonus')}</div>`;
+  },
+  // Yaqinlashgan hujjat muddati (bizdagi polis alohida kartada ko'rinadi)
+  async renderDashCars() {
+    const box = document.getElementById('dashCars');
+    if (!box) return;
+    let list = this.carsLocal() || [];
+    const draw = () => {
+      const due = list.flatMap(c => [...(c.policy && !c.policy.ours && !c.open ? [['policy', c.policy.days]] : []), ...CAR_DATES.filter(([k]) => c.dates[k]).map(([k]) => [k, c.dates[k].days])].map(([k, n]) => ({ c, k, n })))
+        .filter(x => x.n <= 30).sort((a, b) => a.n - b.n).slice(0, 2);
+      if (document.body.contains(box)) box.innerHTML = due.map(({ c, k, n }) => `<button class="line-card due ${dayTone(n)}" onclick="App.go('/cars/${esc(c.plate)}')"><span class="lc-ic coral">${I.clock}</span>
+        <span class="lc-t"><b>${tt(k === 'policy' ? "Sug'urta polisi" : CAR_KIND[k])}: ${dayText(n).toLowerCase()}</b><i data-raw>${esc(fmtPlate(c.plate))}</i></span>${I.arrowRight}</button>`).join('');
+    };
+    draw();
+    try { list = await this.loadCars(); draw(); } catch (e) { /* ixtiyoriy */ }
+  },
+
+  // ---------- AVARIYA YORDAMI (mehmonga ham ochiq) ----------
+  viewAccident() {
+    document.body.className = '';
+    const authed = this.isAuthed(), cars = authed ? this._cars || this.carsLocal() || [] : [];
+    const call = (tel, lab, cls) => `<a class="acc-call ${cls || ''}" href="tel:${tel}">${I.phone}<b>${tel === INSURER_TEL ? '+998 71 205 19 19' : tel}</b><span>${tt(lab)}</span></a>`;
+    const shots = ["Ikki mashinaning umumiy ko'rinishi", 'Ikkala davlat raqami', 'Shikastlangan joylar yaqindan', "Yo'l belgilari va g'ildirak izlari", 'Ikkinchi haydovchining polisi va guvohnomasi'];
+    this.root.innerHTML = this.topbar("Avariya bo'ldi", authed ? '/dashboard' : '/') + `
+      <div class="app-shell"><div class="wrap app-main app-view acc">
+        <div class="acc-calls">${call('103', "Jarohat bo'lsa", 'red')}${call('102', "Yo'l harakati xodimi")}${call(INSURER_TEL, "My Insurance: polis bizdan olingan bo'lsa", 'wide')}</div>
+        <p class="ch-sect">${tt('Nima qilish kerak?')}</p>
+        <ol class="g-steps"><li>${tt("To'xtang, avariya chirog'ini yoqing. Mashinani siljitmang.")}</li><li>${tt("Odamlar yaxshimi, tekshiring. Jarohat bo'lsa, 103 ga qo'ng'iroq qiling.")}</li>
+          <li>${tt("102 orqali yo'l harakati xodimini chaqiring.")}</li><li>${tt("Hamma narsani suratga oling (ro'yxat pastda).")}</li><li>${tt("Sug'urta kompaniyasiga darhol xabar bering.")}</li></ol>
+        <p class="ch-sect">${tt('Suratga oling')}</p>
+        <div class="card-form acc-list">${shots.map(s => `<label><input type="checkbox"><span>${tt(s)}</span></label>`).join('')}</div>
+        <p class="ch-sect">${tt('Tayyor xabar')}</p>
+        <div class="card-form">
+          <p>${tt("Mashina raqami, vaqt va joyingiz bilan xabar tayyorlaymiz. Uni sug'urta kompaniyasiga, yaqinlaringizga yoki ikkinchi haydovchiga yuboring.")}</p>
+          ${cars.length > 1 ? `<select class="inp" id="accCar" aria-label="${tt('Mashina raqami')}">${cars.map(c => `<option value="${esc(c.plate)}">${esc(fmtPlate(c.plate))}</option>`).join('')}</select>` : ''}
+          <button class="btn btn-primary btn-block" id="accShare" onclick="App.accidentShare(this)">${I.pin} ${tt('Joyim bilan yuborish')}</button>
+        </div>
+        <details class="acc-euro"><summary>${tt('Xodimsiz rasmiylashtirish mumkinmi?')}</summary>
+          <p>${tt("Shularning hammasi to'g'ri kelsagina mumkin:")}</p>
+          <ul>${['faqat ikki mashina to\'qnashgan', 'hech kim jarohat olmagan', 'boshqa narsa buzilmagan', 'ikkala mashinada OSAGO bor', "bittasi aybini to'liq tan olgan, bahs yo'q"].map(x => `<li>${tt(x)}</li>`).join('')}</ul>
+          <p>${tt("Unda xabarnoma to'ldiriladi va ikkala haydovchi 4 soat ichida tibbiy ko'rikdan o'tadi. Shubha bo'lsa, 102 ni chaqiring.")}</p>
+          <a class="btn btn-ghost btn-block" href="${NOTICE_PDF}" target="_blank" rel="noopener">${I.pdf} ${tt('Xabarnoma blankasi (PDF)')}</a></details>
+      </div></div>${authed ? this.bottomNav('') : ''}`;
+    if (authed && !this._cars) this.loadCars().then((l) => { if (l.length > 1 && !cars.length && document.getElementById('accShare')) this.viewAccident(); }).catch(() => {});
+  },
+  async accidentShare(btn) {
+    setLoading(btn, true);
+    const sel = document.getElementById('accCar'), cars = this._cars || [], plate = sel ? sel.value : (cars[0] || {}).plate;
+    const app = (this._mine || []).filter(a => parsePlateInput(a.tex_plate) === plate && a.policy_number && policyExpiry(a) > Date.now())[0];
+    const pos = await new Promise((ok) => (navigator.geolocation ? navigator.geolocation.getCurrentPosition((p) => ok(p.coords), () => ok(null), { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 }) : ok(null)));
+    setLoading(btn, false);
+    const map = pos ? `https://maps.google.com/?q=${pos.latitude.toFixed(5)},${pos.longitude.toFixed(5)}` : '';
+    const text = [tt("Yo'l-transport hodisasi yuz berdi."), plate && `${tt('Mashina raqami')}: ${fmtPlate(plate)}`, app && `${tt('OSAGO polisi')}: ${app.policy_number}`,
+      `${tt('Vaqti')}: ${new Date().toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' })}`, map && `${tt('Joyi')}: ${map}`].filter(Boolean).join('\n');
+    if (!pos) toast(tt("Joyingiz aniqlanmadi, xabarga o'zingiz yozib qo'ying"), '');
+    this.shareText(text);
+  },
+  async shareText(text) {
+    const tg = this.tg();
+    if (tg && tg.openTelegramLink) return tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(' ')}&text=${encodeURIComponent(text)}`);
+    if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    showModal(`<h3 class="modal-title">${tt('Tayyor xabar')}</h3><textarea class="inp" id="shTxt" rows="6" readonly data-raw>${esc(text)}</textarea>
+      <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">${tt('Yopish')}</button><button class="btn btn-primary" onclick="App.copyShare()">${I.copy} ${tt('Nusxa olish')}</button></div>`);
+  },
+  copyShare() {
+    const t = document.getElementById('shTxt');
+    t.select();
+    (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).catch(() => document.execCommand('copy')).then(() => { closeModal(); toast(tt('Nusxa olindi'), 'ok'); });
+  },
+  // Tayyor polisni fayl qilib yuborish (Telegram, WhatsApp va boshqa ilovalarga)
+  async sharePolicy(btn, url, plate) {
+    setLoading(btn, true);
+    try {
+      const r = await fetch(url);
+      if (!r.ok) throw new Error('yuklanmadi');
+      const file = new File([await r.blob()], `polis-${plate || 'osago'}.pdf`, { type: 'application/pdf' });
+      setLoading(btn, false);
+      if (navigator.canShare && navigator.canShare({ files: [file] })) return await navigator.share({ files: [file] });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(file); a.download = file.name; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      toast(tt('PDF yuklab olindi'), 'ok');
+    } catch (e) { setLoading(btn, false); if (e.name !== 'AbortError') toast(tt("Polisni yuborib bo'lmadi, uni yuklab olib yuboring"), 'err'); }
+  },
+
+  // ---------- BOSHQA SUG'URTALAR ----------
+  viewOther() {
+    document.body.className = '';
+    this.root.innerHTML = this.topbar("Boshqa sug'urtalar", '/dashboard') + `
+      <div class="app-shell"><div class="wrap app-main app-view">
+        <p class="oth-lead">${tt("OSAGO'dan tashqari bu ikki majburiy sug'urtani ham rasmiylashtiramiz. So'rov qoldiring, operator narxini aytadi.")}</p>
+        ${OTHER_INS.map((o, i) => `<div class="card-form oth"><div class="oth-h"><span class="lc-ic blue">${I[o.ic]}</span><div><b>${tt(o.t)}</b><p>${tt(o.x)}</p></div></div>
+          <div class="oth-f">${o.f.map(([lab, ph], k) => `<div class="field"><label for="o${i}_${k}">${tt(lab)}</label><input class="inp" id="o${i}_${k}" maxlength="40" autocomplete="off" placeholder="${ph}"></div>`).join('')}</div>
+          <button class="btn btn-primary btn-block" onclick="App.otherSend(${i},this)">${tt("So'rov yuborish")}</button></div>`).join('')}
+      </div></div>${this.bottomNav('')}`;
+  },
+  async otherSend(i, btn) {
+    const o = OTHER_INS[i], v = o.f.map((_, k) => document.getElementById(`o${i}_${k}`).value.trim());
+    if (v.some(x => !x)) return toast(tt("Ikkala maydonni ham to'ldiring"), 'err');
+    setLoading(btn, true);
+    try {
+      await ClientAPI.aiHuman({ qid: '', text: `So'rov. ${o.t}. ${o.f.map(([lab], k) => `${lab}: ${v[k]}`).join('. ')}` });
+      btn.closest('.oth').innerHTML = `<div class="oth-ok">${I.checkCircle}<div><b>${tt("So'rov yuborildi")}</b><p>${tt('Operator javobi shu ilovaga va Telegramga keladi.')}</p></div></div>`;
+    } catch (e) { setLoading(btn, false); toast(tt(e.message), 'err'); }
+  },
+});
