@@ -1549,7 +1549,7 @@ const App = {
   },
   // ---------- BAZA BERMAGAN HAYDOVCHILIK GUVOHNOMASI ----------
   licenseAskCard(a, id) {
-    const q = a.license_ask, p = this._lic = this._lic && this._lic.id === id && this._lic.at === q.at ? this._lic : { id, at: q.at, list: q.drivers.map(d => ({ ...d, license: '', date: '' })) };
+    const q = a.license_ask, p = this._lic = this._lic && this._lic.id === id && this._lic.at === q.at ? this._lic : { id, at: q.at, list: q.drivers.map(d => ({ ...d, old: d.license || '', license: d.license || '', date: '' })) };
     const many = p.list.length > 1;
     return `<section class="own-ask" id="licAsk">
       <h3>${tt('Haydovchilik guvohnomasi kerak')}</h3>
@@ -1558,7 +1558,7 @@ const App = {
       ${p.list.map((x, i) => `<div class="lic-one">
         <b class="lic-who">${x.n}-${tt('haydovchi')}${x.seria ? ` · ${tt('pasporti')} ${esc(x.seria)}` : ''}</b>
         ${this.photoBox(`lic${i}`, 'Haydovchilik guvohnomasi', x.photo, `App.onLicensePhoto(${i},event)`, 'license')}
-        <div id="lic${i}St" class="hint-row" role="status"></div>
+        <div id="lic${i}St" class="hint-row" role="status">${x.old && !x.photo ? `<span>${tt("Raqami eski polisdan olindi. Rasmini yuboring yoki berilgan sanasini yozing")}</span>` : ''}</div>
         ${this.inputRow(`lic${i}_no`, 'Guvohnoma raqami (5-band)', x.license, 'AF1234567', `App._lic.list[${i}].license=this.value`)}
         ${this.inputRow(`lic${i}_date`, 'Berilgan sana (4a-band)', x.date, '15.03.2020', `this.value=App._lic.list[${i}].date=fmtBirth(this.value)`, 'inputmode="numeric" maxlength="10"')}
       </div>`).join('')}
@@ -1580,7 +1580,7 @@ const App = {
       ['no', 'date'].forEach(k => { const n = document.getElementById(`${box}_${k}`); if (n) n.value = ''; });
       const r = await ClientAPI.ocr(url, 'driver_license', 'driver_license').catch(() => null), o = (r && r.fields) || {};
       if (this._lic !== p || x.photo !== url) return;
-      if (!x.license) this.put(x, 'license', box + '_no', o.license);
+      if (!x.license) this.put(x, 'license', box + '_no', o.license || x.old);
       if (!x.date) this.put(x, 'date', box + '_date', o.license_date);
       const full = x.license && x.date;
       status(full ? 'ok' : 'bad', full ? `${I.check}<span>${tt("O'qildi — quyidagi ma'lumotni tekshiring")}</span>`

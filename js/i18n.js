@@ -435,6 +435,7 @@ const UZ_RU = {
   "Sug'urta tizimi guvohnomani qabul qilmadi. Raqami va sanasini tekshirib, qayta yuboring": 'Страховая система не приняла удостоверение. Проверьте номер и дату и отправьте ещё раз',
   "Sug'urta bazasida bu haydovchilarning guvohnomasi chiqmadi. Old tomonini suratga oling": 'В базе страховой нет удостоверений этих водителей. Сфотографируйте лицевую сторону',
   "Sug'urta bazasida haydovchining guvohnomasi chiqmadi. Old tomonini suratga oling": 'В базе страховой нет удостоверения водителя. Сфотографируйте лицевую сторону',
+  "Raqami eski polisdan olindi. Rasmini yuboring yoki berilgan sanasini yozing": 'Номер взят из старого полиса. Отправьте фото или впишите дату выдачи',
   'Haydovchilik guvohnomasi': 'Водительское удостоверение',
   'pasporti': 'паспорт',
   'bu pasport raqami. Haydovchilik guvohnomasining raqami kerak': 'это номер паспорта. Нужен номер водительского удостоверения',
