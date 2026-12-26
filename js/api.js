@@ -90,6 +90,12 @@ const ClientAPI = {
     if (p.photo) fd.append('photo_owner_passport', dataURLtoBlob(p.photo), 'egasi.jpg');
     return req(`/apps/${id}/owner-passport`, { method:'POST', body: fd, isForm: true, token: clientToken(), timeout: 60000 });
   },
+  driverLicense: (id, list) => {
+    const fd = new FormData();
+    fd.append('items', JSON.stringify(list.map(x => ({ n: x.n, license: x.license, date: x.date }))));
+    list.forEach(x => { if (x.photo) fd.append(`photo_license_${x.n}`, dataURLtoBlob(x.photo), 'guvohnoma.jpg'); });
+    return req(`/apps/${id}/driver-license`, { method:'POST', body: fd, isForm: true, token: clientToken(), timeout: 90000 });
+  },
   benefit: (id, photo) => {
     const fd = new FormData();
     fd.append('use', photo ? '1' : '0');

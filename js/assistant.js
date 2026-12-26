@@ -110,7 +110,7 @@ Object.assign(App, {
   },
   // Mijozdan javob yoki to'lov kutilayotgan ariza
   aiWaits(a) {
-    return { price: 'Narxni tasdiqlashingiz kerak.', owner: 'Mashina egasining pasporti kerak.', benefit: "Imtiyoz bo'yicha guvohnoma rasmi kerak.",
+    return { price: 'Narxni tasdiqlashingiz kerak.', owner: 'Mashina egasining pasporti kerak.', benefit: "Imtiyoz bo'yicha guvohnoma rasmi kerak.", license: 'Haydovchilik guvohnomasi rasmi kerak.',
       info: "Hujjat yetishmayapti, arizani ochib ko'ring.", pay: "Polis yozildi, to'lovingiz kutilmoqda." }[a.wait] || '';
   },
   aiAppText(a) {
@@ -593,6 +593,7 @@ function docSample(kind) {
     tex: `${card}${L(48, 13, 64, .5)}${mark(16, 27, 84, 20, '40 A 123 BC', 11)}${L(16, 58, 100)}${L(16, 70, 82)}${L(16, 82, 110)}`,
     texback: `${card}${L(16, 15, 110)}${L(16, 27, 92)}${L(16, 39, 118)}${L(16, 51, 70)}${mark(42, 70, 78, 20, 'AAF1234567', 11)}`,
     passport: `${card}${L(48, 12, 64, .5)}${face(13, 25)}${L(58, 28, 60)}${L(58, 40, 44)}${mark(58, 52, 76, 18, 'AA1234567', 11)}${L(13, 80, 130)}${L(13, 90, 130)}`,
+    license: `${card}${L(13, 11, 90, .5)}${face(13, 22)}${mark(58, 24, 88, 18, '4a. 15.03.2020', 10)}${L(58, 50, 60)}${mark(58, 62, 88, 18, '5. AF1234567', 10)}${L(13, 88, 120)}`,
     attorney: `<rect x="3" y="3" width="154" height="98" rx="5" fill="#fff" stroke="#7BC6AF" stroke-width="5"/>${L(48, 14, 64, .5)}${L(16, 27, 128)}${L(16, 37, 128)}${L(16, 47, 92)}${mark(16, 57, 128, 17, 'JSHSHIR 30101901234567', 9)}${L(16, 81, 128)}${L(16, 90, 80)}`,
     idback: `${card}${L(16, 14, 60)}${mark(16, 27, 112, 19, '30101901234567', 11)}${L(16, 56, 74)}${L(16, 78, 128, .4)}${L(16, 88, 128, .4)}`,
   }[kind];
@@ -603,6 +604,7 @@ const SAMPLE_TIPS = {
   tex: 'Old tomonida mashina raqami yozilgan.',
   texback: 'Texpasport raqami: 3 ta harf va raqamlar.',
   passport: "Pasportning rasmli beti yoki ID kartaning rasm bor tomoni. Raqami: 2 ta harf va 7 ta raqam.",
+  license: "Haydovchilik guvohnomasining old tomoni. Berilgan sanasi 4a-bandda, raqami 5-bandda.",
   attorney: "Notarius bergan ishonchnoma. Hamma yozuvi rasmga tushsin: egasi va haydovchilar shundan o'qiladi.",
   idback: 'JSHSHIR — 14 ta raqam. ID kartaning orqa tomonida, pasportda esa rasmli betda.',
 };

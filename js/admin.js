@@ -548,6 +548,7 @@ const Admin = {
     if (es === 'created_no_links') return q('act', "Shartnoma yozildi, to'lov havolasi olinmadi", 'bad');
     if (es === 'price_confirm') return q('wait', 'Mijoz yangi narxni tasdiqlashi kerak');
     if (es === 'owner_needed') return q('wait', 'Mijozdan egasining pasporti kutilmoqda');
+    if (es === 'license_needed') return q('wait', 'Mijozdan haydovchilik guvohnomasi kutilmoqda');
     if (st === 'need_more_info') return q('wait', 'Mijozdan hujjat kutilmoqda');
     if (es === 'price_declined') return q('act', 'Mijoz yangi narxga rozi emas', 'bad');
     if (st === 'approved') return q('act', "To'lov havolasini yuboring");
@@ -558,7 +559,7 @@ const Admin = {
     if (!this.robotTerm(a)) return q('act', `${a.duration || 'Muddat noma\'lum'} — qo'lda yoziladi`);
     if (es === 'dry_run_ok') return q('act', "Sinovdan o'tdi — polisni yozing");
     if (es === 'dry_run_price_mismatch') return q('act', 'Sinovda narx mos kelmadi');
-    const since = es === 'benefit_given' ? a.benefit_given_at : es === 'owner_given' ? a.owner_given_at : es === 'price_accepted' ? a.price_consent_at : (a.created_at || a.createdAt);
+    const since = es === 'benefit_given' ? a.benefit_given_at : es === 'owner_given' ? a.owner_given_at : es === 'license_given' ? a.license_given_at : es === 'price_accepted' ? a.price_consent_at : (a.created_at || a.createdAt);
     const fresh = Date.now() - new Date(since || 0).getTime() < 10 * 60000;
     if ((fresh || a.robot_ok) && this._erspSt && this._erspSt.auto && this.robotOn()) return q('wait', 'Robot polisni yozmoqda');
     return q('act', 'Yangi ariza');
@@ -855,6 +856,8 @@ const Admin = {
       text = `Egasida imtiyoz bor: ${fmtSom(o.full || a.price)} o'rniga <b>${fmtSom(o.amount)}</b>. Mijoz guvohnoma rasmini yuborsa yoki oddiy narxni tanlasa, robot o'zi davom etadi.`;
     } else if (es === 'owner_needed') {
       text = "Robot egasini topa olmadi. Mijoz ilovada egasining hozirgi pasportini yuborsa, robot o'zi davom etadi.";
+    } else if (es === 'license_needed') {
+      text = `Portal bazasi ${((a.license_ask || {}).drivers || []).map(d => d.n + '-haydovchi').join(', ')} guvohnomasini bermadi. Mijoz ilovada yoki botda rasmini yuborsa, robot o'zi yozib davom etadi.`;
     } else if (st === 'need_more_info') {
       text = "Mijoz hujjatni yuborgach, davom etasiz. Pastdagi yozishuvdan eslatishingiz mumkin.";
     } else if (es === 'price_declined') {
@@ -923,6 +926,7 @@ const Admin = {
         ].join(''))}
         ${a.docs_purged ? `<p class="muted-text">Hujjat rasmlari va pasport ma'lumotlari maxfiylik uchun o'chirilgan.</p>` : ''}
         ${sec('Egasi', this.kv('Pasport', a.owner_seria, true) + this.kv('JSHSHIR', a.owner_jshshir, true) + this.kv('STIR', a.tex_stir, true))}
+        ${(a.driver_licenses||[]).length ? sec('Mijoz yuborgan guvohnomalar', a.driver_licenses.map(l => this.kv(`${+l.n}-haydovchi`, `${l.license}, ${l.date}`, true)).join('')) : ''}
         ${a.docs_purged ? '' : sec('Haydovchilar', drivers.length ? drivers.map((d, i) => `<div class="kv-drv"><i>${i + 1}</i><div>
             ${this.kv('Ism', d.name)}${this.kv('Pasport', d.seria, true)}${this.kv('JSHSHIR', d.jshshir, true)}${d.jshshir ? '' : this.kv("Tug'ilgan sana", d.birth_date, true)}${this.kv('Guvohnoma', d.license, true)}</div></div>`).join('')
           : `<p class="muted-text">${free ? 'Cheklanmagan — istalgan odam haydaydi' : renew ? 'Eski polisdagi haydovchilar qoladi' : 'Kiritilmagan'}</p>`)}
@@ -946,6 +950,7 @@ const Admin = {
     ];
     const out = [];
     map.forEach(([k,lab])=>{ if (a[k]) out.push({ url:`${UPLOADS}/${a[k]}`, label:lab }); });
+    (a.driver_licenses||[]).forEach(l => { if (l.photo) out.push({ url:`${UPLOADS}/${l.photo}`, label:`Haydovchi ${l.n} — guvohnoma` }); });
     // haydovchi hujjat rasmlari (har bir haydovchi ichida saqlanadi: d.photo / d.photo_back)
     (a.drivers||[]).forEach((d,i)=>{
       if (d.photo) out.push({ url:`${UPLOADS}/${d.photo}`, label:`Haydovchi ${i+1} — old tomon` });

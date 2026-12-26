@@ -1706,6 +1706,8 @@ button.bp-card:focus-visible, button.line-card:focus-visible, button.switch-row:
 .own-ask { background:#fff; border:2px solid var(--coral); border-radius:20px; padding:18px 16px; margin:14px 0; }
 .own-ask h3 { margin:0 0 6px; font-size:20px; }
 .own-ask p { margin:0 0 14px; font-size:16px; line-height:1.45; }
+.lic-one + .lic-one { border-top:1px solid #D9E8E2; margin-top:16px; padding-top:16px; }
+.lic-who { display:block; margin:0 0 10px; font-size:17px; }
 #benA:not(.has) .shot-pic { width:64px; flex:0 0 64px; min-width:0; }
 #benA .shot-b { min-width:0; } #benA .shot-b b { overflow-wrap:anywhere; }
 .consent{margin:12px 0 0;font-size:14px;line-height:1.45;color:var(--ink-2);text-align:center}
