@@ -285,21 +285,33 @@ const App = {
     }
     // Ruxsat oldin berilgan bo'lsa — jim obuna (prompt'siz)
     if (this.isAuthed && this.isAuthed()) this.setupWebPush(false);
-    const installed = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
-    if (installed) return;
-    if (localStorage.getItem('oson_pwa_dismissed') === '1') return;
+    if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.type === 'OSON_GO' && /^\/[\w/-]*$/.test(e.data.path)) this.go(e.data.path); });
+    if (this.isInstalled()) return;
+    const quiet = localStorage.getItem('oson_pwa_dismissed') === '1';
 
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       this._deferredPrompt = e;
-      setTimeout(() => this.showPwaBanner('android'), 2500);
+      if (!quiet) setTimeout(() => this.showPwaBanner('android'), 2500);
     });
+    if (quiet) return;
 
     const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
     const isSafari = /safari/i.test(navigator.userAgent) && !/crios|fxios|chrome/i.test(navigator.userAgent);
     if (isIOS && isSafari) {
       setTimeout(() => this.showPwaBanner('ios'), 3000);
     }
+  },
+  isInstalled() { return window.matchMedia('(display-mode: standalone)').matches || !!window.navigator.standalone; },
+  canInstall() { return !this.tg() && !this.isInstalled(); },
+  // Profildagi "Ilovani o'rnatish": brauzer o'zi taklif qila olsa o'sha oyna, bo'lmasa qisqa ko'rsatma
+  installApp() {
+    if (this._deferredPrompt) return this.installPwa();
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    showModal(`<h3 class="modal-title">${I.download} ${tt("Ilovani o'rnatish")}</h3><ol class="g-steps">${(ios
+      ? ["Saytni Safari brauzerida oching", 'Pastdagi "Ulashish" tugmasini bosing', '"Bosh ekranga qo\'shish" ni tanlang']
+      : ['Saytni Chrome brauzerida oching', 'Yuqoridagi uch nuqtani bosing', '"Ilovani o\'rnatish" yoki "Bosh ekranga qo\'shish" ni tanlang']).map(x => `<li>${tt(x)}</li>`).join('')}</ol>
+      <div class="modal-actions"><button class="btn btn-primary btn-block" onclick="closeModal()">${tt('Tushunarli')}</button></div>`);
   },
   showPwaBanner(kind) {
     if (document.getElementById('pwaBanner')) return;
@@ -391,7 +403,8 @@ const App = {
   logout() {
     localStorage.removeItem(LS.CLIENT_TOKEN);
     localStorage.removeItem(LS.CLIENT_USER);
-    this.user = null;
+    localStorage.removeItem(CARS_KEY);
+    this.user = this._cars = this._car = this._mine = null;
     // Qoralama TOZALANMAYDI — shu raqam bilan qaytadan kirsa, davom ettirish
     // uchun saqlanadi (boshqa raqam kirsa initSocket/verify'da tekshiriladi).
     this.go('/');
@@ -407,7 +420,7 @@ const App = {
     if (path !== 'login') this.stopSessionPoll();
 
     // Himoyalangan sahifalar
-    const protectedViews = ['dashboard','new','apps','status','profile','notifications','chat','bonus']; // 'ai' mehmonga ham ochiq
+    const protectedViews = ['dashboard','new','apps','status','profile','notifications','chat','bonus','cars','other']; // 'ai' mehmonga ham ochiq
     if (protectedViews.includes(path) && !this.isAuthed()) {
       return this.go('/login');
     }
@@ -429,6 +442,9 @@ const App = {
       case 'ai':       return this.viewAI();
       case 'notifications': return this.viewNotifications();
       case 'bonus':    return this.viewBonusClient();
+      case 'cars':     return this.viewCars(rest[0]);
+      case 'accident': return this.viewAccident();
+      case 'other':    return this.viewOther();
       case 'profile':  return this.viewProfile();
       default:         return this.viewLanding();
     }
@@ -453,12 +469,13 @@ const App = {
     const via = this._bcVia === 'direct' ? 'direct' : 'link';
     const table = via === 'direct' ? cfg.direct_rates : cfg.rates;
     const zone = 'bsh'; // faqat viloyatlar (Toshkentda ishlamaymiz)
-    const veh  = document.getElementById('bcVeh').value;     // yengil | yuk
+    const veh  = document.getElementById('bcVeh').value;     // yengil | yuk | avtobus
+    const rv = veh === 'avtobus' ? 'yuk' : veh;               // avtobus uchun yuk mashinasi stavkasi
     const limEl = document.getElementById('bcLim');
     const lim  = limEl ? limEl.value : 'cheklovli';           // cheklovli | cheklovsiz
     // Stavka jadvali hudud × avto × muddat turi bo'yicha (masalan bsh_yuk_cheklovsiz).
     // Eski ikki qismli kalit faqat zaxira: backend yangilanmagan holat uchun.
-    const rate = (table && (table[`${zone}_${veh}_${lim}`] || table[`${zone}_${veh}`])) || { mode:'percent', value:0 };
+    const rate = (table && (table[`${zone}_${rv}_${lim}`] || table[`${zone}_${rv}`])) || { mode:'percent', value:0 };
     const price = getPrice(veh, 'Samarqand', `1 yil ${lim}`) || 0;
     let amount = rate.mode === 'fixed' ? (+rate.value||0) : Math.round(price * (+rate.value||0) / 100);
     const out = document.getElementById('bcResult');
@@ -684,7 +701,7 @@ const App = {
               <button class="cc-opt" id="bcViaDirect" onclick="App.setBcVia('direct')">To'g'ridan-to'g'ri</button>
             </div>` : ''}
             <div class="bx-calc-row">
-              <select class="inp" id="bcVeh" onchange="App.refCalc()"><option value="yengil">Yengil avto</option><option value="yuk">Yuk avto</option></select>
+              <select class="inp" id="bcVeh" onchange="App.refCalc()"><option value="yengil">Yengil avto</option><option value="yuk">Yuk avto</option><option value="avtobus">Avtobus</option></select>
               <select class="inp" id="bcLim" onchange="App.refCalc()"><option value="cheklovli">Cheklovli</option><option value="cheklovsiz">Cheklovsiz</option></select>
             </div>
             <div class="bx-calc-result" id="bcResult"></div>
@@ -722,6 +739,7 @@ const App = {
   bottomNav(active) {
     const items = [
       { k:'dashboard', ic:I.home, lab:tt('Asosiy'), path:'/dashboard' },
+      { k:'cars', ic:I.car, lab:tt('Mashinam'), path:'/cars' },
       { k:'apps', ic:I.doc, lab:tt('Arizalar'), path:'/apps' },
       { k:'notifications', ic:I.bell, lab:tt('Xabar'), path:'/notifications', badge:this.notifCount },
       { k:'profile', ic:I.user, lab:tt('Profil'), path:'/profile' },
@@ -764,6 +782,7 @@ const App = {
     <footer class="land-foot"><div class="wrap">
       <a href="tel:+998907772477">+998 90 777 24 77</a>
       <a href="${BOT_LINK}" target="_blank" rel="noopener">${tt('Telegram orqali yozish')}</a>
+      <a href="#/accident">${tt("Avariya bo'ldimi? Nima qilish kerak")}</a>
       <a href="privacy-policy.html">${tt('Maxfiylik siyosati')}</a>
       <span>© 2026 «EVAZ» MChJ</span>
     </div></footer>`;
@@ -1083,10 +1102,8 @@ const App = {
             <span class="lc-t"><b>${tt('Boshlangan arizani davom ettirish')}</b>${plate ? `<i>${esc(fmtPlate(plate))}</i>` : ''}</span>${I.arrowRight}
           </button>` : ''}
         <div id="dashPolicy"></div>
-        <button class="line-card" onclick="App.go('/bonus')">
-          <span class="lc-ic gold">${I.gift}</span>
-          <span class="lc-t"><b>${tt("Do'stni taklif qiling")}</b><i>${tt('Har bir polis uchun bonus oling')}</i></span>${I.arrowRight}
-        </button>
+        <div id="dashCars"></div>
+        ${this.homeTiles()}
         <button class="line-card" onclick="App.openSupport()">
           <span class="lc-ic coral">${I.help}</span>
           <span class="lc-t"><b>${tt('Yordam kerakmi?')}</b><i>${tt("Operatorga yozing yoki qo'ng'iroq qiling")}</i></span>${I.arrowRight}
@@ -1097,6 +1114,7 @@ const App = {
     this.refreshNotifCount();
     this.renderTrustBanner();
     this.renderDashPolicy();
+    this.renderDashCars();
   },
 
   // Bosh sahifa: amaldagi polis kartasi (raqam taxtachasi + qolgan kun),
@@ -1227,7 +1245,7 @@ const App = {
     }
     return `
       <button class="ch-row" onclick="App.go('/status/${a.id}')">
-        <span class="ch-row-chip v-${a.vehicle==='yuk'?'yuk':'yengil'}">${a.vehicle==='yuk'?I.truck:I.car}</span>
+        <span class="ch-row-chip v-${vehClass(a.vehicle)}">${vehIcon(a.vehicle)}</span>
         <span class="ch-row-b">
           <span class="ch-row-t">${title}</span>
           <span class="ch-row-s">${a.for_other ? `${esc(a.client_name || tt('Boshqa odam uchun'))} · ` : ''}${esc(a.tex_model || vehicleName)} · ${esc(sub)}</span>
@@ -1313,6 +1331,7 @@ const App = {
           <div class="pd-body"><h4>${tt('Polis hujjati')}</h4><p>PDF · ${tt('Yuklab olish')}</p></div>
           <div class="pd-arrow">${I.download}</div>
         </a>
+        <button class="btn btn-ghost btn-block pol-share" onclick="App.sharePolicy(this,'${policyUrl}','${esc(cleanPlateText(a.tex_plate))}')">${I.upload} ${tt('Polisni yuborish')}</button>
         <div class="doc-note">${I.lock}<span>${tt(a.docs_purged ? "Hujjatlaringiz o'chirildi. Bizda faqat polis va uning ma'lumoti qoldi." : "Hujjatlaringiz 1–2 kunda o'chiriladi. Bizda faqat polis va uning ma'lumoti qoladi.")}</span></div>` : ''}
       ${isReady && daysLeft(expTs) < 30 && savedPolicies([a]).length ? `<button class="btn btn-primary btn-block" style="margin-top:12px" onclick="App._mine=[App._shown];App.renewSaved('${esc(appId)}')">${I.refresh} ${tt('Polisni yangilash')}</button>` : ''}
 
@@ -1399,7 +1418,7 @@ const App = {
     const [title, sub] = run ? [tt('Polisingiz yozilmoqda'), tt("Odatda bir necha daqiqa oladi")]
       : queued ? [tt('Navbatda turibsiz'), a.queue_ahead > 0 ? `${tt('Sizdan oldingi arizalar')}: ${+a.queue_ahead}` : tt(retry ? 'Sug\'urta tizimi band ekan, birozdan keyin yana urinamiz' : 'Hozir polisingizni yozishni boshlaymiz')]
       : [tt("Ma'lumotlar tekshirilmoqda"), tt("Biror narsa kerak bo'lsa, o'zimiz yozamiz")];
-    const ROWS = [[a.vehicle === 'yuk' ? I.truck : I.car, tt('Mashina')], [I.user, tt('Mashina egasi')], [I.users || I.user, tt('Haydovchilar')], [I.doc, tt('Shartnoma')]];
+    const ROWS = [[vehIcon(a.vehicle), tt('Mashina')], [I.user, tt('Mashina egasi')], [I.users || I.user, tt('Haydovchilar')], [I.doc, tt('Shartnoma')]];
     clearInterval(this._tipT);
     const TIPS = [tt("Sahifani yopsangiz ham bo'ladi, ish to'xtamaydi"), tt("Yozib bo'lgach, shu yerda to'lov tugmalari chiqadi"),
       tt("To'lov to'g'ridan-to'g'ri sug'urta kompaniyasiga boradi"), tt('Tayyor polis shu sahifada PDF bo\'lib turadi')];
@@ -1770,7 +1789,7 @@ const App = {
         list.sort((a,b)=> new Date(b.created_at||b.createdAt||0) - new Date(a.created_at||a.createdAt||0));
         box.innerHTML = list.map(n => {
           const d = n.data || {};
-          const appId = n.app_id || d.app_id, to = appId ? `/status/${appId}` : /^bonus/.test(d.type || n.type || '') ? '/bonus' : '';
+          const appId = n.app_id || d.app_id, to = appId ? `/status/${appId}` : /^bonus/.test(d.type || n.type || '') ? '/bonus' : d.type === 'garage' && d.plate ? `/cars/${d.plate}` : '';
           const media = d.image ? `<img class="ni-media" src="${esc(d.image)}" onclick="event.stopPropagation()">`
             : d.video ? `<video class="ni-media" src="${esc(d.video)}" controls onclick="event.stopPropagation()"></video>` : '';
           return `
@@ -1828,6 +1847,11 @@ const App = {
             <div class="psi-body"><h4>${tt("Ma'lumotlarni tahrirlash")}</h4><p>${tt('Ism va aloqa')}</p></div>
             ${I.arrowRight}
           </div>
+          ${this.canInstall() ? `<div class="ps-item" onclick="App.installApp()">
+            <div class="psi-ic" style="background:var(--blue-l);color:var(--blue)">${I.download}</div>
+            <div class="psi-body"><h4>${tt("Ilovani o'rnatish")}</h4><p>${tt('Telefon ekranidan bir bosishda ochiladi')}</p></div>
+            ${I.arrowRight}
+          </div>` : ''}
           <div class="ps-item" onclick="App.openSupport()">
             <div class="psi-ic" style="background:#F3E8FF;color:#6B21A8">${I.help}</div>
             <div class="psi-body"><h4>${tt('Yordam')}</h4><p>${tt('Savol va aloqa')}</p></div>

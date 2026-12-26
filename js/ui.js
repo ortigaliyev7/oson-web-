@@ -61,6 +61,7 @@ const I = {
   phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4 h4 l2 5 l-2.5 1.5 a11 11 0 0 0 5 5 L15 13 l5 2 v4 a2 2 0 0 1 -2 2 A16 16 0 0 1 3 6 a2 2 0 0 1 2 -2z"/></svg>',
   doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 h9 l5 5 v15 H6z"/><path d="M14 2 v6 h6"/><path d="M9 13 h6 M9 17 h6"/></svg>',
   car: '<svg viewBox="0 4 24 16" fill="currentColor"><path d="M1 16v-3.4q0-1.6 1.7-2l3.1-.6 2.7-3.3q1-1.2 2.4-1.2h3.5q1.4 0 2.4 1l3.2 3.3 1.6.5q1.4.4 1.4 1.9V16q0 .9-.9.9H1.9Q1 16.900 1 16Z"/><path fill="#fff" fill-opacity=".92" d="M7.700 10l1.900-2.300q.4-.5 1-.5h1V10Zm5.200-2.800h1.300q.7 0 1.200.5L17.600 10h-4.700Z"/><path fill="#FFD466" d="M20.700 11.600h2v1.500h-1.300q-.7 0-.7-.7Z"/><circle cx="6.4" cy="16.6" r="2.7" fill="#17212F" stroke="#fff" stroke-width=".9"/><circle cx="6.4" cy="16.6" r=".95" fill="#C9D1DE"/><circle cx="17.6" cy="16.6" r="2.7" fill="#17212F" stroke="#fff" stroke-width=".9"/><circle cx="17.6" cy="16.6" r=".95" fill="#C9D1DE"/></svg>',
+  bus: '<svg viewBox="0 4 24 16" fill="currentColor"><path d="M1 7q0-1.900 1.900-1.900h16.400q1.500 0 1.900 1.400l1.500 5.300q.3.800.3 1.700v2.100q0 .9-.9.9H1.900Q1 16.500 1 15.600Z"/><path fill="#fff" fill-opacity=".92" d="M2.700 7.200h3.900v3.500H2.700Zm4.900 0h3.900v3.500H7.600Zm4.900 0h3.900v3.500h-3.900Zm4.900 0h2q.5 0 .7.500l.9 3h-3.600Z"/><path fill="#FFD466" d="M21.300 13.200H23v1.400h-1.700Z"/><circle cx="6.200" cy="16.600" r="2.600" fill="#17212F" stroke="#fff" stroke-width=".9"/><circle cx="6.200" cy="16.600" r=".95" fill="#C9D1DE"/><circle cx="17.800" cy="16.600" r="2.600" fill="#17212F" stroke="#fff" stroke-width=".9"/><circle cx="17.800" cy="16.600" r=".95" fill="#C9D1DE"/></svg>',
   truck: '<svg viewBox="0 4 24 16" fill="currentColor"><rect x="1" y="5" width="13" height="11.500" rx="1.200"/><path d="M4.300 7.300v6M7.500 7.300v6M10.700 7.300v6" stroke="#fff" stroke-opacity=".45" stroke-width=".9" stroke-linecap="round"/><path fill-opacity=".78" d="M14.700 8h3.900q.9 0 1.400.7l2.500 3.500q.5.700.5 1.500v1.900q0 .9-.9.9h-7.400Z"/><path fill="#fff" fill-opacity=".92" d="M16.300 9.500h2.100l1.900 2.800h-4Z"/><path fill="#FFD466" d="M21.500 13.500H23V15h-1.500Z"/><circle cx="6" cy="16.6" r="2.7" fill="#17212F" stroke="#fff" stroke-width=".9"/><circle cx="6" cy="16.6" r=".95" fill="#C9D1DE"/><circle cx="18.2" cy="16.6" r="2.7" fill="#17212F" stroke="#fff" stroke-width=".9"/><circle cx="18.2" cy="16.6" r=".95" fill="#C9D1DE"/></svg>',
   bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9 a6 6 0 0 1 12 0 c0 7 3 8 3 8 H3 s3 -1 3 -8z"/><path d="M10 21 a2 2 0 0 0 4 0"/></svg>',
   user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21 a8 8 0 0 1 16 0"/></svg>',
@@ -192,6 +193,7 @@ const PLATE_GLYPH = {
   T: 'M0 1H10M5 1V16', U: 'M1 0V12.500Q1 15 3.500 15h3Q9 15 9 12.500V0', V: 'M.8 0 5 15 9.200 0', W: 'M.6 0 2.800 15 5 5 7.200 15 9.400 0',
   X: 'M.8 0 9.200 16M9.200 0 .8 16', Y: 'M.8 0 5 8.500 9.200 0M5 8V16', Z: 'M.4 1H8.600L1.400 15H9.800',
 };
+const cleanPlateText = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 function plateTag(raw, small) {
   const parts = fmtPlate(raw).split(' '), cls = `ch-plate${small ? ' sm' : ''}`;
   if (!parsePlateInput(raw) || parts.length < 3) return `<span data-raw class="${cls} txt">${esc(fmtPlate(raw))}</span>`;
@@ -206,6 +208,11 @@ function plateTag(raw, small) {
     <path fill="#1EA0D8" d="M${x - 3} 8h19v4h-19z"/><path fill="#E5484D" d="M${x - 3} 12h19v.6h-19zM${x - 3} 15.400h19v.6h-19z"/><path fill="#3FAE3A" d="M${x - 3} 16h19v4h-19z"/>
     <g fill="none" stroke="#2F86D6" stroke-width="2.400">${glyphs('UZ', x - 2.500, 27, .56, 8.200)}</g></svg></span>`;
 }
+
+// Mashina turi: qisqa nomi, belgisi va rang sinfi
+const vehShort = (v) => (VEHICLES.find(x => x.id === v) || VEHICLES[0]).short;
+const vehClass = (v) => (PRICES[v] ? v : 'yengil');
+const vehIcon = (v) => ({ yuk: I.truck, avtobus: I.bus }[v] || I.car);
 
 // "1 yil cheklovsiz" → "1 yil · Cheklovsiz"
 function fmtTerm(duration) {

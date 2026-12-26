@@ -144,12 +144,12 @@ self.addEventListener('push', (e) => {
 // Bildirishnoma bosilganda — ilovani ochish/fokuslash
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  const appId = e.notification.data && e.notification.data.app_id;
-  const url = appId ? `/?app=${appId}` : '/';
+  const d = e.notification.data || {}, id = (v) => encodeURIComponent(String(v || ''));
+  const path = d.app_id ? `/status/${id(d.app_id)}` : d.type === 'garage' && d.plate ? `/cars/${id(d.plate)}` : '/notifications';
   e.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
-      for (const c of list) { if ('focus' in c) return c.focus(); }
-      if (self.clients.openWindow) return self.clients.openWindow(url);
+      for (const c of list) { if ('focus' in c && !/admin/.test(c.url)) { c.postMessage({ type: 'OSON_GO', path }); return c.focus(); } }
+      if (self.clients.openWindow) return self.clients.openWindow(`/#${path}`);
     })
   );
 });
