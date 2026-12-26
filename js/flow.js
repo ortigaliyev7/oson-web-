@@ -18,6 +18,8 @@ function birthOk(v) {
   return !!m && t.getDate() === +m[1] && t.getMonth() === +m[2] - 1 && age >= 16 && age <= 100;
 }
 const fmtBirth = (v) => { const g = String(v || '').replace(/\D/g, '').slice(0, 8); return [g.slice(0, 2), g.slice(2, 4), g.slice(4)].filter(Boolean).join('.'); };
+// O'tgan haqiqiy sana (KK.OO.YYYY)
+const dayOk = (v) => { const [d, m, y] = String(v || '').split('.').map(Number), t = new Date(y, m - 1, d); return /^\d{2}\.\d{2}\.\d{4}$/.test(v || '') && y >= 1970 && t.getDate() === d && t.getMonth() === m - 1 && t <= new Date(); };
 const birthOfPin = (p) => (JSHSHIR_RE.test(cleanCode(p)) ? `${p.slice(1, 3)}.${p.slice(3, 5)}.${/^[34]/.test(p) ? 19 : 20}${p.slice(5, 7)}` : '');
 const driverOk = (p) => PASSPORT_RE.test(cleanCode(p.seria)) && (JSHSHIR_RE.test(cleanCode(p.jshshir)) || birthOk(p.birth));
 const TEX_RE      = /^[A-Z]{3}\d{6,8}$/;
