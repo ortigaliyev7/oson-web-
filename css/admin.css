@@ -10,6 +10,10 @@
 .al-logo{width:64px;height:64px;margin:0 auto 20px}
 .al-card h1{font-family:'Sora','Inter',sans-serif;font-size:26px;font-weight:800;text-align:center;color:var(--ink);margin-bottom:6px}
 .al-card>p{text-align:center;color:var(--muted);font-size:14px}
+.al-or{display:flex;align-items:center;gap:12px;margin:18px 0;color:var(--muted);font-size:14px}
+.al-or::before,.al-or::after{content:'';flex:1;height:1px;background:var(--line)}
+.al-num{font-family:'Sora','Inter',sans-serif;font-size:64px;font-weight:800;line-height:1.1;text-align:center;color:var(--green-700);margin:18px 0}
+.al-card>.al-hint{margin-top:14px;font-size:14.5px;line-height:1.5}
 .al-foot{color:rgba(255,255,255,.7);font-size:13px;margin-top:24px}
 
 /* ───── LAYOUT ───── */
