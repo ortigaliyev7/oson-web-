@@ -11,7 +11,8 @@ const CAR_DATES = [['inspect', "Texnik ko'rik", 'inspect'], ['tint', 'Tonirovka 
   ['gas', 'Gaz balloni tekshiruvi', 'cylinder'], ['license', 'Haydovchilik guvohnomasi', 'idCard'], ['tex', 'Texpasport', 'texCard']];
 const CAR_SHORT = { policy: "Sug'urta", inspect: "Texko'rik", tint: 'Tonirovka', attorney: 'Ishonchnoma', oil: 'Moy', gas: 'Gaz balloni', license: 'Guvohnoma', tex: 'Texpasport' };
 // Hujjat necha oyga beriladi: bugun olingan bo'lsa, bir bosishda (server va bot: services/garage.js TERMS). Avtobus ko'rikdan yiliga 2 marta o'tadi
-const DATE_CHIPS = { inspect: [12], tint: [12], gas: [12], attorney: [12, 24, 36], license: [120], tex: [60] };
+const DATE_CHIPS = { inspect: [12], tint: [12], gas: [36, 24], attorney: [12, 24, 36], license: [120], tex: [60] };
+const GAS_NAME = { 36: 'Metan', 24: 'Propan' }; // ballon sinovi: metan 3 yilda, propan 2 yilda bir (lex.uz 2813673, 77-band)
 const dateChips = (k, c) => (k === 'inspect' && c.vehicle === 'avtobus' ? [6] : DATE_CHIPS[k] || []);
 // Umumiy muddatga tushmaydigan hollar
 const DATE_NOTE = {
@@ -187,7 +188,7 @@ Object.assign(App, {
     showModal(`<h3 class="modal-title">${tt(k === 'policy' ? "Sug'urta polisi" : CAR_KIND[k])}</h3><p class="modal-p">${plateTag(plate, true)}</p>
       <div class="ds-shot"><p>${tt("Hujjatni suratga oling, muddatini o'zimiz topamiz")}</p>${this.uzCamButton('', `App.datePhoto('${k}',event)`, 'dsFile')}
         <input type="file" id="dsFile" accept="image/*" hidden onchange="App.datePhoto('${k}',event)"><div id="dsSt" class="hint-row" aria-live="polite"></div></div>
-      ${chips.length ? `<div class="ds-today"><p class="ds-lab">${tt("Bugun olgan bo'lsangiz")}</p><div class="ds-chips n${chips.length}">${chips.map(m => `<button type="button" onclick="App.dateChip(${m},this)">${tt(m < 12 ? `${m} oy` : `${m / 12} yil`)}</button>`).join('')}</div></div>` : ''}
+      ${chips.length ? `<div class="ds-today"><p class="ds-lab">${tt("Bugun olgan bo'lsangiz")}</p><div class="ds-chips n${chips.length}">${chips.map(m => `<button type="button" onclick="App.dateChip(${m},this)">${k === 'gas' ? `${tt(GAS_NAME[m])}, ` : ''}${tt(m < 12 ? `${m} oy` : `${m / 12} yil`)}</button>`).join('')}</div></div>` : ''}
       <div class="field"><label for="dsDay">${tt('Tugash sanasi')}</label><input class="inp" type="date" id="dsDay" value="${d ? esc(d.day) : ''}" min="2020-01-01" max="2055-12-31">${DATE_NOTE[k] ? `<p class="ds-note">${tt(DATE_NOTE[k])}</p>` : ''}</div>
       <div class="modal-actions">${d ? `<button class="btn btn-ghost" onclick="App.dateSave('${k}',true)">${tt("O'chirish")}</button>` : `<button class="btn btn-ghost" onclick="closeModal()">${tt('Bekor qilish')}</button>`}<button class="btn btn-primary" onclick="App.dateSave('${k}')">${tt('Saqlash')}</button></div>`);
   },

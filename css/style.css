@@ -1751,6 +1751,7 @@ button:focus-visible, a:focus-visible, [role=button]:focus-visible { outline:3px
 .ds-chips button { min-height:46px; border:1px solid var(--line-2); border-radius:13px; background:var(--green-50); color:var(--green-800); font:600 15.5px/1.2 'Inter',sans-serif; cursor:pointer; }
 .ds-chips button:active { background:var(--green-100); }
 .ds-chips button.on { border-color:var(--green-600); background:var(--green-600); color:#fff; }
+.ds-chips.n2 { grid-template-columns:1fr 1fr; }
 .ds-chips.n4 { grid-template-columns:repeat(4,1fr); }
 .ds-chips.n4 button, .ds-chips.add button { padding:0 4px; font-size:15px; font-variant-numeric:tabular-nums; }
 .ds-chips.add { margin:8px 0 0; }
