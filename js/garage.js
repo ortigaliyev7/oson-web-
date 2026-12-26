@@ -10,12 +10,30 @@
 const CAR_DATES = [['inspect', "Texnik ko'rik", 'inspect'], ['tint', 'Tonirovka ruxsati', 'tint'], ['attorney', 'Ishonchnoma', 'sign'], ['oil', 'Moy almashtirish', 'drop'],
   ['gas', 'Gaz balloni tekshiruvi', 'cylinder'], ['license', 'Haydovchilik guvohnomasi', 'idCard'], ['tex', 'Texpasport', 'texCard']];
 const CAR_SHORT = { policy: "Sug'urta", inspect: "Texko'rik", tint: 'Tonirovka', attorney: 'Ishonchnoma', oil: 'Moy', gas: 'Gaz balloni', license: 'Guvohnoma', tex: 'Texpasport' };
-// Sana oynasidagi tayyor muddatlar (oyda): bugundan boshlab
-const DATE_CHIPS = { oil: [3, 6, 12], inspect: [6, 12, 24], tint: [12, 24, 36], attorney: [12, 24, 36], gas: [24, 36, 60] }; // propan 2 yilda, metan 3 yilda bir sinaladi
+// Hujjat necha oyga beriladi: bugun olingan bo'lsa, bir bosishda (server va bot: services/garage.js TERMS). Avtobus ko'rikdan yiliga 2 marta o'tadi
+const DATE_CHIPS = { inspect: [12], tint: [12], gas: [12], attorney: [12, 24, 36], license: [120], tex: [60] };
+const dateChips = (k, c) => (k === 'inspect' && c.vehicle === 'avtobus' ? [6] : DATE_CHIPS[k] || []);
+// Umumiy muddatga tushmaydigan hollar
+const DATE_NOTE = {
+  inspect: "Taksi va avtobus 6 oyda bir, 11–14 yillik shaxsiy mashina 2 yilda bir ko'rikdan o'tadi.",
+  gas: "Hujjatda boshqa sana yozilgan bo'lsa, o'shani kiriting.",
+  attorney: 'Muddati yozilmagan ishonchnoma 1 yil amal qiladi.',
+  tex: "2026-yil 1-apreldan oldin berilgan texpasportda muddat yo'q.",
+};
+// Moy yurilgan yo'l bo'yicha: necha kilometrdan keyin almashtiriladi va bir oyda necha km yuriladi. Traktorda motosoat (server: services/oil.js)
+const OIL = {
+  km: { u: 'km', add: [5000, 7000, 10000], per: [1000, 2000, 3000, 5000], eg: '120 000', now: 'Hozirgi probeg, km', next: 'Qaysi kilometrda almashtirasiz?', goes: 'Bir oyda necha km yurasiz?' },
+  truck: { u: 'km', add: [10000, 15000, 20000], per: [2000, 5000, 8000, 12000], eg: '250 000', now: 'Hozirgi probeg, km', next: 'Qaysi kilometrda almashtirasiz?', goes: 'Bir oyda necha km yurasiz?' },
+  moto: { u: 'km', add: [1000, 2000, 3000], per: [300, 500, 1000, 2000], eg: '12 000', now: 'Hozirgi probeg, km', next: 'Qaysi kilometrda almashtirasiz?', goes: 'Bir oyda necha km yurasiz?' },
+  soat: { u: 'soat', add: [125, 250, 500], per: [50, 100, 200, 300], eg: '1 200', now: 'Hozirgi motosoat', next: 'Qaysi motosoatda almashtirasiz?', goes: 'Bir oyda necha soat ishlaydi?' },
+};
+const oilSet = (c) => { const p = carPic(c); return p === 'tractor' ? OIL.soat : p === 'moto' || p === 'scooter' ? OIL.moto : p === 'truck' || p === 'bus' ? OIL.truck : OIL.km; };
+const spaced = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+const digits = (id) => { const el = document.getElementById(id); return el ? +el.value.replace(/\D/g, '') || 0 : 0; };
 // Mototsikl va skuterda oyna ham, gaz balloni ham yo'q: bu qatorlar faqat sanasi avval kiritilgan bo'lsa ko'rinadi
 const carKinds = (c) => CAR_DATES.filter(([k]) => !(['tint', 'gas'].includes(k) && ['moto', 'scooter'].includes(carPic(c)) && !c.dates[k]));
 // Hujjatda faqat tekshirilgan yoki berilgan sana bo'lsa, tugashi shu qoida bilan hisoblanadi (server: services/docDate.js)
-const DATE_WHY = { gas3: 'Metan balloni 3 yilda bir tekshiriladi', gas2: 'Propan balloni 2 yilda bir tekshiriladi', tint1: 'Ruxsatnoma 1 yilga beriladi', license10: 'Guvohnoma 10 yilga beriladi', attorney_years: "Muddati ishonchnomadagi yillar bo'yicha hisoblandi" };
+const DATE_WHY = { gas3: 'Metan balloni 3 yilda bir tekshiriladi', gas2: 'Propan balloni 2 yilda bir tekshiriladi', tint1: 'Ruxsatnoma 1 yilga beriladi', license10: 'Guvohnoma 10 yilga beriladi', tex5: 'Texpasport 5 yilga beriladi', attorney_years: "Muddati ishonchnomadagi yillar bo'yicha hisoblandi" };
 const carPicKey = (c) => (c.vehicle === 'boshqa' ? 'boshqa:' + carPic(c) : c.vehicle || 'yengil');
 const CAR_KIND = Object.fromEntries([['policy', "Sug'urta polisi"], ...CAR_DATES]);
 const CARS_KEY = 'oson_cars';
@@ -83,9 +101,10 @@ Object.assign(App, {
     if (!all.length) return ['Muddatlarni kiriting', 'none'];
     const [k, n] = all[0];
     if (n > 30) return c.policy ? ['Hammasi joyida', 'ok'] : ['Polis muddatini kiriting', 'none'];
-    return [`${tt(CAR_SHORT[k])}: ${k === 'oil' ? this.oilText(n).toLowerCase() : dayText(n).toLowerCase()}`, dayTone(n)];
+    return [`${tt(CAR_SHORT[k])}: ${k === 'oil' ? this.oilText(c.dates.oil).toLowerCase() : dayText(n).toLowerCase()}`, dayTone(n)];
   },
-  oilText(n) { return n < 0 ? tt("Vaqti o'tgan") : n === 0 ? tt('Bugun') : n === 1 ? tt('Ertaga') : `${n} ${tt('kun qoldi')}`; },
+  // Moy: qolgan yo'l kunma-kun oylik yurishga qarab kamayib boradi. Faqat sana kiritilgan eski yozuvda kun ko'rinadi
+  oilText({ days: n, oil }) { return oil ? (n > 0 && oil.left > 0 ? `~${spaced(oil.left)} ${tt(oil.u)} ${tt('qoldi')}` : tt('Vaqti keldi')) : n < 0 ? tt("Vaqti o'tgan") : n === 0 ? tt('Bugun') : n === 1 ? tt('Ertaga') : `${n} ${tt('kun qoldi')}`; },
   carSlide(c, eager) {
     const [t, tone] = this.carState(c);
     return `<div class="gs" role="button" tabindex="0" onclick="App.go('/cars/${esc(c.plate)}')" onkeydown="if(event.key==='Enter')this.click()">
@@ -110,7 +129,7 @@ Object.assign(App, {
         <span class="gz-a"><svg viewBox="0 0 100 54" aria-hidden="true"><path d="M10 49a40 40 0 0 1 80 0"/>${len > 1 ? `<path class="v" d="M10 49a40 40 0 0 1 80 0" stroke-dasharray="${len.toFixed(1)} 200"/>` : ''}</svg>
           <b>${!d ? I.plus : n < 0 ? '!' : n}</b></span><span class="gz-l">${tt(CAR_SHORT[k])}</span><i>${!d ? tt('Sana kiriting') : n < 0 ? tt("Muddati o'tgan") : tt('kun qoldi')}</i></button>`;
     };
-    const cell = (k) => { const d = c.dates[k], tone = d ? dayTone(d.days) : 'none'; return `<button class="tl ${tone}" onclick="App.dateSheet('${k}','${plate}')"><span>${I[CAR_DATES.find(x => x[0] === k)[2]]}</span><div><b>${tt(CAR_SHORT[k])}</b><i>${d ? (k === 'oil' ? this.oilText(d.days) : dayText(d.days)) : tt('Sana kiriting')}</i></div></button>`; };
+    const cell = (k) => { const d = c.dates[k], tone = d ? dayTone(d.days) : 'none'; return `<button class="tl ${tone}" onclick="App.dateSheet('${k}','${plate}')"><span>${I[CAR_DATES.find(x => x[0] === k)[2]]}</span><div><b>${tt(CAR_SHORT[k])}</b><i>${d ? (k === 'oil' ? this.oilText(d) : dayText(d.days)) : tt(k === 'oil' ? 'Probegni kiriting' : 'Sana kiriting')}</i></div></button>`; };
     return `${act}<div class="gzs">${g('policy', p && { days: p.days })}${g('inspect', c.dates.inspect)}${g(third, c.dates[third])}</div><div class="tls">${small.map(cell).join('')}</div>`;
   },
   // Bitta qatorlik karta: raqam, nomi, holati va rasmi. Tugma faqat yangilash vaqti kelganda
@@ -156,20 +175,20 @@ Object.assign(App, {
   },
   carDate(k, d) {
     const ic = I[(CAR_DATES.find(x => x[0] === k) || [])[2]] || '';
-    return `<button class="drow" onclick="App.dateSheet('${k}','${esc(this._car.plate)}')"><span>${ic}${tt(k === 'policy' ? 'Polis tugash sanasi' : CAR_KIND[k])}</span>${d ? `<b>${humanDay(d.day)}<i class="${dayTone(d.days)}">${k === 'oil' ? this.oilText(d.days) : dayText(d.days)}</i></b>` : `<b class="add">${tt("Qo'shish")}</b>`}</button>`;
+    return `<button class="drow" onclick="App.dateSheet('${k}','${esc(this._car.plate)}')"><span>${ic}${tt(k === 'policy' ? 'Polis tugash sanasi' : CAR_KIND[k])}</span>${d ? `<b>${d.oil ? `${spaced(d.oil.next)} ${tt(d.oil.u)}` : humanDay(d.day)}<i class="${dayTone(d.days)}">${k === 'oil' ? this.oilText(d) : dayText(d.days)}</i></b>` : `<b class="add">${tt("Qo'shish")}</b>`}</button>`;
   },
-  // Sana oynasi: tayyor muddatlar yoki telefonning o'z kalendari
+  // Sana oynasi: hujjat rasmi, bugun olingan bo'lsa tayyor muddat yoki telefonning o'z kalendari. Moy uchun alohida oyna
   dateSheet(k, plate) {
     const c = (this._cars || this.carsLocal() || []).find(x => x.plate === plate);
     if (!c) return;
     this._car = c;
-    const d = k === 'policy' ? c.policy && { day: c.policy.end } : c.dates[k], chips = DATE_CHIPS[k] || [];
-    const lab = k === 'oil' ? 'Keyingi moy almashtirish sanasi' : 'Tugash sanasi';
+    if (k === 'oil') return this.oilSheet(c);
+    const d = k === 'policy' ? c.policy && { day: c.policy.end } : c.dates[k], chips = dateChips(k, c);
     showModal(`<h3 class="modal-title">${tt(k === 'policy' ? "Sug'urta polisi" : CAR_KIND[k])}</h3><p class="modal-p">${plateTag(plate, true)}</p>
-      ${k === 'oil' ? '' : `<div class="ds-shot"><p>${tt("Hujjatni suratga oling, muddatini o'zimiz topamiz")}</p>${this.uzCamButton('', `App.datePhoto('${k}',event)`, 'dsFile')}
-        <input type="file" id="dsFile" accept="image/*" hidden onchange="App.datePhoto('${k}',event)"><div id="dsSt" class="hint-row" aria-live="polite"></div></div>`}
-      ${chips.length ? `<p class="ds-lab">${tt('Bugundan boshlab')}</p><div class="ds-chips">${chips.map(m => `<button type="button" onclick="App.dateChip(${m})">${m < 12 ? `${m} ${tt('oy')}` : `${m / 12} ${tt('yil')}`}</button>`).join('')}</div>` : ''}
-      <div class="field"><label for="dsDay">${tt(lab)}</label><input class="inp" type="date" id="dsDay" value="${d ? esc(d.day) : ''}" min="2020-01-01" max="2055-12-31"></div>
+      <div class="ds-shot"><p>${tt("Hujjatni suratga oling, muddatini o'zimiz topamiz")}</p>${this.uzCamButton('', `App.datePhoto('${k}',event)`, 'dsFile')}
+        <input type="file" id="dsFile" accept="image/*" hidden onchange="App.datePhoto('${k}',event)"><div id="dsSt" class="hint-row" aria-live="polite"></div></div>
+      ${chips.length ? `<div class="ds-today"><p class="ds-lab">${tt("Bugun olgan bo'lsangiz")}</p><div class="ds-chips n${chips.length}">${chips.map(m => `<button type="button" onclick="App.dateChip(${m},this)">${tt(m < 12 ? `${m} oy` : `${m / 12} yil`)}</button>`).join('')}</div></div>` : ''}
+      <div class="field"><label for="dsDay">${tt('Tugash sanasi')}</label><input class="inp" type="date" id="dsDay" value="${d ? esc(d.day) : ''}" min="2020-01-01" max="2055-12-31">${DATE_NOTE[k] ? `<p class="ds-note">${tt(DATE_NOTE[k])}</p>` : ''}</div>
       <div class="modal-actions">${d ? `<button class="btn btn-ghost" onclick="App.dateSave('${k}',true)">${tt("O'chirish")}</button>` : `<button class="btn btn-ghost" onclick="closeModal()">${tt('Bekor qilish')}</button>`}<button class="btn btn-primary" onclick="App.dateSave('${k}')">${tt('Saqlash')}</button></div>`);
   },
   // Hujjat rasmidan tugash sanasi: rasm serverda saqlanmaydi, sana maydonga yoziladi, mijoz ko'rib "Saqlash"ni bosadi
@@ -194,11 +213,56 @@ Object.assign(App, {
       st('bad', I.warn, r && r.ok ? `${warn ? `${warn}. ` : ''}${back}${tt("Tugash sanasi topilmadi, uni o'zingiz yozing")}` : tt(r && r.error ? r.error : "Sanani topa olmadik. Yorug' joyda qayta suratga oling yoki sanani o'zingiz yozing"));
     });
   },
-  dateChip(m) {
+  dateChip(m, el) {
+    if (el) [...el.parentNode.children].forEach(x => x.classList.toggle('on', x === el));
     const t = new Date(Date.now() + 5 * 36e5), day = t.getUTCDate();
     t.setUTCDate(1); t.setUTCMonth(t.getUTCMonth() + m);
     t.setUTCDate(Math.min(day, new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate()));
     document.getElementById('dsDay').value = t.toISOString().slice(0, 10);
+  },
+  // ---------- MOY: KILOMETR BO'YICHA ----------
+  oilSheet(c) {
+    const S = oilSet(c), o = (c.dates.oil || {}).oil, was = o && o.u === S.u ? o : null;
+    this._oil = { S, was, per: was ? was.per : 0, byHand: false };
+    const chip = (n, fn, on) => `<button type="button" data-n="${n}" class="${on ? 'on' : ''}" onclick="App.${fn}(${n})">${fn === 'oilAdd' ? '+' : ''}${spaced(n)}</button>`;
+    const inp = (id, lab, v) => `<label for="${id}">${tt(lab)}</label><input class="inp" id="${id}" inputmode="numeric" autocomplete="off" maxlength="11" placeholder="${tt('Masalan')}: ${id === 'olKm' ? S.eg : spaced(+S.eg.replace(/ /g, '') + S.add[1])}" value="${v ? spaced(v) : ''}" oninput="App.oilType(this)">`;
+    showModal(`<h3 class="modal-title">${tt('Moy almashtirish')}</h3><p class="modal-p">${plateTag(c.plate, true)}</p>
+      <div class="field ol-top">${inp('olKm', S.now, was && was.km)}${was ? `<p class="ds-note">${humanDay(was.at)} ${tt('da yozilgan. Hozirgisini kiriting')}</p>` : ''}</div>
+      <div class="field">${inp('olNext', S.next, was && was.next)}<div class="ds-chips add" id="olAdd">${S.add.map(n => chip(n, 'oilAdd')).join('')}</div></div>
+      <p class="ds-lab ol-lab">${tt(S.goes)}</p><div class="ds-chips n4" id="olPer">${S.per.map(n => chip(n, 'oilPer', was && was.per === n)).join('')}</div>
+      <p class="ol-res" id="olRes" aria-live="polite"></p>
+      <div class="modal-actions">${c.dates.oil ? `<button class="btn btn-ghost" onclick="App.dateSave('oil',true)">${tt("O'chirish")}</button>` : `<button class="btn btn-ghost" onclick="closeModal()">${tt('Bekor qilish')}</button>`}<button class="btn btn-primary" onclick="App.oilSave()">${tt('Saqlash')}</button></div>`);
+    this.oilShow();
+  },
+  oilType(el) { const n = el.value.replace(/\D/g, '').slice(0, 7); el.value = n ? spaced(+n) : ''; if (el.id === 'olNext') this._oil.add = 0; this.oilShow(); },
+  oilAdd(n) {
+    const km = digits('olKm');
+    if (!km) { document.getElementById('olKm').focus(); return toast(tt(this._oil.S.u === 'km' ? 'Avval hozirgi probegni yozing' : 'Avval hozirgi motosoatni yozing'), 'err'); }
+    this._oil.add = n;
+    this.oilShow();
+  },
+  oilPer(n) { this._oil.per = n; this._oil.byHand = true; this.oilShow(); },
+  // Tugmalar holati va natija: necha km qoldi, taxminan qaysi kuni. Hisob serverdagidek (services/oil.js)
+  oilShow() {
+    const o = this._oil, km = digits('olKm'), res = document.getElementById('olRes'), today = new Date(Date.now() + 5 * 36e5).toISOString().slice(0, 10);
+    if (o.add && km) document.getElementById('olNext').value = spaced(km + o.add); // probeg tuzatilsa, tanlangan masofa saqlanadi
+    const next = digits('olNext'), days = o.was ? Math.round((Date.parse(today) - Date.parse(o.was.at)) / 864e5) : 0;
+    if (o.was && !o.byHand) o.per = km > o.was.km && days >= 14 ? Math.min(o.S.u === 'km' ? 30000 : 720, Math.max(o.S.u === 'km' ? 100 : 5, Math.round((km - o.was.km) / days * 30))) : o.was.per;
+    document.querySelectorAll('#olAdd button').forEach(x => x.classList.toggle('on', !!km && next - km === +x.dataset.n));
+    document.querySelectorAll('#olPer button').forEach(x => x.classList.toggle('on', o.per === +x.dataset.n));
+    if (!km || !(next > km) || !o.per) { res.textContent = ''; return; }
+    const from = o.was && o.was.km === km ? Date.parse(o.was.at) : Date.parse(today), at = from + Math.round((next - km) / o.per * 30) * 864e5, cap = Date.parse(today) + 365 * 864e5;
+    const own = o.was && !o.byHand && o.per !== o.was.per ? `${tt('Oyiga')} ~${spaced(o.per)} ${tt(o.S.u)}. ` : '';
+    res.innerHTML = `${own}${tt('Moy vaqti taxminan')} <b>${humanDay(new Date(Math.min(at, cap)).toISOString().slice(0, 10))}</b>${at > cap ? `. ${tt('Kam yurilsa ham, moy yiliga bir marta yangilanadi')}` : ''}`;
+  },
+  oilSave() {
+    const o = this._oil, km = digits('olKm'), next = digits('olNext'), bad = (id, t) => { const el = document.getElementById(id); if (el) el.focus(); toast(tt(t), 'err'); }, isKm = o.S.u === 'km';
+    if (!km) return bad('olKm', isKm ? 'Hozirgi probegni yozing' : 'Hozirgi motosoatni yozing');
+    if (!next) return bad('olNext', isKm ? 'Qaysi kilometrda almashtirishni yozing' : 'Qaysi motosoatda almashtirishni yozing');
+    if (next <= km) return bad('olNext', isKm ? "Keyingi almashtirish hozirgi probegdan katta bo'lishi kerak" : "Keyingi almashtirish hozirgi motosoatdan katta bo'lishi kerak");
+    if (!o.per) return bad('', isKm ? 'Bir oyda necha km yurishingizni tanlang' : 'Bir oyda necha soat ishlashini tanlang');
+    closeModal();
+    return this.carSave({ oil: { km, next, per: o.per, u: o.S.u } }, "Saqlandi, o'zimiz eslatamiz");
   },
   dateSave(k, drop) {
     const inp = document.getElementById('dsDay'), v = drop ? '' : inp.value;

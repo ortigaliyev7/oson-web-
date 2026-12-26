@@ -1750,6 +1750,15 @@ button:focus-visible, a:focus-visible, [role=button]:focus-visible { outline:3px
 .ds-chips { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:16px; }
 .ds-chips button { min-height:46px; border:1px solid var(--line-2); border-radius:13px; background:var(--green-50); color:var(--green-800); font:600 15.5px/1.2 'Inter',sans-serif; cursor:pointer; }
 .ds-chips button:active { background:var(--green-100); }
+.ds-chips button.on { border-color:var(--green-600); background:var(--green-600); color:#fff; }
+.ds-chips.n4 { grid-template-columns:repeat(4,1fr); }
+.ds-chips.n4 button, .ds-chips.add button { padding:0 4px; font-size:15px; font-variant-numeric:tabular-nums; }
+.ds-chips.add { margin:8px 0 0; }
+.ds-today:has(.n1) { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; }
+.ds-today .n1 { grid-template-columns:1fr; margin:0; } .ds-today .n1 button { min-width:112px; padding:0 18px; } .ds-today:has(.n1) .ds-lab { margin:0; font-size:15px; }
+.ds-note { margin:7px 0 0; font-size:14px; line-height:1.4; color:var(--ink-2); }
+.ol-top { margin-top:16px; } .ol-lab { font-size:15px; font-weight:600; }
+.ol-res { margin:-4px 0 14px; font-size:15px; line-height:1.4; color:var(--ink-2); } .ol-res:empty { display:none; } .ol-res b { color:var(--ink); }
 
 /* Yaqin joylar */
 .places { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
