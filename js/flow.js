@@ -20,8 +20,9 @@ Object.assign(App, {
   // type: 'renew' — eski polisni yangilash, 'new' — yangi polis
   // stay=true — AI operator ichida: qoralama ochiladi, sahifa almashmaydi
   // from — bizda yozilgan polis (ro'yxatdagi ariza): raqami va mashinasi tayyor, hujjat so'ralmaydi
+  // Kirmagan mehmon AI operator bilan arizani to'ldira oladi, faqat yuborishda kiradi
   begin(type, stay, from) {
-    if (!this.isAuthed()) {
+    if (!this.isAuthed() && !stay) {
       try { sessionStorage.setItem('oson_intent', type); } catch (e) {}
       return this.go('/login');
     }
@@ -43,7 +44,7 @@ Object.assign(App, {
     this.adEvent('InitiateCheckout');
     this._saved = null;
     if (from && this.applySaved(from, stay)) return;
-    if (type !== 'renew') this.offerPrefill(); else this.offerSaved();
+    if (this.isAuthed()) { if (type !== 'renew') this.offerPrefill(); else this.offerSaved(); }
     if (stay) return;
     const first = '/new/' + this.flowSteps()[0];
     if (location.hash === '#' + first) this.route(); else this.go(first);
@@ -69,7 +70,7 @@ Object.assign(App, {
           <span class="bp-go">${I.arrowRight}</span>
         </button>
       </div>
-      ${this.aiCard()}`;
+      ${this.aiBox()}`;
   },
 
   // ---------- QADAMLAR ----------
@@ -724,10 +725,12 @@ Object.assign(App, {
     try {
       const [cfg, ub] = await Promise.all([this._refCfg || ClientAPI.refConfig(), ClientAPI.refUser(this.user.phone)]);
       this._refCfg = cfg;
-      if (!box.isConnected || !cfg.enabled || !cfg.allow_discount || !(ub.balance > 0)) return;
+      if (!box.isConnected || !cfg.enabled || !cfg.allow_discount) return;
+      const free = ub.available === undefined ? ub.balance : ub.available; // kartaga so'ralgani chegirmaga ketmaydi
+      if (!(free > 0)) return;
       const on = (d.bonus_used || 0) > 0;
-      box.innerHTML = `<button class="switch-row" role="switch" aria-checked="${on}" onclick="App.toggleBonusUse(${!on},${+ub.balance})">
-        <span>${tt('Bonusdan foydalanish')}<i>${tt('Balans')}: ${fmtSom(ub.balance)}</i></span><span class="toggle ${on ? 'on' : ''}"><span class="toggle-knob"></span></span></button>`;
+      box.innerHTML = `<button class="switch-row" role="switch" aria-checked="${on}" onclick="App.toggleBonusUse(${!on},${+free})">
+        <span>${tt('Bonusdan foydalanish')}<i>${tt('Balans')}: ${fmtSom(free)}</i></span><span class="toggle ${on ? 'on' : ''}"><span class="toggle-knob"></span></span></button>`;
     } catch (e) { /* ixtiyoriy */ }
   },
   toggleBonusUse(on, balance) {

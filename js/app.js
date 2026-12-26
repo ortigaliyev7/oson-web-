@@ -401,7 +401,7 @@ const App = {
     if (path !== 'login') this.stopSessionPoll();
 
     // Himoyalangan sahifalar
-    const protectedViews = ['dashboard','new','apps','status','profile','notifications','chat','bonus','ai'];
+    const protectedViews = ['dashboard','new','apps','status','profile','notifications','chat','bonus']; // 'ai' mehmonga ham ochiq
     if (protectedViews.includes(path) && !this.isAuthed()) {
       return this.go('/login');
     }
@@ -485,6 +485,92 @@ const App = {
     try { await navigator.clipboard.writeText(link); toast('Havola nusxalandi', 'success'); }
     catch { prompt('Havolani nusxalang:', link); }
   },
+  // ---------- BONUSNI KARTAGA OLISH ----------
+  // Mijoz karta yuboradi → biz o'tkazamiz → cheki shu yerda → balans 0 bo'ladi
+  payoutCard(cfg, ub) {
+    const p = ub.payout, days = +cfg.payout_days || 7, date = (t) => fmtDay(+t);
+    const ask = (lab) => `<button class="btn btn-primary btn-block" onclick="App.payoutForm()">${I.card} ${tt(lab)}</button>`;
+    this._payout = { amount: ub.balance, days };
+    let html = '';
+    if (p && p.status === 'open') return `
+      <div class="po-card">
+        <div class="po-top"><b>${tt("So'rov qabul qilindi")}</b><span>${fmtSom(p.amount)}</span></div>
+        <div class="kv2"><span>${tt('Karta')}</span><b data-raw>${esc(p.brand)} •••• ${esc(p.last4)}</b></div>
+        <div class="kv2"><span>${tt('Karta egasi')}</span><b data-raw>${esc(p.holder)}</b></div>
+        <div class="kv2"><span>${tt("O'tkazamiz")}</span><b>${date(p.due_at)} ${tt('gacha')}</b></div>
+        <p>${tt("Pul o'tkazilgach, cheki shu yerda va Telegramda chiqadi.")}</p>
+        <div class="po-btns"><button class="btn btn-outline" onclick="App.payoutForm(true)">${tt("Kartani o'zgartirish")}</button><button class="btn btn-ghost" onclick="App.payoutCancel()">${tt('Bekor qilish')}</button></div>
+      </div>`;
+    if (p && p.status === 'paid') {
+      html += `<div class="po-card paid">
+        <div class="po-top"><b>${tt("Bonusingiz to'landi")}</b><span>${fmtSom(p.amount)}</span></div>
+        <div class="kv2"><span>${tt('Karta')}</span><b data-raw>${esc(p.brand)} •••• ${esc(p.last4)}</b></div>
+        <div class="kv2"><span>${tt("To'langan kun")}</span><b>${date(p.paid_at)}</b></div>
+        ${p.receipt ? `<a class="btn btn-outline btn-block" href="${UPLOADS}/${esc(p.receipt)}" target="_blank" rel="noopener">${I.doc} ${tt("Chekni ko'rish")}</a>` : ''}
+        ${p.confirmed ? `<p>${tt(p.confirmed === 'yes' ? 'Pul tushganini tasdiqladingiz.' : "Operatorga xabar berdik, tekshirib siz bilan bog'lanadi.")}</p>`
+          : `<p>${tt('Pul kartangizga tushdimi?')}</p><div class="po-btns"><button class="btn btn-primary" onclick="App.payoutConfirm('${esc(p.id)}',true)">${tt('Ha, tushdi')}</button><button class="btn btn-ghost" onclick="App.payoutConfirm('${esc(p.id)}',false)">${tt("Yo'q, tushmadi")}</button></div>`}
+      </div>`;
+    }
+    if (p && p.status === 'rejected') html += `<div class="hint-row bad">${I.warn}<span><b>${tt("Bonus so'rovi qaytarildi")}.</b> ${esc(p.reason)}</span></div>`;
+    if (!(ub.balance > 0)) return html;
+    if (ub.payout_locked) return html + `<div class="bxn-wait">${I.clock} ${tt("Bonusni kartaga olishgacha qolgan kun")}: ${ub.payout_available_in_days}</div>`;
+    if (ub.balance < (+cfg.payout_min || 0)) return html + `<div class="bxn-wait">${I.clock} ${tt('Kartaga olish uchun eng kam bonus')}: ${fmtSom(cfg.payout_min)}</div>`;
+    return html + `<div class="po-go">${ask('Bonusni kartaga olish')}<p>${tt("Karta raqamini yuborasiz, pulni o'tkazib, chekini beramiz. Muddati, kun")}: ${days}</p></div>`;
+  },
+  payoutForm(change) {
+    const o = this._payout || {};
+    showModal(`<h3 class="modal-title">${tt(change ? "Kartani o'zgartirish" : 'Bonusni kartaga olish')}</h3>
+      ${change ? '' : `<p class="modal-p">${tt('Summa')}: <b>${fmtSom(o.amount)}</b></p>`}
+      <form onsubmit="event.preventDefault();App.payoutSend()">
+        <div class="field"><label for="poCard">${tt('Karta raqami')}</label>
+          <input class="inp po-num" id="poCard" inputmode="numeric" autocomplete="off" maxlength="19" placeholder="8600 0000 0000 0000" oninput="App.payoutType(this)"></div>
+        <div class="field"><label for="poHolder">${tt('Karta egasining ism-familiyasi')}</label>
+          <input class="inp" id="poHolder" autocomplete="off" maxlength="60"></div>
+        <p class="err-text" id="poErr" role="alert"></p>
+        <div class="hint-row info">${I.lock}<span>${tt("Faqat 16 ta raqam kerak. SMS kod, parol va kartaning muddatini so'ramaymiz, hech kimga aytmang.")}</span></div>
+        <div class="modal-actions"><button type="button" class="btn btn-ghost" onclick="closeModal()">${tt('Bekor qilish')}</button><button class="btn btn-primary" id="poBtn">${tt('Yuborish')}</button></div>
+      </form>`);
+    this._poSure = '';
+    setTimeout(() => { const i = document.getElementById('poCard'); if (i) i.focus(); }, 60);
+  },
+  payoutType(el) {
+    const at = el.value.slice(0, el.selectionStart).replace(/\D/g, '').length, v = el.value.replace(/\D/g, '').slice(0, 16);
+    el.value = v.replace(/(\d{4})(?=\d)/g, '$1 ');
+    const pos = at + Math.floor(Math.max(0, at - 1) / 4); // kursor raqam o'rtasida turgan bo'lsa, joyida qoladi
+    el.setSelectionRange(pos, pos);
+  },
+  async payoutSend() {
+    const card = document.getElementById('poCard').value.replace(/\D/g, ''), holder = document.getElementById('poHolder').value.trim();
+    const err = document.getElementById('poErr'), btn = document.getElementById('poBtn');
+    err.textContent = '';
+    if (card.length !== 16) { err.textContent = tt("Karta raqami 16 ta raqam bo'ladi"); return; }
+    if (holder.replace(/[^\p{L}]/gu, '').length < 4) { err.textContent = tt('Karta egasining ism-familiyasini yozing'); return; }
+    setLoading(btn, true, tt('Yuborilmoqda...'));
+    try {
+      await ClientAPI.payoutRequest(card, holder, this._poSure === card);
+      closeModal();
+      toast(tt("So'rov qabul qilindi"), 'success');
+      this.viewBonusClient();
+    } catch (e) {
+      setLoading(btn, false);
+      const check = e.data && e.data.code === 'check';
+      if (check) this._poSure = card;
+      err.textContent = tt(e.message) + (check ? '. ' + tt("Raqam to'g'ri bo'lsa, yana bir marta yuboring.") : '');
+    }
+  },
+  payoutCancel() {
+    showModal(`<h3 class="modal-title">${tt("So'rovni bekor qilasizmi?")}</h3><p class="modal-p">${tt('Bonusingiz joyida qoladi, keyin qayta yuborsangiz bo\'ladi.')}</p>
+      <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">${tt("Yo'q")}</button><button class="btn btn-primary" onclick="App.payoutCancelYes()">${tt('Ha, bekor qilaman')}</button></div>`);
+  },
+  async payoutCancelYes() {
+    closeModal();
+    try { await ClientAPI.payoutCancel(); toast(tt("So'rov bekor qilindi"), 'success'); } catch (e) { toast(tt(e.message), 'err'); }
+    this.viewBonusClient();
+  },
+  async payoutConfirm(id, ok) {
+    try { await ClientAPI.payoutConfirm(id, ok); toast(tt(ok ? 'Rahmat!' : 'Operatorga xabar berdik'), 'success'); this.viewBonusClient(); }
+    catch (e) { toast(tt(e.message), 'err'); }
+  },
   async viewBonusClient() {
     this.root.innerHTML = this.topbar('Bonus', '/dashboard') + `<div class="app-shell"><div class="wrap app-main app-view">${this.loadingBlock ? this.loadingBlock() : ''}</div></div>`;
     try {
@@ -499,7 +585,8 @@ const App = {
         <div class="bx-tx">
           <div><b>${t.type==='earned'?'Bonus qo\'shildi':t.type==='paid'?'To\'lab berildi':t.type==='discount'?'Chegirma':'—'}</b>
             <span>${fmtDate(t.createdAt)}</span>
-            ${t.note ? `<span class="bx-tx-note">${esc(plainText(t.note))}</span>` : ''}</div>
+            ${t.note ? `<span class="bx-tx-note">${esc(plainText(t.note))}</span>` : ''}
+            ${t.receipt ? `<a class="bx-tx-note" href="${UPLOADS}/${esc(t.receipt)}" target="_blank" rel="noopener">${tt("Chekni ko'rish")}</a>` : ''}</div>
           <div class="bx-amt ${t.amount<0?'neg':''}">${t.amount>0?'+':''}${fmtSom(Math.abs(t.amount))}</div>
         </div>`).join('') : `<p class="muted-text" style="text-align:center;padding:16px">Hozircha tranzaksiya yo'q</p>`;
 
@@ -530,7 +617,7 @@ const App = {
           </div>
         </div>
 
-        ${ub.balance > 0 ? (ub.payout_locked
+        ${cfg.payout_card ? this.payoutCard(cfg, ub) : ub.balance > 0 ? (ub.payout_locked
           ? `<div class="bxn-wait">${I.clock} Yana ${ub.payout_available_in_days} kundan keyin so'rashingiz mumkin</div>`
           : (contact ? `<a href="${esc(contact)}" target="_blank" class="btn btn-primary" style="width:100%;margin-bottom:14px">${I.send} Bonusni olish uchun murojaat</a>` : '')
         ) : ''}
@@ -575,7 +662,7 @@ const App = {
             <div class="bx-step"><span class="bx-num">2</span><span>Do'stingiz shu havola orqali ariza to'ldiradi</span></div>
             <div class="bx-step bx-step-key"><span class="bx-num">3</span><span><b>To'lov qilib, ariza yakunlangach</b> — bonus tushadi</span></div>
           </div>
-          ${ub.payout_locked ? `<div class="bx-contact-note bx-locked">
+          ${cfg.payout_card ? '' : ub.payout_locked ? `<div class="bx-contact-note bx-locked">
             <div class="bcn-ic">${I.clock}</div>
             <div class="bcn-txt"><b>Bonusni yechib olish</b><span>Yana ${ub.payout_available_in_days} kundan keyin murojaat qilishingiz mumkin</span></div>
           </div>` : (contact ? `<a href="${esc(contact)}" target="_blank" class="bx-contact-note">
@@ -695,7 +782,10 @@ const App = {
         <div class="auth-shield">${I.shield}</div>
       </div>
       <div class="auth-form-side">
-        <div class="auth-box" id="authBox">${this.loginPhoneStep()}</div>
+        <div class="auth-side-in">
+          <div class="auth-box" id="authBox">${this.loginPhoneStep()}</div>
+          ${this.aiBox()}
+        </div>
       </div>
     </div>`;
     this.prepTelegramLogin();
@@ -1615,11 +1705,11 @@ const App = {
         list.sort((a,b)=> new Date(b.created_at||b.createdAt||0) - new Date(a.created_at||a.createdAt||0));
         box.innerHTML = list.map(n => {
           const d = n.data || {};
-          const appId = n.app_id || d.app_id;
+          const appId = n.app_id || d.app_id, to = appId ? `/status/${appId}` : /^bonus/.test(d.type || n.type || '') ? '/bonus' : '';
           const media = d.image ? `<img class="ni-media" src="${esc(d.image)}" onclick="event.stopPropagation()">`
             : d.video ? `<video class="ni-media" src="${esc(d.video)}" controls onclick="event.stopPropagation()"></video>` : '';
           return `
-          <div class="notif-item ${n.is_read?'':'unread'}" ${appId?`onclick="App.go('/status/${appId}')"`:''}>
+          <div class="notif-item ${n.is_read?'':'unread'}" ${to?`onclick="App.go('${esc(to)}')"`:''}>
             <div class="ni-ic">${I.bell}</div>
             <div class="ni-body">
               <h4>${esc(plainText(n.title)||'Bildirishnoma')}</h4>
@@ -1754,11 +1844,11 @@ const App = {
   openSupport() {
     const tg = (this.appSettings && this.appSettings.contact_admin_tg_url) || BOT_LINK;
     showModal(`
-      <h3 class="modal-title">Yordam</h3>
-      <p style="color:var(--ink-2);margin-bottom:16px">Savollaringiz bo'lsa biz bilan bog'laning:</p>
-      <a class="support-link support-tg" href="${tg}" target="_blank" rel="noopener">${telegramLogoSVG()}<span>Telegram orqali yozish</span></a>
+      <h3 class="modal-title">${tt('Yordam')}</h3>
+      <button class="support-link support-ai" onclick="App.openAI()"><span class="op-face">${opFace()}</span><span>${tt('AI operator')}<small>${tt('Darhol javob beradi')}</small></span></button>
+      <a class="support-link support-tg" href="${tg}" target="_blank" rel="noopener">${telegramLogoSVG()}<span>${tt('Telegram orqali yozish')}</span></a>
       <a class="support-link" href="tel:+998907772477">${I.phone}<span>+998 90 777 24 77</span></a>
-      <div class="modal-actions"><button class="btn btn-ghost btn-block" onclick="closeModal()">Yopish</button></div>`);
+      <div class="modal-actions"><button class="btn btn-ghost btn-block" onclick="closeModal()">${tt('Yopish')}</button></div>`);
   },
   confirmLogout() {
     showModal(`

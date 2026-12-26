@@ -1713,11 +1713,12 @@ const Admin = {
           <div class="setting-row">
             <div class="setting-txt">
               <h3>AI operator</h3>
-              <p>Bepul. Mijoz bilan yozishib, arizani to'ldirib beradi. Bugun ${ai.today} ta xabar.</p>
+              <p>Bepul. Savollarga javob beradi, arizani to'ldiradi. Kirmagan odam ham yoza oladi. Bugun ${ai.today} ta xabar.</p>
             </div>
             <button class="toggle ${ai.enabled?'on':''}" id="tgAI" aria-label="AI operator" onclick="Admin.toggleAI(${!ai.enabled})"><span class="toggle-knob"></span></button>
           </div>
           ${ai.blocked.map(b => `<div class="kv"><span>${esc(b.name || fmtPhone(b.phone))} — ${fmtDay(b.until)} gacha o'chirilgan</span><b><button class="btn btn-ghost btn-sm" onclick="Admin.unblockAI('${b.id}')">Yoqish</button></b></div>`).join('')}
+          ${ai.questions ? this.aiDesk(ai) : ''}
         </div>` : ''}
 
         <div class="adm-card setting-card" data-g="cli">
@@ -1763,6 +1764,41 @@ const Admin = {
       this.root.innerHTML = this.shell('settings', this.errorBlock(e.message));
     }
   },
+  // AI bilmagan savollar: bir marta javob yozilsa, keyingi mijozga AI o'zi aytadi
+  aiDesk(ai) {
+    this._aiQ = ai.questions;
+    const q = (x) => `<div class="aq-row"><b>${esc(x.text)}</b>
+      <span>${x.phone ? `${esc(x.name || 'Mijoz')}, ${fmtPhone(x.phone)}` : 'Kirmagan mehmon'} · ${fmtDate(x.at)}${x.n > 1 ? ` · ${x.n} marta` : ''}${x.status === 'sent' ? ' · <em>javob kutyapti</em>' : ''}</span>
+      <div class="po-act"><button class="btn btn-primary btn-sm" onclick="Admin.aiAnswer('${x.id}')">Javob yozish</button><button class="btn btn-ghost btn-sm" onclick="Admin.aiDrop('${x.id}')">O'chirish</button></div></div>`;
+    return `<h4 class="aq-h">AI javob bera olmagan savollar (${ai.questions.length})</h4>
+      ${ai.questions.length ? ai.questions.slice(0, 5).map(q).join('') : `<p class="muted-text">Hozircha yo'q.</p>`}
+      ${ai.questions.length > 5 ? `<details class="mini"><summary>Yana ${ai.questions.length - 5} ta</summary>${ai.questions.slice(5).map(q).join('')}</details>` : ''}
+      <details class="mini"><summary>AI'ga o'rgatilgan javoblar (${ai.learned.length})</summary>
+        ${ai.learned.map(l => `<div class="aq-row"><b>${esc(l.keys.join(', '))}</b><span>${esc(l.uz)}</span><div class="po-act"><button class="btn btn-ghost btn-sm" onclick="Admin.aiForget('${esc(l.id)}')">O'chirish</button></div></div>`).join('')}
+        <button class="btn btn-outline btn-sm" style="margin-top:10px" onclick="Admin.aiAnswer('')">+ Yangi javob o'rgatish</button></details>`;
+  },
+  aiAnswer(id) {
+    const q = (this._aiQ || []).find(x => x.id === id);
+    showModal(`<h3 class="modal-title">${q ? 'Savolga javob' : "AI'ga javob o'rgatish"}</h3>
+      ${q ? `<p class="modal-p">${esc(q.text)}</p>` : ''}
+      <div class="field"><label for="aqUz">Javob</label><textarea class="inp" id="aqUz" rows="4" maxlength="800"></textarea></div>
+      ${q && q.phone ? `<label class="aq-check"><input type="checkbox" id="aqSend" checked> Shu mijozga yuborilsin</label>` : ''}
+      ${q ? `<label class="aq-check"><input type="checkbox" id="aqLearn" checked onchange="document.getElementById('aqMore').hidden=!this.checked"> AI eslab qolsin</label>` : ''}
+      <div id="aqMore"><div class="field"><label for="aqKeys">Savolda shu so'z bo'lsa, javob beradi (vergul bilan)</label><input class="inp" id="aqKeys" maxlength="300" placeholder="masalan: texosmotr, texnik ko'rik"></div>
+      <div class="field"><label for="aqRu">Ruscha javob (ixtiyoriy)</label><textarea class="inp" id="aqRu" rows="2" maxlength="800"></textarea></div></div>
+      <p class="err-text" id="aqErr" role="alert"></p>
+      <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">Bekor qilish</button><button class="btn btn-primary" onclick="Admin.aiAnswerYes('${esc(id)}')">Saqlash</button></div>`);
+  },
+  async aiAnswerYes(id) {
+    const v = (x) => { const e = document.getElementById(x); return e ? e.value.trim() : ''; }, on = (x) => { const e = document.getElementById(x); return !!(e && e.checked); };
+    try {
+      if (id) await AdminAPI.aiResolve(id, { uz: v('aqUz'), ru: v('aqRu'), keys: v('aqKeys'), learn: on('aqLearn'), send: on('aqSend') });
+      else await AdminAPI.aiTeach({ uz: v('aqUz'), ru: v('aqRu'), keys: v('aqKeys') });
+      closeModal(); toast('Saqlandi', 'ok'); this.viewSettings();
+    } catch (e) { document.getElementById('aqErr').textContent = e.message; }
+  },
+  async aiDrop(id) { try { await AdminAPI.aiDrop(id); this.viewSettings(); } catch (e) { toast(e.message, 'err'); } },
+  async aiForget(id) { try { await AdminAPI.aiForget(id); this.viewSettings(); } catch (e) { toast(e.message, 'err'); } },
   renderTestimonialRows(list) {
     if (!list.length) return `<p style="font-size:13px;color:var(--ink-2)">Hali sharh qo'shilmagan</p>`;
     return list.map((t, i) => `
@@ -1938,10 +1974,11 @@ const Admin = {
     this.root.innerHTML = this.shell('bonus', this.loadingBlock());
     this._bonusSearch = '';
     try {
-      const [cfg, ov, rt] = await Promise.all([
-        AdminAPI.refConfig(), AdminAPI.refOverview(), AdminAPI.refRating(),
+      const [cfg, ov, rt, po] = await Promise.all([
+        AdminAPI.refConfig(), AdminAPI.refOverview(), AdminAPI.refRating(), AdminAPI.payouts().catch(() => null),
       ]);
       this._refCfg = cfg;
+      this._po = po || { open: [], done: [] };
       // Bonus stavkalari: hudud × avto × muddat turi (cheklovli/cheklovsiz).
       // Cheklovsiz polis narxi ikki barobar qimmat — shuning uchun alohida stavka.
       const RATES = [
@@ -2069,9 +2106,26 @@ const Admin = {
         </div>
 
         </div>
+        ${po ? `<div class="adm-card" data-g="pay">
+          <h3 class="adm-card-title">Karta yuborgan mijozlar (${po.open.length})</h3>
+          ${po.open.length ? po.open.map(p => this.payoutRow(p)).join('') : `<p class="muted-text" style="padding:6px 0">Hozircha so'rov yo'q. Mijoz karta yuborsa, sizga Telegramda ham xabar keladi.</p>`}
+          ${po.done.length ? `<details class="mini"><summary>Yopilgan so'rovlar (${po.done.length})</summary>${po.done.map(p => this.payoutDone(p)).join('')}</details>` : ''}
+        </div>
+        <div class="adm-card setting-card" data-g="pay" style="max-width:640px">
+          <div class="setting-row">
+            <div class="setting-txt"><h3>Kartaga to'lash</h3><p>Mijoz bonusni olish uchun karta raqamini o'zi yuboradi</p></div>
+            <button class="toggle ${cfg.payout_card?'on':''}" id="tgPayCard" aria-label="Kartaga to'lash" onclick="Admin.bonusToggle('payout_card',${!cfg.payout_card})"><span class="toggle-knob"></span></button>
+          </div>
+          <div class="po-set">
+            <div class="field"><label for="poDays">Necha kun ichida to'laysiz</label><input class="inp" id="poDays" inputmode="numeric" value="${+cfg.payout_days||7}"></div>
+            <div class="field"><label for="poMin">Eng kam summa, so'm</label><input class="inp" id="poMin" inputmode="numeric" value="${+cfg.payout_min||0}"></div>
+          </div>
+          <p class="hint">Mijozga shu muddat aytiladi. Eng kam summa 0 bo'lsa, istalgan bonusni so'rashi mumkin.</p>
+          <button class="btn btn-primary btn-sm" style="margin-top:12px" onclick="Admin.payoutSaveSet()">Saqlash</button>
+        </div>` : ''}
         <div class="adm-card" data-g="pay">
           <div class="adm-card-title-row">
-            <h3 class="adm-card-title">To'lanadigan bonuslar (<span id="bonusOvCount">${ov.items.length}</span>)</h3>
+            <h3 class="adm-card-title">Mijozlardagi bonuslar (<span id="bonusOvCount">${ov.items.length}</span>)</h3>
             <div style="display:flex;align-items:center;gap:10px">
               <span class="bonus-total-unpaid" id="bonusOvUnpaid">${fmtSom(ov.total_unpaid||0)}</span>
               <button class="btn btn-ghost btn-sm" onclick="Admin.exportBonusCSV()"><span class="ic-i">${I.download}</span> Excel</button>
@@ -2118,8 +2172,81 @@ const Admin = {
           <span>${fmtPhone(u.phone)}</span>
         </div>
         <div class="bur-bal">${fmtSom(u.balance)}</div>
-        <button class="btn btn-primary btn-sm" onclick="Admin.bonusPayout('${u.phone}', ${u.balance})">To'landi</button>
+        ${u.open ? `<span class="muted-text">Karta yuborgan</span>` : `<div class="bur-act">
+          ${this._refCfg && this._refCfg.payout_card ? `<button class="btn btn-primary btn-sm" onclick="Admin.askCard('${u.phone}',this)" ${Date.now() - (u.card_asked_at || 0) < 3 * 86400e3 ? 'disabled' : ''}>${Date.now() - (u.card_asked_at || 0) < 3 * 86400e3 ? "Karta so'ralgan" : "Karta so'rash"}</button>` : ''}
+          <button class="btn btn-ghost btn-sm" onclick="Admin.bonusPayout('${u.phone}', ${u.balance})">Naqd berildi</button></div>`}
       </div>`).join('');
+  },
+  // ---------- KARTAGA TO'LASH ----------
+  payoutRow(p) {
+    const left = Math.ceil((p.due_at - Date.now()) / 86400e3);
+    return `<div class="po-row${p.late ? ' late' : ''}" data-id="${esc(p.id)}">
+      <div class="po-row-top"><b>${esc(p.name)}</b><span class="po-sum">${fmtSom(p.amount)}</span></div>
+      <div class="po-due">${fmtPhone(p.phone)} · ${p.late ? `<b>Muddati o'tdi (${fmtDay(p.due_at)})</b>` : `${fmtDay(p.due_at)} gacha, ${left} kun qoldi`}</div>
+      ${this.kv('Karta raqami', p.card.replace(/(\d{4})(?=\d)/g, '$1 '), true)}
+      ${this.kv('Karta egasi', p.holder, true)}
+      <div class="po-act">
+        <button class="btn btn-primary btn-sm" onclick="Admin.payoutPay('${esc(p.id)}')">${I.upload || I.doc} Chekni yuklash</button>
+        <button class="btn btn-ghost btn-sm" onclick="Admin.payoutReject('${esc(p.id)}')">Qaytarish</button>
+      </div>
+    </div>`;
+  },
+  payoutDone(p) {
+    const mark = p.status === 'rejected' ? `Qaytarilgan: ${esc(p.reason)}` : p.confirmed === 'yes' ? 'Mijoz oldi' : p.confirmed === 'no' ? `<b class="po-bad">Mijoz pul tushmadi dedi</b>` : "To'langan";
+    return `<div class="bonus-user-row"><div><b>${esc(p.name)}</b><span>${fmtPhone(p.phone)} · ${esc(p.brand)} •••• ${esc(p.last4)}${p.paid_at ? ` · ${fmtDay(p.paid_at)}` : ''}</span><span>${mark}</span></div>
+      <div class="bur-bal">${fmtSom(p.amount)}</div>${p.receipt ? `<a class="btn btn-ghost btn-sm" href="${UPLOADS}/${esc(p.receipt)}" target="_blank" rel="noopener">Chek</a>` : ''}</div>`;
+  },
+  payoutPay(id) {
+    const p = this._po.open.find(x => x.id === id);
+    if (!p) return;
+    this._poFile = null;
+    showModal(`<h3 class="modal-title">Chekni yuklash</h3>
+      <p class="modal-p">${esc(p.name)}, ${fmtSom(p.amount)}, ${esc(p.brand)} •••• ${esc(p.last4)}. Pulni o'tkazib bo'lgach, chekni yuklang: u mijozga boradi, bonus balansidan shu summa yechiladi.</p>
+      <label class="po-file" id="poFileBox"><input type="file" accept="image/*,application/pdf" onchange="Admin.payoutFile(this)"><span>${I.doc} Chek rasmi yoki PDF tanlang</span></label>
+      <p class="err-text" id="poErr" role="alert"></p>
+      <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">Bekor qilish</button><button class="btn btn-primary" id="poBtn" disabled onclick="Admin.payoutPayYes('${esc(id)}','${esc(p.last4)}')">To'landi, yuborish</button></div>`);
+  },
+  payoutFile(inp) {
+    const f = inp.files && inp.files[0];
+    if (!f) return;
+    this._poFile = f;
+    document.querySelector('#poFileBox span').textContent = f.name;
+    document.getElementById('poBtn').disabled = false;
+  },
+  async payoutPayYes(id, last4) {
+    const btn = document.getElementById('poBtn'), err = document.getElementById('poErr');
+    if (!this._poFile) return;
+    err.textContent = '';
+    setLoading(btn, true, 'Yuborilmoqda...');
+    try {
+      const r = await AdminAPI.payoutPay(id, this._poFile, last4);
+      closeModal();
+      toast(`Chek mijozga yuborildi. Balansi: ${fmtSom(r.balance)}`, 'ok');
+      this.viewBonus();
+    } catch (e) { setLoading(btn, false); err.textContent = e.message; }
+  },
+  payoutReject(id) {
+    showModal(`<h3 class="modal-title">So'rovni qaytarish</h3><p class="modal-p">Bonus mijozning balansida qoladi. Sababini mijoz ko'radi.</p>
+      <div class="field"><label for="poWhy">Sababi</label><input class="inp" id="poWhy" maxlength="200" placeholder="Karta raqami xato, qayta yuboring"></div>
+      <p class="err-text" id="poErr" role="alert"></p>
+      <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">Bekor qilish</button><button class="btn btn-primary" onclick="Admin.payoutRejectYes('${esc(id)}')">Qaytarish</button></div>`);
+  },
+  async payoutRejectYes(id) {
+    try { await AdminAPI.payoutReject(id, document.getElementById('poWhy').value.trim()); closeModal(); toast('Mijozga qaytarildi', 'ok'); this.viewBonus(); }
+    catch (e) { document.getElementById('poErr').textContent = e.message; }
+  },
+  async payoutSaveSet() {
+    const num = (id) => Math.max(0, Number(document.getElementById(id).value.replace(/\D/g, '')) || 0);
+    try {
+      const r = await AdminAPI.refSaveConfig({ payout_days: num('poDays'), payout_min: num('poMin') });
+      if (r && r.config) { document.getElementById('poDays').value = r.config.payout_days; document.getElementById('poMin').value = r.config.payout_min; }
+      toast('Saqlandi', 'ok');
+    } catch (e) { toast(e.message, 'err'); }
+  },
+  async askCard(phone, btn) {
+    btn.disabled = true;
+    try { await AdminAPI.askCard(phone); btn.textContent = "Karta so'ralgan"; toast("Mijozga xabar yuborildi", 'ok'); }
+    catch (e) { btn.disabled = false; toast(e.message, 'err'); }
   },
   renderBonusRtRows(items) {
     if (!items.length) return `<p class="muted-text" style="padding:14px">Hali taklif yo'q</p>`;
@@ -2170,7 +2297,7 @@ const Admin = {
       toast('Saqlandi', 'ok');
       // first_insurance yoqilsa/o'chirilsa stavka qatori ko'rinishi o'zgaradi — qayta chizamiz
       if (key === 'first_insurance' || key === 'self_enabled') { this.viewBonus(); return; }
-      const id = { enabled:'tgBonus', allow_discount:'tgDisc', direct_enabled:'tgDirect' }[key];
+      const id = { payout_card:'tgPayCard', enabled:'tgBonus', allow_discount:'tgDisc', direct_enabled:'tgDirect' }[key];
       const el = document.getElementById(id);
       el.className = 'toggle ' + (val?'on':'');
       el.setAttribute('onclick', `Admin.bonusToggle('${key}',${!val})`);
@@ -2226,7 +2353,7 @@ const Admin = {
     } catch (e) { toast(e.message, 'err'); }
   },
   async bonusPayout(phone, balance) {
-    if (!confirm(`${fmtSom(balance)} bonusni to'lab berdingizmi? Balans 0 ga tushadi.`)) return;
+    if (!confirm(`${fmtSom(balance)} bonusni naqd berdingizmi? Balans 0 ga tushadi, mijozga chek bormaydi.`)) return;
     try {
       await AdminAPI.refPayout(phone);
       toast('To\'landi deb belgilandi', 'ok');
@@ -2248,6 +2375,7 @@ const Admin = {
           <div><b>${t.type==='earned'?'Bonus qo\'shildi':t.type==='paid'?'To\'lab berildi':t.type==='discount'?'Chegirma':'—'}</b>
             <span>${fmtDate(t.createdAt)}</span>
             ${t.note ? `<span class="bx-tx-note">${esc(plainText(t.note))}</span>` : ''}
+            ${t.receipt ? `<a class="bx-tx-note" href="${UPLOADS}/${esc(t.receipt)}" target="_blank" rel="noopener">Chekni ko'rish</a>` : ''}
             ${t.flagged ? `<span class="flag-badge"><span class="ic-i">${I.warn}</span> ${(t.flag_reasons||[]).map(r=>FLAG_LABELS[r]||r).join(', ')}</span>` : ''}</div>
           <div class="bx-amt ${t.amount<0?'neg':''}">${t.amount>0?'+':''}${fmtSom(Math.abs(t.amount))}</div>
         </div>`).join('') : `<p class="muted-text" style="text-align:center;padding:16px">Hozircha tranzaksiya yo'q</p>`;

@@ -47,6 +47,13 @@ async function req(path, { method = 'GET', body = null, token = null, isForm = f
    Mijoz ma'lumotiga oid har bir so'rov token bilan ketadi. Telefon raqami
    URL'da turadi, lekin u sir emas — server token egasi shu telefonning
    egasi ekanini tekshiradi. */
+function deviceId() {
+  try {
+    let v = localStorage.getItem('oson_dev');
+    if (!v) localStorage.setItem('oson_dev', v = Math.random().toString(36).slice(2, 12) + Date.now().toString(36));
+    return v;
+  } catch (e) { return ''; }
+}
 const ClientAPI = {
   sendCode: (phone) => req('/user-auth/send-code', { method:'POST', body:{ phone } }),
   verify:   (phone, code) => req('/user-auth/verify', { method:'POST', body:{ phone, code } }),
@@ -62,8 +69,10 @@ const ClientAPI = {
     if (doc) fd.append('doc', doc);
     return req('/ocr', { method:'POST', body: fd, isForm:true, token: clientToken() || null, timeout: 45000 });
   },
-  aiStatus: () => req('/ai-operator/status', { token: clientToken() }),
-  aiChat:   (body) => req('/ai-operator/chat', { method:'POST', body, token: clientToken(), timeout: 90000 }),
+  // Kirmagan mehmon ham yozadi: qurilma belgisi (tasodifiy) faqat xabarlar sonini cheklash uchun
+  aiStatus: () => req('/ai-operator/status', { token: clientToken() || null }),
+  aiChat:   (body) => req('/ai-operator/chat', { method:'POST', body: { ...body, device: deviceId() }, token: clientToken() || null, timeout: 20000 }),
+  aiHuman:  (body) => req('/ai-operator/human', { method:'POST', body, token: clientToken() }),
   settings: () => req('/settings'),
   statsPublic: () => req('/stats/public'),
   saveDraftServer: (phone, step) => req(`/client/${encodeURIComponent(phone)}/draft`, { method:'POST', body:{ step }, token: clientToken() }),
@@ -96,6 +105,11 @@ const ClientAPI = {
   refEstimate: (region, vehicle, price, via, duration) => req(`/referral/estimate?region=${encodeURIComponent(region||'')}&vehicle=${encodeURIComponent(vehicle||'')}&price=${encodeURIComponent(price||0)}&via=${encodeURIComponent(via||'link')}&duration=${encodeURIComponent(duration||'')}`),
   refUser:     (phone) => req(`/referral/user/${encodeURIComponent(phone)}`, { token: clientToken() }),
 
+  // Bonusni kartaga olish
+  payoutRequest: (card, holder, sure) => req('/referral/payout', { method:'POST', body:{ card, holder, sure }, token: clientToken() }),
+  payoutCancel:  () => req('/referral/payout', { method:'DELETE', token: clientToken() }),
+  payoutConfirm: (id, ok) => req(`/referral/payout/${id}/confirm`, { method:'POST', body:{ ok }, token: clientToken() }),
+
   // Web Push (brauzer bildirishnomasi)
   vapidPublic: () => req('/client/vapid-public'),
   webPushSubscribe: (phone, sub) => req(`/client/${encodeURIComponent(phone)}/web-push-subscribe`, { method:'POST', body:{ subscription: sub }, token: clientToken() }),
@@ -120,6 +134,10 @@ const AdminAPI = {
 
   aiAdmin:   () => req('/ai-operator/admin', { token: adminToken() }),
   aiUnblock: (id) => req(`/ai-operator/unblock/${id}`, { method:'POST', token: adminToken() }),
+  aiResolve: (id, body) => req(`/ai-operator/questions/${id}`, { method:'POST', body, token: adminToken() }),
+  aiDrop:    (id) => req(`/ai-operator/questions/${id}`, { method:'DELETE', token: adminToken() }),
+  aiTeach:   (body) => req('/ai-operator/learned', { method:'POST', body, token: adminToken() }),
+  aiForget:  (id) => req(`/ai-operator/learned/${id}`, { method:'DELETE', token: adminToken() }),
 
   allApps:  () => req('/apps?limit=5000', { token: adminToken(), timeout: 30000 }),
   appDetail:(id) => req(`/apps/${id}`, { token: adminToken() }),
@@ -158,6 +176,14 @@ const AdminAPI = {
   refSaveConfig: (cfg) => req('/referral/admin/config', { method:'PATCH', body: cfg, token: adminToken() }),
   refOverview:   (q) => req('/referral/admin/overview' + (q ? `?q=${encodeURIComponent(q)}` : ''), { token: adminToken() }),
   refRating:     (q) => req('/referral/admin/rating' + (q ? `?q=${encodeURIComponent(q)}` : ''), { token: adminToken() }),
+  payouts:       () => req('/referral/admin/payouts', { token: adminToken() }),
+  payoutPay:     (id, file, last4) => {
+    const fd = new FormData();
+    fd.append('last4', last4 || ''); fd.append('receipt', file);
+    return req(`/referral/admin/payouts/${id}/pay`, { method:'POST', body: fd, isForm:true, token: adminToken(), timeout: 60000 });
+  },
+  payoutReject:  (id, reason) => req(`/referral/admin/payouts/${id}/reject`, { method:'POST', body:{ reason }, token: adminToken() }),
+  askCard:       (phone) => req(`/referral/admin/ask-card/${encodeURIComponent(phone)}`, { method:'POST', token: adminToken() }),
   refPayout:     (phone) => req(`/referral/admin/payout/${encodeURIComponent(phone)}`, { method:'POST', token: adminToken() }),
 
   // --- Ommaviy xabar (broadcast) ---
