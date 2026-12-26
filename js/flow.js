@@ -22,8 +22,9 @@ const fmtBirth = (v) => { const g = String(v || '').replace(/\D/g, '').slice(0, 
 const dayOk = (v) => { const [d, m, y] = String(v || '').split('.').map(Number), t = new Date(y, m - 1, d); return /^\d{2}\.\d{2}\.\d{4}$/.test(v || '') && y >= 1970 && t.getDate() === d && t.getMonth() === m - 1 && t <= new Date(); };
 const birthOfPin = (p) => (JSHSHIR_RE.test(cleanCode(p)) ? `${p.slice(1, 3)}.${p.slice(3, 5)}.${/^[34]/.test(p) ? 19 : 20}${p.slice(5, 7)}` : '');
 const driverOk = (p) => PASSPORT_RE.test(cleanCode(p.seria)) && (JSHSHIR_RE.test(cleanCode(p.jshshir)) || birthOk(p.birth));
-const TEX_RE      = /^[A-Z]{3}\d{6,8}$/;
 const cleanCode   = (v) => policyLat(v).replace(/[^A-Z0-9]/g, '');
+// Texpasport seriyasi: 3 harf; traktor va mototsiklda 2 harf ham bo'ladi
+const texOk       = (v, plate) => (isMotoPlate(plate) ? /^[A-Z]{2,3}\d{6,8}$/ : /^[A-Z]{3}\d{6,8}$/).test(cleanCode(v));
 const EARLY_DAYS  = 30; // eski polis tugashiga shundan ko'p qolsa, yangilash hali erta (serverda ham shunday)
 
 Object.assign(App, {
@@ -66,29 +67,21 @@ Object.assign(App, {
     try { intent = sessionStorage.getItem('oson_intent') || ''; sessionStorage.removeItem('oson_intent'); } catch (e) {}
     if (intent === 'ai') this.go('/ai'); else if (intent) this.begin(intent); else this.go('/dashboard');
   },
-  // Ikki katta tanlov — bosh sahifa va kirishdan oldingi sahifada bir xil
+  // Ikki tanlov — bosh sahifa va kirishdan oldingi sahifada bir xil
   bigChoice() {
-    return `
-      <div class="big-pick">
-        <button class="bp-card main" onclick="App.begin('renew')">
-          <span class="bp-ico">${I.refresh}</span>
-          <span class="bp-t"><b>${tt('Eski polisni yangilash')}</b><i>${tt('Faqat eski polis rasmi kerak')}</i></span>
-          <span class="bp-go">${I.arrowRight}</span>
-        </button>
-        <button class="bp-card" onclick="App.begin('new')">
-          <span class="bp-ico">${I.plus}</span>
-          <span class="bp-t"><b>${tt('Yangi polis olish')}</b><i>${tt('Texpasport va pasport rasmi kerak')}</i></span>
-          <span class="bp-go">${I.arrowRight}</span>
-        </button>
-      </div>
-      ${this.aiBox()}`;
+    const b = (type, cls, ic, t, x) => `<button class="bp-card ${cls}" onclick="App.begin('${type}')"><span class="bp-ico">${ic}</span><b>${tt(t)}</b><i>${tt(x)}</i></button>`;
+    return `<div class="big-pick">${b('renew', 'main', I.refresh, 'Eski polisni yangilash', 'Faqat eski polis rasmi kerak')}${b('new', '', I.plus, 'Yangi polis olish', 'Texpasport va pasport rasmi kerak')}</div>`;
   },
 
   // ---------- QADAMLAR ----------
   isRenew() { return !!this.draft && this.draft.app_type === 'renew'; },
   isUnlimited() { return /cheklovsiz/i.test((this.draft && this.draft.duration) || ''); },
-  // Tashkilot avtomobili (40 123 ABC): egasi — yuridik shaxs, pasport o'rniga STIR
-  isCompany() { return /^\d{5}[A-Z]{3}$/.test(parsePlateInput(this.plate()) || ''); },
+  // Tashkilot avtomobili (40 123 ABC): egasi — yuridik shaxs, pasport o'rniga STIR.
+  // Skuter va traktor raqamidan egasi bilinmaydi, uni mijoz aytadi (draft.org)
+  isCompany() {
+    const p = parsePlateInput(this.plate()) || '';
+    return this.draft && this.draft.vehicle === 'boshqa' ? !!this.draft.org && !isCarPlate(p) : /^\d{5}[A-Z]{3}$/.test(p);
+  },
   plate() {
     const d = this.draft || {};
     return this.isRenew() ? (d.oldPolicy || {}).plate || '' : (d.tex || {}).plate || '';
@@ -162,8 +155,9 @@ Object.assign(App, {
       if (!parsePlateInput(this.plate())) return tt("Davlat raqamini to'g'ri kiriting, masalan 40A123BC");
       if (this.regionClosed()) return tt("Toshkent shahri va viloyati avtomobillariga hozircha xizmat ko'rsatmaymiz");
     }
-    if (step === 'tex' && !TEX_RE.test(cleanCode((d.tex || {}).seria))) return tt("Texpasport seriyasi va raqamini to'g'ri kiriting, masalan AAF1234567");
+    if (step === 'tex' && !texOk((d.tex || {}).seria, parsePlateInput(this.plate()))) return tt("Texpasport seriyasi va raqamini to'g'ri kiriting, masalan AAF1234567");
     if (step === 'duration' && (!d.vehicle || !d.duration)) return tt('Muddatni tanlang');
+    if (step === 'duration' && !vehicleFits(d.vehicle, parsePlateInput(this.plate()))) return tt('Mashina turi raqamiga mos emas');
     if (step === 'drivers') {
       const need = (p, who, driver) => {
         if (!PASSPORT_RE.test(cleanCode(p.seria))) return `${who}: ${tt("pasport seriyasini to'g'ri kiriting, masalan AA1234567")}`;
@@ -200,29 +194,27 @@ Object.assign(App, {
   flowHeader(step, title) {
     const steps = this.flowSteps(), i = steps.indexOf(step);
     return `
-      ${this.topbar(this.isRenew() ? 'Polisni yangilash' : 'Yangi polis')}
+      ${this.topbar(this.isRenew() ? 'Polisni yangilash' : 'Yangi polis', `App.flowPrev('${step}')`, `<span class="flow-n">${i + 1}/${steps.length}</span>`)}
       <div class="app-shell"><div class="wrap app-main app-view flow">
-        <div class="flow-top">
-          <button class="flow-back" onclick="App.flowPrev('${step}')" aria-label="${tt('Orqaga')}">${I.arrowLeft}</button>
-          <div class="flow-dots">${steps.map((s, n) => `<i class="${n <= i ? 'on' : ''}"></i>`).join('')}</div>
-          <span class="flow-n">${i + 1}/${steps.length}</span>
-        </div>
+        <div class="flow-dots">${steps.map((s, n) => `<i class="${n <= i ? 'on' : ''}"></i>`).join('')}</div>
         <h2 class="flow-q">${tt(title)}</h2>
         ${['oldpolicy', 'tex', 'drivers'].includes(step) ? this.docNote() : ''}`;
   },
   // Hujjat so'raladigan har bir joyda: saqlanmasligi (qoidasi serverda, services/docRetention.js)
   docNote() {
-    return `<div class="doc-note">${I.lock}<span>${tt("Hujjatlaringiz bizda saqlanmaydi. Polis tayyor bo'lgach, 1–2 kunda o'chiramiz.")} <a href="privacy-policy.html" target="_blank" rel="noopener">${tt('Batafsil')}</a></span></div>`;
+    return `<div class="doc-note">${I.lock}<span>${tt("Hujjatlaringiz bizda saqlanmaydi.")} <a href="privacy-policy.html" target="_blank" rel="noopener">${tt('Batafsil')}</a></span></div>`;
   },
   nextBtn(step, label) {
     return `<div class="flow-foot"><button class="btn btn-primary btn-block btn-lg" onclick="App.tryNext('${step}')">${label || tt('Davom etish')} ${I.arrowRight}</button></div>
-      <button class="flow-alt ai-help" onclick="App.openAI()">${I.sparkle} ${tt("Qiynalyapsizmi? AI operator to'ldirib beradi")}</button></div></div>`;
+      <button class="flow-alt ai-help" onclick="App.openAI()">${I.sparkle} ${tt("AI operator to'ldirib bersin")}</button></div></div>`;
   },
 
   // ---------- HUDUD (davlat raqamidan) ----------
   applyPlate(plate) {
-    const rg = parsePlateInput(plate) ? regionFromPlate(parsePlateInput(plate)) : null;
-    this.draft.region = rg || '';
+    const d = this.draft, p = parsePlateInput(plate);
+    d.region = (p && regionFromPlate(p)) || '';
+    // Raqam shakli mashina turiga to'g'ri kelmasa: traktor raqamida tur aniq, mashina raqamida qaytadan so'raladi
+    if (p && (d.vehicle || isMotoPlate(p)) && !vehicleFits(d.vehicle || 'yengil', p)) d.vehicle = isMotoPlate(p) ? 'boshqa' : '';
     const el = document.getElementById('plateInfo');
     if (el) el.innerHTML = this.plateInfo();
   },
@@ -244,8 +236,8 @@ Object.assign(App, {
         <div class="shot-b">
           <b>${tt(title)}</b>
           ${kind ? `<button type="button" class="smp-btn" onclick="App.showSample('${kind}')">${tt("Namunani ko'rish")}</button>` : ''}
-          ${this.uzCamButton('', handler, id + 'File')}
         </div>
+        ${this.uzCamButton('', handler, id + 'File')}
       </div>`;
   },
   // Rasmni siqib qoralamaga yozadi, keyin o'qiydi. save(dataUrl), read(fields, text) — hujjatga xos qismi
@@ -329,7 +321,7 @@ Object.assign(App, {
         <div class="pf-top">${tt('Polisingiz bizda bor')}</div>
         <p>${tt("Hujjat kerak emas, mashinani tanlang.")}</p>
         ${this._saved.map((a, i) => `<button class="saved-row" onclick="App.pickSaved(${i})">${plateTag(a.tex_plate, true)}
-          <span class="sr-when">${a.for_other && a.client_name ? `${esc(a.client_name)}, ` : ''}${fmtDay(policyExpiry(a))} ${tt('gacha')}</span><b>${tt('Yangilash')}</b></button>`).join('')}
+          <span class="sr-when">${a.for_other && a.client_name ? `${esc(a.client_name)}, ` : ''}${till(fmtDay(policyExpiry(a)))}</span><b>${tt('Yangilash')}</b></button>`).join('')}
       </div>
       <p class="saved-or">${tt("Boshqa mashina bo'lsa, eski polisini suratga oling:")}</p>`;
   },
@@ -417,7 +409,7 @@ Object.assign(App, {
   // Rasmda G harfi ko'pincha H bo'lib o'qiladi: ikkalasidan biri bo'lsa, mijoz guvohnomaga qarab tasdiqlaydi
   seriaInfo() {
     const c = cleanCode((this.draft.tex || {}).seria);
-    if (!TEX_RE.test(c) || !/[GH]/.test(c.slice(0, 3))) return '';
+    if (!texOk(c) || !/[GH]/.test(c.slice(0, 3))) return '';
     return `<div class="hint-row">${I.info || I.card}<span>${tt("G va H harflari o'xshash. Guvohnomaga qarab, harflarni tekshiring")}: <b>${esc(c.slice(0, 3))}</b></span></div>`;
   },
   showSeriaInfo() { const el = document.getElementById('seriaInfo'); if (el) el.innerHTML = this.seriaInfo(); },
@@ -437,12 +429,12 @@ Object.assign(App, {
         const t = d.tex = d.tex || {};
         // Ikkinchi rasm birinchisidan o'qilganini buzmaydi — faqat bo'sh joyni to'ldiradi
         if (!parsePlateInput(t.plate)) this.put(t, 'plate', 't_plate', f.tex_plate);
-        if (!TEX_RE.test(cleanCode(t.seria))) this.put(t, 'seria', 't_seria', f.tex_seria);
+        if (!texOk(t.seria, parsePlateInput(t.plate))) this.put(t, 'seria', 't_seria', f.tex_seria);
         this.showSeriaInfo();
         ['year', 'vin', 'stir'].forEach(k => { if (!t[k] && f['tex_' + k]) t[k] = f['tex_' + k]; });
         if (f.tex_vehicle && !d._vehicleByHand) d.vehicle = f.tex_vehicle;
         this.applyPlate(t.plate);
-        const plate = parsePlateInput(t.plate), full = plate && TEX_RE.test(cleanCode(t.seria));
+        const plate = parsePlateInput(t.plate), full = plate && texOk(t.seria, plate);
         if (full && back) { const a = document.getElementById('texASt'); if (a) a.innerHTML = ''; }
         if (!full && plate && !back && !d.texBackPhotoData) return "Mashina raqami o'qildi — endi orqa tomonini oling";
         return !!full;
@@ -459,7 +451,7 @@ Object.assign(App, {
       if (!list.length) return;
       const full = await ClientAPI.appDetail(list[0].id || list[0]._id);
       const a = full && (full.app || full);
-      if (!a || !a.tex_plate || !TEX_RE.test(cleanCode(a.tex_seria)) || this.draft !== draft || draft._prefilled) return;
+      if (!a || !a.tex_plate || !texOk(a.tex_seria, parsePlateInput(a.tex_plate)) || this.draft !== draft || draft._prefilled) return;
       this._prefillOffer = a;
       this.renderPrefillOffer();
     } catch (e) { /* ixtiyoriy */ }
@@ -483,6 +475,7 @@ Object.assign(App, {
     if (!a || !d) return;
     d.tex = { plate: a.tex_plate || '', seria: a.tex_seria || '', model: a.tex_model || '', year: a.tex_year || '', vin: a.tex_vin || '', stir: a.tex_stir || '' };
     d.vehicle = a.vehicle || '';
+    d.org = d.vehicle === 'boshqa' && !!a.tex_stir;
     d.owner = { seria: a.owner_seria || '', jshshir: a.owner_jshshir || '' };
     const same = (x) => cleanCode(x.seria) && cleanCode(x.seria) === cleanCode(d.owner.seria);
     const list = (Array.isArray(a.drivers) ? a.drivers : []).map(x => ({ jshshir: x.jshshir || '', birth: x.birth_date || birthOfPin(x.jshshir), seria: x.seria || '', name: x.name || '', license: x.license || '' }));
@@ -499,19 +492,21 @@ Object.assign(App, {
   // ---------- 2-QADAM: MUDDAT VA NARX ----------
   flowDuration() {
     const d = this.draft;
-    if (!d.vehicle) d.vehicle = 'yengil';
+    // Faqat raqamga mos turlar chiqadi: mashina raqamida traktor, traktor raqamida mashina yo'q
+    const types = VEHICLES.filter(v => vehicleFits(v.id, parsePlateInput(this.plate())));
+    if (!types.some(v => v.id === d.vehicle)) d.vehicle = types[0].id;
     if (!DURATIONS.some(x => x.id === d.duration)) d.duration = '1 yil cheklovli';
     this.saveDraft();
     const [term, cov] = d.duration.match(/^(.*) (\S+)$/).slice(1);
-    const seg = (name, items, cur) => `<div class="seg" role="group">${items.map(([v, lab, sub, ic]) =>
-      `<button class="v-${v.replace(/\s/g, '')}${cur === v ? ' on' : ''}" aria-pressed="${cur === v}" onclick="App.pickPlan('${name}','${v}')">${ic || ''}<b>${tt(lab)}</b>${sub ? `<i>${tt(sub)}</i>` : ''}</button>`).join('')}</div>`;
+    const seg = (name, items, cur) => `<div class="seg ${name}" role="group">${items.map(([v, lab, sub, ic]) =>
+      `<button class="v-${v.replace(/\s/g, '')}${cur === v ? ' on' : ''}" aria-pressed="${cur === v}" onclick="App.pickPlan('${name.split(' ')[0]}','${v}')">${ic || ''}<b>${tt(lab)}</b>${sub ? `<i>${tt(sub)}</i>` : ''}</button>`).join('')}</div>`;
     this.root.innerHTML = this.flowHeader('duration', 'Qanday polis kerak?') + `
       <div class="q-lab">${tt('Kim haydaydi?')}</div>
       ${seg('cov', [['cheklovli', 'Aniq haydovchilar', '5 kishigacha, arzonroq'], ['cheklovsiz', 'Istalgan odam', 'Haydovchi cheklanmaydi']], cov)}
       <div class="q-lab">${tt('Qancha muddatga?')}</div>
       ${seg('term', [['1 yil', '1 yil'], ['6 oy', '6 oy'], ['20 kun', '20 kun']], term)}
       <div class="q-lab">${tt('Mashina turi')}</div>
-      ${seg('veh', [['yengil', 'Yengil', '', I.car], ['yuk', 'Yuk', '', I.truck], ['avtobus', 'Avtobus', '', I.bus]], d.vehicle)}
+      ${seg(types.length > 3 ? 'veh two' : 'veh', types.map(v => [v.id, v.short, '', vehIcon(v.id)]), d.vehicle)}
       <div class="price-box"><span>${tt('Davlat narxi')}</span><b>${fmtSom(getPrice(d.vehicle, d.region, d.duration))}</b></div>` + this.nextBtn('duration');
   },
   pickPlan(name, v) {
@@ -655,8 +650,12 @@ Object.assign(App, {
     this.root.innerHTML = this.flowHeader('drivers', renew ? 'Kimlar haydaydi?' : unlimited ? 'Mashina kimning nomida?' : 'Egasi va haydovchilar') + `
       ${renew ? `<p class="flow-sub">${tt("Polisga yoziladigan barcha haydovchilarni kiriting")}</p>` : ''}
       ${unlimited ? '' : this.attorneyBox()}
+      ${!renew && d.vehicle === 'boshqa' ? `
+        <button class="switch-row" role="switch" aria-checked="${company}" onclick="App.draft.org=${!company};App.redrawDrivers()">
+          <span>${tt('Tashkilot nomida')}</span><span class="toggle ${company ? 'on' : ''}"><span class="toggle-knob"></span></span>
+        </button>` : ''}
       ${renew ? '' : company
-        ? `<div class="person"><div class="person-h"><b>${tt('Tashkilot avtomobili')}</b></div>
+        ? `<div class="person"><div class="person-h"><b>${tt(d.vehicle === 'boshqa' ? 'Tashkilot' : 'Tashkilot avtomobili')}</b></div>
             ${this.inputRow('t_stir', 'Tashkilot STIR raqami', (d.tex || {}).stir, '123456789', "App.texField('stir',this.value)", 'inputmode="numeric" maxlength="9"')}</div>`
         : this.personCard('owner', tt('Avtomobil egasi'))}
       ${!renew && !unlimited && !company ? `

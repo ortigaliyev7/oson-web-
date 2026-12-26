@@ -65,13 +65,13 @@ Object.assign(App, {
       ${list.map(c => this.carCard(c)).join('')}${add}
       <p class="car-note">${tt("Muddat tugashiga 30, 7 va 1 kun qolganda hamda oxirgi kuni shu yerga va Telegramga xabar yuboramiz.")}</p>`;
   },
+  // Bitta qatorlik karta: raqam, nomi, polis kuni. Tugma faqat yangilash vaqti kelganda
   carCard(c) {
-    const chips = [c.policy && ['policy', c.policy.days], ...CAR_DATES.map(([k]) => c.dates[k] && [k, c.dates[k].days])].filter(Boolean);
+    const due = CAR_DATES.filter(([k]) => c.dates[k] && c.dates[k].days <= 30).sort((a, b) => c.dates[a[0]].days - c.dates[b[0]].days)[0];
+    const line = [c.model && `<span data-raw>${esc(c.model)}</span>`, c.open ? `<b class="${this.appState(c.open)[1]}">${tt(this.appState(c.open)[0])}</b>` : due ? `<b class="${dayTone(c.dates[due[0]].days)}">${tt(due[1])}: ${dayText(c.dates[due[0]].days).toLowerCase()}</b>` : !c.policy && tt('Polis muddatini kiriting')].filter(Boolean);
     return `<div class="car-card" role="button" tabindex="0" onclick="App.go('/cars/${esc(c.plate)}')">
-      <div class="cc-head">${plateTag(c.plate)}<span class="cc-go">${I.arrowRight}</span></div>
-      ${c.model ? `<div class="cc-model" data-raw>${esc(c.model)}</div>` : ''}
-      ${c.open ? `<div class="cc-open">${tt('Ariza')}: ${statusBadge(c.open.status)}</div>` : ''}
-      <div class="cc-chips">${chips.length ? chips.map(([k, n]) => `<span class="cc-chip ${dayTone(n)}"><b>${tt(k === 'policy' ? "Sug'urta polisi" : CAR_KIND[k])}</b>${dayText(n)}</span>`).join('') : `<span class="cc-chip">${tt('Sanalarni kiriting, eslatib turamiz')}</span>`}</div>
+      <div class="cc-head">${plateTag(c.plate)}${c.policy ? `<span class="days ${dayTone(c.policy.days)}">${dayText(c.policy.days)}</span>` : `<span class="row-go">${I.chev}</span>`}</div>
+      ${line.length ? `<p>${line.join(' · ')}</p>` : ''}
       ${c.renew && !c.closed ? `<button class="btn btn-primary btn-block" onclick="event.stopPropagation();App.renewSheet('${esc(c.plate)}')">${I.refresh} ${tt('Polisni yangilash')}</button>` : ''}
     </div>`;
   },
@@ -79,7 +79,7 @@ Object.assign(App, {
   // ---------- BITTA MASHINA ----------
   viewCar(plate) {
     const p = String(plate).toUpperCase().replace(/[^A-Z0-9]/g, '');
-    this.root.innerHTML = this.topbar('', '/cars') + `
+    this.root.innerHTML = this.topbar('Mashina', '/cars') + `
       <div class="app-shell"><div class="wrap app-main app-view"><div id="carBox">${this.loadingBlock()}</div></div></div>${this.bottomNav('cars')}`;
     this.withCars('carBox', (list) => this.drawCar(list.find(c => c.plate === p)));
   },
@@ -88,11 +88,11 @@ Object.assign(App, {
     this._car = c;
     const p = c.policy, plate = esc(c.plate), buy = !c.open && !c.closed && !(p && p.ours && p.days >= 30);
     setHTML('carBox', `
-      <div class="car-top"><span class="ch-row-chip v-${vehClass(c.vehicle)}">${vehIcon(c.vehicle)}</span><div>${plateTag(c.plate)}${c.model ? `<b data-raw>${esc(c.model)}</b>` : `<b>${tt('Nomi yozilmagan')}</b>`}</div>
+      <div class="car-top"><span class="row-ic v-${vehClass(c.vehicle)}">${vehIcon(c.vehicle)}</span><div>${plateTag(c.plate)}${c.model ? `<b data-raw>${esc(c.model)}</b>` : `<b>${tt('Nomi yozilmagan')}</b>`}</div>
         <button class="icon-btn" aria-label="${tt("Ma'lumotlarni tahrirlash")}" onclick="App.carForm(true)">${I.edit}</button></div>
-      <p class="ch-sect">${tt("Sug'urta polisi")}</p>
+      ${this.sect("Sug'urta polisi")}
       <div class="card-form car-pol">
-        ${p ? `<div class="car-line ${dayTone(p.days)}"><span>${humanDay(p.end)} ${tt('gacha')}</span><b>${dayText(p.days)}</b></div>` : `<p>${tt('Polis muddati hali kiritilmagan.')}</p>`}
+        ${p ? `<div class="car-line ${dayTone(p.days)}"><span>${till(humanDay(p.end))}</span><b>${dayText(p.days)}</b></div>` : `<p>${tt('Polis muddati hali kiritilmagan.')}</p>`}
         ${c.open ? `<button class="btn btn-ghost btn-block" onclick="App.go('/status/${esc(c.open.id)}')">${tt('Arizani ochish')} ${I.arrowRight}</button>`
           : c.renew && !c.closed ? `<button class="btn btn-primary btn-block" onclick="App.renewSheet('${plate}')">${I.refresh} ${tt('Polisni yangilash')}</button>`
           : buy ? `<button class="btn btn-primary btn-block" onclick="${p ? "App.begin('renew')" : "App.go('/dashboard')"}">${tt("Sug'urta olish")}</button>` : ''}
@@ -102,14 +102,15 @@ Object.assign(App, {
       </div>
       ${c.can_auto ? `<button class="switch-row" role="switch" aria-checked="${c.auto}" onclick="App.carAuto(${!c.auto})">
         <span>${tt('Avto yangilash')}<i>${tt(c.auto ? "Yoqilgan. Tugashiga 7 kun qolganda yangi polisni yozib, to'lov tugmasini yuboramiz." : "Yangi polisni o'zimiz yozib, to'lov tugmasini yuboramiz")}</i></span><span class="toggle ${c.auto ? 'on' : ''}"><span class="toggle-knob"></span></span></button>` : ''}
-      <p class="ch-sect">${tt('Hujjat muddatlari')}</p>
-      <div class="card-form car-dates">${CAR_DATES.map(([k]) => this.carDate(k, c.dates[k])).join('')}</div>
-      <p class="car-note">${tt("Sanani hujjatingizdan ko'chiring. Muddat tugashiga 30, 7 va 1 kun qolganda hamda oxirgi kuni eslatamiz.")}</p>
-      <button class="btn btn-ghost btn-block btn-danger" onclick="App.carRemoveAsk()">${tt("Ro'yxatdan olib tashlash")}</button>`);
+      ${this.sect('Hujjat muddatlari')}
+      <div class="rows">${CAR_DATES.map(([k]) => this.carDate(k, c.dates[k])).join('')}</div>
+      <p class="car-note">${tt("Muddat tugashiga 30, 7 va 1 kun qolganda hamda oxirgi kuni eslatamiz.")}</p>
+      <button class="flow-alt danger" onclick="App.carRemoveAsk()">${tt("Ro'yxatdan olib tashlash")}</button>`);
   },
+  // Butun qator bosiladi: telefonning o'z sana oynasi ochiladi
   carDate(k, d) {
-    return `<div class="car-date"><label for="cd_${k}">${tt(k === 'policy' ? 'Polis tugash sanasi' : CAR_KIND[k])}${d ? `<b class="${dayTone(d.days)}">${dayText(d.days)}</b>` : ''}</label>
-      <input class="inp" type="date" id="cd_${k}" value="${d ? esc(d.day) : ''}" min="2020-01-01" max="2055-12-31" onchange="App.carSetDate('${k}',this)"></div>`;
+    return `<label class="drow"><span>${tt(k === 'policy' ? 'Polis tugash sanasi' : CAR_KIND[k])}</span>${d ? `<b>${humanDay(d.day)}<i class="${dayTone(d.days)}">${dayText(d.days)}</i></b>` : `<b class="add">${tt("Qo'shish")}</b>`}
+      <input type="date" id="cd_${k}" aria-label="${tt(k === 'policy' ? 'Polis tugash sanasi' : CAR_KIND[k])}" value="${d ? esc(d.day) : ''}" min="2020-01-01" max="2055-12-31" onclick="try{this.showPicker()}catch(e){}" onchange="App.carSetDate('${k}',this)"></label>`;
   },
   async carSave(body, msg) {
     const plate = this._car.plate;
@@ -206,26 +207,6 @@ Object.assign(App, {
     } catch (e) { setLoading(btn, false); toast(tt(e.message), 'err'); }
   },
 
-  // ---------- BOSH SAHIFA ----------
-  homeTiles() {
-    const t = (path, ic, cls, lab) => `<button class="h-tile" onclick="App.go('${path}')"><span class="lc-ic ${cls}">${ic}</span><b>${tt(lab)}</b></button>`;
-    return `<div class="h-tiles">${t('/cars', I.car, '', 'Mashinalarim')}${t('/accident', I.warn, 'coral', "Avariya bo'ldi")}${t('/other', I.shield, 'blue', "Boshqa sug'urtalar")}${t('/bonus', I.gift, 'gold', 'Bonus')}</div>`;
-  },
-  // Yaqinlashgan hujjat muddati (bizdagi polis alohida kartada ko'rinadi)
-  async renderDashCars() {
-    const box = document.getElementById('dashCars');
-    if (!box) return;
-    let list = this.carsLocal() || [];
-    const draw = () => {
-      const due = list.flatMap(c => [...(c.policy && !c.policy.ours && !c.open ? [['policy', c.policy.days]] : []), ...CAR_DATES.filter(([k]) => c.dates[k]).map(([k]) => [k, c.dates[k].days])].map(([k, n]) => ({ c, k, n })))
-        .filter(x => x.n <= 30).sort((a, b) => a.n - b.n).slice(0, 2);
-      if (document.body.contains(box)) box.innerHTML = due.map(({ c, k, n }) => `<button class="line-card due ${dayTone(n)}" onclick="App.go('/cars/${esc(c.plate)}')"><span class="lc-ic coral">${I.clock}</span>
-        <span class="lc-t"><b>${tt(k === 'policy' ? "Sug'urta polisi" : CAR_KIND[k])}: ${dayText(n).toLowerCase()}</b><i data-raw>${esc(fmtPlate(c.plate))}</i></span>${I.arrowRight}</button>`).join('');
-    };
-    draw();
-    try { list = await this.loadCars(); draw(); } catch (e) { /* ixtiyoriy */ }
-  },
-
   // ---------- AVARIYA YORDAMI (mehmonga ham ochiq) ----------
   viewAccident() {
     document.body.className = '';
@@ -235,12 +216,12 @@ Object.assign(App, {
     this.root.innerHTML = this.topbar("Avariya bo'ldi", authed ? '/dashboard' : '/') + `
       <div class="app-shell"><div class="wrap app-main app-view acc">
         <div class="acc-calls">${call('103', "Jarohat bo'lsa", 'red')}${call('102', "Yo'l harakati xodimi")}${call(INSURER_TEL, "My Insurance: polis bizdan olingan bo'lsa", 'wide')}</div>
-        <p class="ch-sect">${tt('Nima qilish kerak?')}</p>
+        ${this.sect('Nima qilish kerak?')}
         <ol class="g-steps"><li>${tt("To'xtang, avariya chirog'ini yoqing. Mashinani siljitmang.")}</li><li>${tt("Odamlar yaxshimi, tekshiring. Jarohat bo'lsa, 103 ga qo'ng'iroq qiling.")}</li>
           <li>${tt("102 orqali yo'l harakati xodimini chaqiring.")}</li><li>${tt("Hamma narsani suratga oling (ro'yxat pastda).")}</li><li>${tt("Sug'urta kompaniyasiga darhol xabar bering.")}</li></ol>
-        <p class="ch-sect">${tt('Suratga oling')}</p>
+        ${this.sect('Suratga oling')}
         <div class="card-form acc-list">${shots.map(s => `<label><input type="checkbox"><span>${tt(s)}</span></label>`).join('')}</div>
-        <p class="ch-sect">${tt('Tayyor xabar')}</p>
+        ${this.sect('Tayyor xabar')}
         <div class="card-form">
           <p>${tt("Mashina raqami, vaqt va joyingiz bilan xabar tayyorlaymiz. Uni sug'urta kompaniyasiga, yaqinlaringizga yoki ikkinchi haydovchiga yuboring.")}</p>
           ${cars.length > 1 ? `<select class="inp" id="accCar" aria-label="${tt('Mashina raqami')}">${cars.map(c => `<option value="${esc(c.plate)}">${esc(fmtPlate(c.plate))}</option>`).join('')}</select>` : ''}
@@ -300,7 +281,7 @@ Object.assign(App, {
     this.root.innerHTML = this.topbar("Boshqa sug'urtalar", '/dashboard') + `
       <div class="app-shell"><div class="wrap app-main app-view">
         <p class="oth-lead">${tt("OSAGO'dan tashqari bu ikki majburiy sug'urtani ham rasmiylashtiramiz. So'rov qoldiring, operator narxini aytadi.")}</p>
-        ${OTHER_INS.map((o, i) => `<div class="card-form oth"><div class="oth-h"><span class="lc-ic blue">${I[o.ic]}</span><div><b>${tt(o.t)}</b><p>${tt(o.x)}</p></div></div>
+        ${OTHER_INS.map((o, i) => `<div class="card-form oth"><div class="oth-h"><span class="row-ic blue">${I[o.ic]}</span><div><b>${tt(o.t)}</b><p>${tt(o.x)}</p></div></div>
           <div class="oth-f">${o.f.map(([lab, ph], k) => `<div class="field"><label for="o${i}_${k}">${tt(lab)}</label><input class="inp" id="o${i}_${k}" maxlength="40" autocomplete="off" placeholder="${ph}"></div>`).join('')}</div>
           <button class="btn btn-primary btn-block" onclick="App.otherSend(${i},this)">${tt("So'rov yuborish")}</button></div>`).join('')}
       </div></div>${this.bottomNav('')}`;
