@@ -7,8 +7,8 @@
    ============================================================ */
 
 const PLACES = [
-  ['fuel', 'Benzin', 'coral', 'АЗС бензин'], ['gas', 'Metan', 'blue', 'АГНКС метан'], ['gas', 'Propan', 'gold', 'АГЗС пропан'], ['bolt', 'Elektr zaryad', '', 'зарядная станция электромобилей'],
-  ['checkCircle', "Texnik ko'rik", 'blue', 'техосмотр'], ['wrench', 'Avtoservis', 'violet', 'автосервис'], ['tire', 'Shinomontaj', 'coral', 'шиномонтаж'], ['drop', 'Moy almashtirish', 'gold', 'замена масла'],
+  ['fuel', 'Benzin', 'coral', 'АЗС бензин'], ['cylinder', 'Metan', 'blue', 'АГНКС метан'], ['cylinder', 'Propan', 'gold', 'АГЗС пропан'], ['bolt', 'Elektr zaryad', '', 'зарядная станция электромобилей'],
+  ['inspect', "Texnik ko'rik", 'blue', 'техосмотр'], ['wrench', 'Avtoservis', 'violet', 'автосервис'], ['tire', 'Shinomontaj', 'coral', 'шиномонтаж'], ['drop', 'Moy almashtirish', 'gold', 'замена масла'],
   ['wash', 'Avtomoyka', 'blue', 'автомойка'], ['box', 'Ehtiyot qismlar', 'violet', 'автозапчасти'],
 ];
 const MAPS = { google: (q) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`, yandex: (q) => `https://yandex.uz/maps/?text=${encodeURIComponent(q)}` };
@@ -27,6 +27,7 @@ Object.assign(App, {
       ["Sug'urta", [
         { ic: I.refresh, t: 'Eski polisni yangilash', x: 'Faqat eski polis rasmi kerak', go: "App.begin('renew')" },
         { ic: I.shieldCheck, cls: 'blue', t: 'Yangi polis olish', x: 'Texpasport va pasport rasmi kerak', go: "App.begin('new')" },
+        { ic: I.moto, cls: 'v-boshqa', t: 'Mototsikl, skuter, traktor', x: "Alohida narx, hujjatlar va eslatmalar", go: "App.go('/moto')" },
         { ic: I.users, cls: 'violet', t: "Boshqa sug'urtalar", x: "Yo'lovchi tashish va ish beruvchi", go: "App.go('/other')" },
       ]],
       ["Yo'lda", [
@@ -35,7 +36,7 @@ Object.assign(App, {
         { ic: I.warn, cls: 'gold', t: "Avariya bo'ldi", x: 'Nima qilish kerak, telefonlar, tayyor xabar', go: "App.go('/accident')" },
       ]],
       ['Mashinam', [
-        { ic: I.clock, t: 'Muddatlarni eslatish', x: "Polis, texnik ko'rik, tonirovka, moy, ishonchnoma", go: "App.go('/cars')" },
+        { ic: I.clock, t: 'Muddatlarni eslatish', x: "Texko'rik, gaz balloni, ishonchnoma: rasmidan o'qiymiz", go: "App.go('/cars')" },
         { ic: I.qr, cls: 'violet', t: 'QR stiker', x: 'Oynaga yopishtiring, sizga xabar bera olishadi', go: 'App.stickerPick()' },
         { ic: I.doc, cls: 'blue', t: 'Jarimalarni tekshirish', x: 'Rasmiy my.gov.uz portalida ochiladi', href: 'https://my.gov.uz/' },
       ]],
@@ -62,6 +63,32 @@ Object.assign(App, {
       .map(([h, l]) => `${this.sect(h)}<div class="rows">${l.map(s => this.row({ go: s.go, href: s.href, ic: s.ic, cls: s.cls, title: tt(s.t), sub: tt(s.x) })).join('')}</div>`).join('');
     setHTML('svcBox', html || `<div class="empty-block"><div class="eb-ic">${I.search}</div><h3>${tt('Topilmadi')}</h3><p>${tt("Boshqacha yozib ko'ring yoki AI operatordan so'rang.")}</p></div>`);
   },
+
+  // ---------- MOTOTSIKL, SKUTER, TRAKTOR (mehmonga ham ochiq) ----------
+  motoLine() {
+    return `<div class="rows moto-line">${this.row({ go: "App.go('/moto')", ic: I.moto, cls: 'v-boshqa', title: tt('Mototsikl, skuter, traktor'), sub: tt("1 yilga 60 000 so'mdan") })}</div>`;
+  },
+  viewMoto(k) {
+    document.body.className = '';
+    const authed = this.isAuthed(), s = SUBS.find(x => x.id === k) || SUBS[0], sample = { moto: '40123AB', scooter: '40123ABC', tractor: '40123AB' }[s.id];
+    const price = (t, c) => fmtSom(getPrice('boshqa', "Farg'ona", `${t} ${c}`)).replace(/\D+$/, '');
+    const docs = [[I.texCard, 'Texpasport', 'Ikkala tomoni'], [I.idCard, 'Egasining pasporti', 'Yoki ID karta'], [I.user, 'Haydovchilarning pasporti', "Istalgan odam haydaydigan polisda kerak emas"]];
+    this.root.innerHTML = this.topbar('Mototsikl, skuter, traktor', authed ? '/services' : '/') + `
+      <div class="app-shell"><div class="wrap app-main app-view">
+        <div class="seg moto-tabs" role="group">${SUBS.map(x => `<button class="v-boshqa${x === s ? ' on' : ''}" aria-pressed="${x === s}" onclick="App.motoTab('${x.id}')">${I[x.id]}<b>${tt(x.short)}</b></button>`).join('')}</div>
+        <div class="gs one moto-hero"><div class="gs-t"><b>${tt(s.short)}</b>${plateTag(sample)}<small>${tt("Raqami shunday bo'ladi")}</small></div>${carImg(s.id, true)}</div>
+        <div class="big-pick moto-go"><button class="bp-card main" onclick="App.begin('new:${s.id}')"><span class="bp-ico">${I.plus}</span><b>${tt('Yangi polis olish')}</b><i>${tt('Texpasport va pasport rasmi kerak')}</i></button>
+          <button class="bp-card" onclick="App.begin('renew')"><span class="bp-ico">${I.refresh}</span><b>${tt('Eski polisni yangilash')}</b><i>${tt('Faqat eski polis rasmi kerak')}</i></button></div>
+        ${this.sect("Davlat narxi, so'mda")}
+        <div class="ptab" role="table"><div class="ptab-h" role="row"><span role="columnheader">${tt('Muddat')}</span><span role="columnheader">${tt('Aniq haydovchilar')}</span><span role="columnheader">${tt('Istalgan odam')}</span></div>
+          ${['1 yil', '6 oy', '20 kun'].map(t => `<div role="row"><span role="rowheader">${tt(t)}</span><b role="cell">${price(t, 'cheklovli')}</b><b role="cell">${price(t, 'cheklovsiz')}</b></div>`).join('')}</div>
+        ${this.sect('Kerakli hujjatlar')}
+        <div class="moto-docs">${docs.map(([ic, t, x]) => `<div>${ic}<span><b>${tt(t)}</b><i>${tt(x)}</i></span></div>`).join('')}</div>
+        ${this.sect('Muddatlarni eslatish')}
+        <div class="rows">${this.row({ go: authed ? `App.carForm(false,'${s.id}')` : "App.go('/login')", ic: I.clock, title: tt("Ro'yxatga qo'shish"), sub: tt("Polis, texnik ko'rik va ishonchnoma muddatini eslatamiz") })}</div>
+      </div></div>${authed ? this.bottomNav('services') : ''}`;
+  },
+  motoTab(k) { const y = window.scrollY; history.replaceState(null, '', '#/moto/' + k); this.viewMoto(k); window.scrollTo(0, y); },
 
   // ---------- YAQIN JOYLAR (mehmonga ham ochiq) ----------
   mapPref(v) {

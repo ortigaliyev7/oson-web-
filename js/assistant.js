@@ -207,7 +207,7 @@ Object.assign(App, {
       if (this.regionClosed()) return closed();
       if (!texOk(t.seria, parsePlateInput(t.plate))) return type('tex', tt('Texpasport raqamini yozing: 3 ta harf va raqamlar, masalan: AAF1234567'), 'texback');
     }
-    if (!d.vehicle) return { id: 'vehicle', text: tt('Mashinangiz qaysi turda?'), html: pick('vehicle', VEHICLES.filter(v => vehicleFits(v.id, parsePlateInput(this.plate()))).map(v => [v.id === 'yengil' || v.id === 'yuk' ? v.short : v.name, v.id])) };
+    if (!d.vehicle) return { id: 'vehicle', text: tt('Mashinangiz qaysi turda?'), html: pick('vehicle', VEH_PICK.filter(v => vehicleFits(vehSplit(v.id).vehicle, parsePlateInput(this.plate()))).map(v => [(VEHICLES.find(x => x.id === v.id && v.id === 'avtobus') || {}).name || v.short, v.id])) };
     if (!renew && d.vehicle === 'boshqa' && d.org === undefined && !d._prefilled) return { id: 'org', text: tt('Kimning nomida?'), html: btns([['Odam nomida', 'App.draft.org=false;App.aiStep()', true], ['Tashkilot nomida', 'App.draft.org=true;App.aiStep()', true]]) };
     if (!d.duration) {
       const p = (c) => fmtSom(getPrice(d.vehicle, d.region, '1 yil ' + c));
@@ -265,7 +265,7 @@ Object.assign(App, {
         ${renew ? row('Eski polis', raw((d.oldPolicy || {}).num || '')) : row('Texpasport', raw(cleanCode((d.tex || {}).seria)))}
         ${renew ? '' : this.seriaInfo()}
         ${renew ? '' : this.isCompany() ? row('STIR', raw((d.tex || {}).stir)) : row('Egasi', raw(cleanCode((d.owner || {}).seria) || cleanCode((d.owner || {}).jshshir)))}
-        ${row('Mashina turi', tt(vehShort(d.vehicle)))}
+        ${row('Mashina turi', tt(vehShort(d.vehicle, d.sub)))}
         ${row('Muddat', tt(d.duration.replace(/ \S+$/, '')))}
         ${row('Kim haydaydi?', who)}
         ${row("To'lov", fmtSom(Math.max(0, d.price - (d.bonus_used || 0))))}
@@ -406,7 +406,7 @@ Object.assign(App, {
         else { if (!/^[A-Z]{2}\d{6,8}$/.test(x)) return tt("Guvohnoma raqamini to'g'ri kiriting, masalan AF1234567"); p.license = x; }
         return '';
       }
-      case 'vehicle': if (PRICES[v]) { if (!vehicleFits(v, parsePlateInput(this.plate()))) return tt('Mashina turi raqamiga mos emas'); d.vehicle = v; d._vehicleByHand = true; } return '';
+      case 'vehicle': if (PRICES[vehSplit(v).vehicle]) { const o = vehSplit(v); if (!vehicleFits(o.vehicle, parsePlateInput(this.plate()))) return tt('Mashina turi raqamiga mos emas'); Object.assign(d, o); d._vehicleByHand = true; } return '';
       case 'coverage': case 'term': {
         const [term, cov] = d.duration ? d.duration.match(/^(.*) (\S+)$/).slice(1) : [d._term || '1 yil', ''];
         if (a.field === 'term') { if (['1 yil', '6 oy', '20 kun'].includes(v)) { d._term = v; if (cov) d.duration = `${v} ${cov}`; } }
