@@ -440,6 +440,10 @@ const Admin = {
   robotTerm(a) { return /^\s*(1\s*yil|6\s*oy|20\s*kun)/i.test(String(a.duration || '')); },
   robotOn() { const s = this._erspSt; return !!(s && s.configured && !s.dryRun); },
 
+  // Portaldagi shartnoma raqami. ersp_miss — robot uni ro'yxatda ketma-ket necha marta topmagani
+  contractNo(a) { return /^\d{4,12}$/.test(a.ersp_contract_id || '') ? String(a.ersp_contract_id) : ''; },
+  contractGone(a) { return !!this.contractNo(a) && a.status === 'payment_pending' && a.ersp_miss >= 3; },
+
   // Ariza qaysi navbatda: act — operator ishi, wait — mijoz yoki robot navbati, done — tugagan
   queueOf(a) {
     const st = a.status || 'new', es = a.ersp_status;
@@ -447,7 +451,10 @@ const Admin = {
     if (st === 'completed' || st === 'policy_ready') return q('done', 'Polis tayyor');
     if (st === 'rejected' || st === 'cancelled') return q('done', 'Rad etilgan', 'off');
     if (st === 'paid' || st === 'policy_preparing') return q('act', "To'landi — polis faylini yuklang");
-    if (st === 'payment_pending') return q('wait', "Mijoz to'lashi kutilmoqda");
+    if (st === 'payment_pending') {
+      const no = this.contractNo(a);
+      return this.contractGone(a) ? q('wait', `To'lanmagan, № ${no} portalda yo'q`, 'bad') : q('wait', `Mijoz to'lashi kutilmoqda${no ? ` · № ${no}` : ''}`);
+    }
     if (es === 'benefit_needed') return q('wait', 'Mijozdan imtiyoz guvohnomasi kutilmoqda');
     if (es === 'created_no_links') return q('act', "Shartnoma yozildi, to'lov havolasi olinmadi", 'bad');
     if (es === 'price_confirm') return q('wait', 'Mijoz yangi narxni tasdiqlashi kerak');
@@ -739,6 +746,10 @@ const Admin = {
     } else if (st === 'paid' || st === 'policy_preparing') {
       ic = I.upload; title = 'Polis faylini yuklang'; text = "To'lov qabul qilindi. Tayyor polisni yuklasangiz, mijozga o'zi yuboriladi.";
       btns = B('btn-primary', 'openFinalize()', I.upload, 'Polisni yuklash');
+    } else if (this.contractGone(a)) {
+      ic = I.warn; title = "To'lanmagan, shartnoma portalda yo'q";
+      text = `Shartnoma № <b>${this.contractNo(a)}</b>. To'lov qayd etilmagan va shartnoma portal ro'yxatida ko'rinmayapti. Kerak bo'lmasa, arizani rad eting. Mijoz to'laganini aytsa, portaldan tekshiring.`;
+      btns = B('btn-outline-danger', 'rejectApp()', I.x, 'Rad etish') + B('btn-ghost', 'markPaid()', I.check, "To'landi");
     } else if (st === 'payment_pending') {
       text = this.robotOn() && /^\d{4,12}$/.test(a.ersp_contract_id || '')
         ? "Mijozga to'lov tugmalari yuborilgan. Mijoz to'lasa, robot polisni o'zi olib yuboradi."
