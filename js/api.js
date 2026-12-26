@@ -117,6 +117,16 @@ const ClientAPI = {
   removeCar: (plate) => req(`/garage/${encodeURIComponent(plate)}`, { method:'DELETE', token: clientToken() }),
   renewCars: (plates) => req('/garage/renew', { method:'POST', body:{ plates }, token: clientToken(), timeout: 60000 }),
 
+  // Avto signal va QR stiker
+  signals:        () => req('/signal', { token: clientToken() }),
+  signalSend:     (plate, kind) => req('/signal', { method:'POST', body:{ plate, kind }, token: clientToken() }),
+  signalAnswer:   (id, reply) => req(`/signal/${encodeURIComponent(id)}/reply`, { method:'POST', body:{ reply }, token: clientToken() }),
+  signalOff:      (off) => req('/signal/off', { method:'PUT', body:{ off }, token: clientToken() }),
+  signalReplyOf:  (code) => req(`/signal/r/${encodeURIComponent(code)}`),
+  signalCodeInfo: (code) => req(`/signal/c/${encodeURIComponent(code)}`),
+  signalCode:     (code, kind) => req(`/signal/c/${encodeURIComponent(code)}`, { method:'POST', body:{ kind } }),
+  sticker:        (plate, fresh) => req('/signal/sticker', { method:'POST', body:{ plate, fresh: !!fresh }, token: clientToken() }),
+
   // Bonusni kartaga olish
   payoutRequest: (card, holder, sure) => req('/referral/payout', { method:'POST', body:{ card, holder, sure }, token: clientToken() }),
   payoutCancel:  () => req('/referral/payout', { method:'DELETE', token: clientToken() }),

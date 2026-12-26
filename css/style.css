@@ -1599,7 +1599,7 @@ button.switch-row:focus-visible, .seg button:focus-visible { outline:3px solid v
 .acc-euro summary { padding:14px 0; font-weight:600; font-size:15.5px; cursor:pointer; }
 .acc-euro ul { margin:8px 0 10px 20px; }
 .acc-euro .btn { margin:14px 0 16px; }
-.oth-lead { font-size:15.5px; line-height:1.5; color:var(--ink-2); }
+.oth-lead { margin-bottom:14px; font-size:15.5px; line-height:1.5; color:var(--ink-2); }
 .oth-h { display:flex; gap:13px; align-items:center; margin-bottom:15px; }
 .oth-h b { font-size:16.5px; }
 .oth-h p, .oth-ok p { font-size:14.5px; line-height:1.4; color:var(--ink-2); }
@@ -1637,7 +1637,6 @@ button.switch-row:focus-visible, .seg button:focus-visible { outline:3px solid v
 .bn-item.active .bn-lab { font-weight:700; }
 button:focus-visible, a:focus-visible, [role=button]:focus-visible { outline:3px solid var(--green-300); outline-offset:2px; }
 
-.hello { font-size:23px; margin:2px 0 4px; overflow-wrap:anywhere; }
 .sect { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:22px 0 10px; }
 .sect h2 { font-size:17px; letter-spacing:-.015em; }
 .sect button { margin:-10px -8px -10px 0; padding:10px 8px; border:0; background:none; color:var(--green-700); font:600 14.5px/1.2 'Inter',sans-serif; cursor:pointer; }
@@ -1649,7 +1648,7 @@ button:focus-visible, a:focus-visible, [role=button]:focus-visible { outline:3px
 .row + .row, .drow + .drow { border-top:1px solid var(--line); }
 .row:active, .drow:active, .car-card:active, .bp-card:active, .quick button:active { background-color:var(--green-50); }
 .row-ic { width:46px; height:44px; flex:none; display:grid; place-items:center; border-radius:13px; background:var(--blue-l); color:var(--blue); }
-.row-ic svg { width:23px; height:23px; }
+.row-ic svg { width:23px; height:23px; } .row-ic .op-face { width:46px; height:44px; border-radius:13px; } .row-ic .op-face svg { width:33px; height:33px; }
 .row-ic[class*="v-"] svg { width:34px; height:25px; }
 .row-ic.coral { background:var(--coral-l); color:var(--coral); }
 .row-ic.gold { background:#FCE9B2; color:#7A5600; }
@@ -1667,29 +1666,123 @@ button:focus-visible, a:focus-visible, [role=button]:focus-visible { outline:3px
 
 /* Asosiy tugma bitta sahifada bitta bo'lsin: polisni yangilash turganda pastdagi yashil karta ochroq */
 .app-shell .btn-primary, .modal-box .btn-primary { box-shadow:none; }
-.home:has(.pol .btn-primary) .bp-card.main { background:var(--green-100); border-color:#BFE3D7; color:var(--green-800); }
-.home:has(.pol .btn-primary) .bp-card.main .bp-ico { background:var(--green-600); }
-.home:has(.pol .btn-primary) .bp-card.main i { color:var(--ink-2); }
 
 /* Kun belgisi */
 .days { flex:none; padding:6px 11px; border-radius:99px; font-size:14px; font-weight:700; line-height:1.2; white-space:nowrap; background:var(--green-100); color:var(--green-800); }
 .days.soon { background:#FEF0D8; color:#92400E; } .days.late { background:var(--coral-l); color:#9C3318; }
 
-/* Polis kartasi */
-.pol, .car-card { padding:14px; border:1px solid var(--line); border-radius:18px; background:var(--card); box-shadow:none; }
-.pol-top, .cc-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 10px; width:100%; }
-.pol-top { padding:0; border:0; background:none; font:inherit; color:inherit; text-align:left; cursor:pointer; }
-.pol .ch-plate svg, .car-card .ch-plate svg { height:40px; }
-.pol p, .car-card p { margin-top:9px; font-size:14.5px; line-height:1.4; color:var(--ink-2); overflow-wrap:anywhere; }
-.pol-bar { display:block; height:5px; margin:11px 0 13px; border-radius:5px; background:var(--line); overflow:hidden; }
-.pol-bar i { display:block; height:100%; border-radius:5px; background:var(--green-600); }
-.pol.soon .pol-bar i { background:#E08A00; } .pol.late .pol-bar i { background:var(--coral); }
-.car-card { margin-bottom:10px; cursor:pointer; }
-.car-card p b { font-weight:600; } .car-card p .late { color:var(--coral); } .car-card p .soon { color:#B45309; } .car-card p .wait { color:var(--blue); }
+/* Avtomobil kartalari: bosh sahifada chapga-o'ngga suriladi */
+.home { display:flex; flex-direction:column; }
+.home.nocar .h-cars { order:1; margin-top:22px; } .home.nocar .quick { order:2; } .home.nocar .h-buy .sect { margin-top:4px; }
+.rows.now { margin-bottom:14px; border-color:#F3C6B8; }
+.h-cars .sect { margin-top:0; }
+.gar { display:flex; gap:10px; margin:0 -16px; padding:0 16px; overflow-x:auto; scroll-snap-type:x mandatory; scroll-padding:0 16px; scrollbar-width:none; }
+.gar::-webkit-scrollbar { display:none; }
+.gs { position:relative; flex:0 0 calc(100% - 26px); height:214px; overflow:hidden; scroll-snap-align:start; border-radius:22px; color:#fff; text-align:left; cursor:pointer;
+  background:radial-gradient(75% 90% at 62% 78%, rgba(255,255,255,.30), rgba(255,255,255,0) 70%), linear-gradient(150deg, var(--green-600), var(--green-800)); }
+.gs:only-child, .gs.one { flex-basis:100%; }
+.gs-t { position:relative; z-index:1; display:flex; flex-direction:column; align-items:flex-start; gap:9px; padding:16px 16px 0; padding-right:44%; }
+.gs-t b { max-width:100%; font:700 20px/1.2 'Sora','Inter',sans-serif; letter-spacing:-.02em; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.gs-t i { font-style:normal; font-size:14.5px; line-height:1.4; color:rgba(255,255,255,.9); }
+.gs .ch-plate svg { height:32px; }
+.gs-p { position:absolute; z-index:1; top:14px; right:14px; max-width:44%; padding:7px 12px; border-radius:15px; font-size:13.5px; font-weight:700; line-height:1.25; text-align:center; background:rgba(255,255,255,.2); }
+.gs-p.ok { background:#D8F6E6; color:#0B543F; } .gs-p.wait { background:#E2ECFF; color:#1E4FA3; } .gs-p.soon { background:#FFE9BF; color:#7A3E00; } .gs-p.late { background:#FFE0D6; color:#9C2A0C; } .gs-p.none { background:#fff; color:var(--ink-2); }
+.car-img { display:block; height:auto; }
+.gs .car-img { position:absolute; right:0; bottom:0; width:min(74%,300px); }
+.gs.one { height:216px; cursor:default; } .gs.one .ch-plate svg { height:40px; }
+.gs-edit { position:absolute; z-index:1; top:10px; right:10px; width:44px; height:44px; display:grid; place-items:center; border:0; border-radius:13px; background:rgba(255,255,255,.18); color:#fff; cursor:pointer; }
+.gs-edit svg { width:21px; height:21px; }
+.gs.add { background:var(--green-50); color:var(--ink); box-shadow:inset 0 0 0 1.5px var(--green-300); }
+.gs.add .gs-t { padding-right:22%; } .gs.add .gs-t i { color:var(--ink-2); }
+.gs.add .car-img { width:min(54%,220px); opacity:.55; }
+.gs-plus { position:absolute; left:16px; bottom:16px; z-index:1; width:52px; height:52px; display:grid; place-items:center; border-radius:17px; background:var(--green-700); color:#fff; }
+.gs-plus svg { width:26px; height:26px; }
+.gs.wait { width:100%; opacity:.35; }
+.gar-dots { display:flex; justify-content:center; margin:4px 0 6px; }
+.gar-dots button { width:20px; height:24px; padding:0; border:0; background:none; cursor:pointer; }
+.gar-dots button::before { content:''; display:block; width:7px; height:7px; margin:auto; border-radius:7px; background:var(--line-2); transition:width .2s, background .2s; }
+.gar-dots .on::before { width:18px; background:var(--green-700); }
+
+/* Tanlangan mashina: nima qilish kerak va muddatlar */
+.act { display:flex; align-items:center; gap:12px; margin-bottom:10px; padding:11px 11px 11px 15px; border-radius:18px; background:var(--coral-l); }
+.act > div { flex:1; min-width:0; }
+.act b { display:block; font-size:15.5px; line-height:1.3; color:#9C3318; }
+.act span { display:block; margin-top:2px; font-size:14px; color:var(--ink-2); }
+.act.soon { background:#FEF0D8; } .act.soon b { color:#92400E; } .act.wait { background:var(--blue-l); } .act.wait b { color:var(--blue-d); }
+.act .btn { flex:none; min-height:46px; padding:0 15px; }
+.gzs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); border:1px solid var(--line); border-radius:18px; background:var(--card); }
+.gz { display:flex; flex-direction:column; align-items:center; min-width:0; padding:13px 4px 12px; border:0; background:none; color:var(--ink); font:inherit; cursor:pointer; }
+.gz + .gz { border-left:1px solid var(--line); }
+.gz-a { position:relative; width:min(86px,84%); }
+.gz-a svg { display:block; width:100%; overflow:visible; } .gz-a path { fill:none; stroke:var(--line); stroke-width:9; stroke-linecap:round; } .gz-a .v { stroke:var(--green-600); }
+.gz-a b { position:absolute; left:0; right:0; bottom:-3px; font:700 21px/1 'Sora','Inter',sans-serif; text-align:center; font-variant-numeric:tabular-nums; }
+.gz-a b svg { display:inline-block; width:20px; height:20px; } .gz-a b svg path { stroke:currentColor; stroke-width:2.6; }
+.gz-l { margin-top:11px; font-size:14.5px; font-weight:600; line-height:1.2; }
+.gz i, .tl i { font-style:normal; font-size:13px; line-height:1.3; color:var(--ink-2); text-align:center; }
+.gz i { margin-top:3px; }
+.gz.soon .v { stroke:#E08A00; } .gz.soon b { color:#92400E; } .gz.late .gz-a path { stroke:#F3B7A5; } .gz.late .gz-a .v { stroke:var(--coral); } .gz.late b, .gz.late i { color:#B13A17; } .gz.none b { color:var(--green-700); }
+.tls { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px; }
+.tl { display:flex; align-items:center; gap:10px; min-width:0; min-height:60px; padding:9px 11px; border:1px solid var(--line); border-radius:16px; background:var(--card); color:var(--ink); font:inherit; text-align:left; cursor:pointer; }
+.tl > span { flex:none; display:grid; color:var(--green-700); } .tl svg { width:24px; height:24px; }
+.tl > div { min-width:0; } .tl b { display:block; font-size:14.5px; font-weight:600; line-height:1.25; overflow-wrap:anywhere; } .tl i { display:block; margin-top:2px; text-align:left; }
+.tl.soon { background:#FFF7E8; border-color:#F6DDAE; } .tl.soon > span, .tl.soon i { color:#92400E; }
+.tl.late { background:var(--coral-l); border-color:#F3C6B8; } .tl.late > span, .tl.late i { color:#B13A17; }
+
+/* Avtomobillar ro'yxati */
+.car-card { margin-bottom:10px; padding:14px; border:1px solid var(--line); border-radius:18px; background:var(--card); box-shadow:none; cursor:pointer; }
+.car-card[hidden] { display:none; }
+.cc-in { display:flex; align-items:center; gap:8px; }
+.cc-in > div { flex:1; min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:8px; }
+.cc-in b { font:700 17px/1.2 'Sora','Inter',sans-serif; letter-spacing:-.015em; overflow-wrap:anywhere; }
+.cc-in .car-img { flex:none; width:44%; max-width:200px; margin-right:-6px; }
+.car-card .days { white-space:normal; font-size:13.5px; }
 .car-card .btn { margin-top:12px; }
+.days.none { background:var(--paper); color:var(--ink-2); } .days.wait { background:var(--blue-l); color:var(--blue-d); }
 .car-note { margin:12px 2px 0; font-size:14px; }
 .car-all { margin-bottom:12px; }
 .car-card + .btn, .rows + .btn { margin-top:2px; }
+.sg-one { margin-top:16px; }
+.find { display:flex; align-items:center; gap:10px; height:52px; margin-bottom:14px; padding:0 14px; border:1px solid var(--line-2); border-radius:16px; background:var(--card); }
+.find svg { width:21px; height:21px; flex:none; color:var(--muted); }
+.find input { flex:1; min-width:0; height:100%; border:0; background:none; font:inherit; font-size:16px; color:var(--ink); outline:none; }
+.find:focus-within { border-color:var(--green-600); box-shadow:0 0 0 3px var(--green-100); }
+.ds-lab { margin-bottom:8px; font-size:14px; color:var(--ink-2); }
+.ds-chips { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:16px; }
+.ds-chips button { min-height:46px; border:1px solid var(--line-2); border-radius:13px; background:var(--green-50); color:var(--green-800); font:600 15.5px/1.2 'Inter',sans-serif; cursor:pointer; }
+.ds-chips button:active { background:var(--green-100); }
+
+/* Yaqin joylar */
+.places { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.places a { display:flex; align-items:center; gap:11px; min-height:68px; padding:11px; border:1px solid var(--line); border-radius:18px; background:var(--card); color:var(--ink); text-decoration:none; }
+.places a:active { background:var(--green-50); }
+.places b { min-width:0; font-size:15px; font-weight:600; line-height:1.25; overflow-wrap:anywhere; }
+
+/* Avto signal */
+.plate-inp { font-size:20px; font-weight:700; letter-spacing:.04em; }
+.sg-h { display:block; margin:16px 0 8px; font-size:15px; }
+.sg-picks { display:grid; gap:8px; margin-bottom:16px; }
+.sg-picks label { position:relative; display:flex; cursor:pointer; }
+.sg-picks input { position:absolute; opacity:0; }
+.sg-picks span { flex:1; display:flex; align-items:center; min-height:50px; padding:10px 14px 10px 46px; border:1.5px solid var(--line-2); border-radius:14px; font-size:15.5px; font-weight:600; line-height:1.3; }
+.sg-picks span::before { content:''; position:absolute; left:14px; width:20px; height:20px; border:2px solid var(--line-2); border-radius:50%; background:var(--card); }
+.sg-picks input:checked + span { border-color:var(--green-600); background:var(--green-50); } .sg-picks input:checked + span::before { border:6px solid var(--green-600); }
+.sg-picks input:focus-visible + span { outline:3px solid var(--green-300); outline-offset:2px; }
+.sg-done { display:flex; flex-direction:column; align-items:center; gap:10px; text-align:center; }
+.sg-done h2 { font-size:20px; } .sg-done p { font-size:15px; line-height:1.45; color:var(--ink-2); } .sg-done p .ch-plate { vertical-align:middle; }
+.sg-ic { width:64px; height:64px; display:grid; place-items:center; border-radius:21px; background:var(--coral-l); color:var(--coral); } .sg-ic svg { width:32px; height:32px; }
+.sg-done.got .sg-ic { background:var(--green-100); color:var(--green-700); }
+.sg-wait { display:flex; align-items:center; gap:5px; font-size:14.5px; font-weight:600; color:var(--ink-2); }
+.sg-wait i { width:7px; height:7px; border-radius:50%; background:var(--green-600); animation:sgDot 1.2s infinite; } .sg-wait i:nth-child(2) { animation-delay:.2s; } .sg-wait i:nth-child(3) { margin-right:5px; animation-delay:.4s; }
+@keyframes sgDot { 0%,80%,100% { opacity:.25; } 40% { opacity:1; } }
+.sg-row { padding:13px 14px; } .sg-row + .sg-row { border-top:1px solid var(--line); }
+.sg-row > div:first-child { display:flex; align-items:center; justify-content:space-between; gap:10px; } .sg-row i { font-style:normal; font-size:13px; color:var(--ink-2); }
+.sg-row p { margin-top:8px; font-size:15px; line-height:1.4; } .sg-row p.ok { display:flex; align-items:center; gap:7px; color:var(--green-700); font-weight:600; } .sg-row p svg { width:18px; height:18px; flex:none; }
+.sg-acts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+.sg-acts button { min-height:46px; padding:6px 8px; border:1px solid var(--line-2); border-radius:13px; background:var(--green-50); color:var(--green-800); font:600 14px/1.25 'Inter',sans-serif; cursor:pointer; }
+#sgList .switch-row { margin-top:10px; }
+.scan-ad { display:flex; align-items:center; gap:12px; width:100%; margin-top:22px; padding:12px 14px; border:1px solid var(--line); border-radius:18px; background:var(--card); color:var(--ink); font:inherit; font-size:14px; text-align:left; cursor:pointer; }
+.scan-ad .logo-mark { width:40px; height:40px; flex:none; } .scan-ad > span:nth-child(2) { flex:1; } .scan-ad b { display:block; font-size:15.5px; } .scan-ad > svg { width:19px; height:19px; color:var(--muted); }
+.st-pic { margin:0 auto 14px; max-width:340px; } .st-pic img { display:block; width:100%; height:auto; border-radius:22px; box-shadow:var(--shadow); }
 
 /* Sug'urta olish: ikki teng tugma */
 .big-pick { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
@@ -1782,16 +1875,12 @@ button:focus-visible, a:focus-visible, [role=button]:focus-visible { outline:3px
 
 /* Bitta mashina */
 #carsBox, #carBox { margin-top:0; }
-.car-top .row-ic { width:58px; height:50px; }
-.car-top .row-ic svg { width:42px; height:30px; }
-.drow { position:relative; display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:58px; padding:8px 14px; font-size:15.5px; cursor:pointer; }
+.drow { display:flex; width:100%; border:0; background:none; color:inherit; font-family:inherit; text-align:left; align-items:center; justify-content:space-between; gap:12px; min-height:58px; padding:8px 14px; font-size:15.5px; cursor:pointer; }
 .drow b { flex:none; text-align:right; font-weight:600; font-variant-numeric:tabular-nums; }
 .drow b i { display:block; font-style:normal; font-size:13.5px; }
 .drow i.ok { color:var(--green-700); } .drow i.soon { color:#B45309; } .drow i.late { color:var(--coral); }
 .drow .add { padding:8px 13px; border-radius:11px; background:var(--green-50); color:var(--green-700); font-size:14.5px; }
-.drow input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
-.drow:focus-within { box-shadow:inset 0 0 0 3px var(--green-300); }
-.car-pol .drow { margin:12px -14px -16px; border-top:1px solid var(--line); }
+.car-pol .drow { width:calc(100% + 28px); margin:12px -14px -16px; border-top:1px solid var(--line); }
 
 /* Bonus, profil, bildirishnomalar */
 .fold { margin-top:12px; border-top:1px solid var(--line); }
@@ -1805,7 +1894,12 @@ button:focus-visible, a:focus-visible, [role=button]:focus-visible { outline:3px
 .appearance-card { padding:16px 14px; }
 .notif-item { padding:14px; margin-bottom:10px; }
 
+@media (max-width:385px) {
+  .gs:not(.add) .gs-t { gap:24px; } .gs.one .gs-t { gap:9px; }
+  .places a { flex-direction:column; justify-content:center; gap:7px; padding:12px 6px; text-align:center; } .places b { font-size:14px; }
+}
 @media (max-width:350px) {
+  .tl { gap:7px; padding:8px; } .tl svg { width:20px; height:20px; } .tl b { font-size:12.5px; letter-spacing:-.02em; } .gz-l { font-size:13px; } .act { padding-left:12px; gap:8px; } .act .btn { padding:0 11px; font-size:14.5px; }
   .big-pick { gap:8px; } .bp-card { padding:12px; } .bp-card b { font-size:15.5px; }
   .ptab { padding:4px 11px; } .ptab > div { gap:6px; } .ptab svg { display:none; }
   .quick { gap:2px; } .quick button { font-size:12px; padding:8px 0; } .app-title { font-size:17.5px; } .land-steps b { font-size:13px; }

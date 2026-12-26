@@ -420,7 +420,7 @@ const App = {
     if (path !== 'login') this.stopSessionPoll();
 
     // Himoyalangan sahifalar
-    const protectedViews = ['dashboard','new','apps','status','profile','notifications','chat','bonus','cars','other']; // 'ai' mehmonga ham ochiq
+    const protectedViews = ['dashboard','new','apps','status','profile','notifications','chat','bonus','cars','other','signal','sticker']; // 'ai' mehmonga ham ochiq
     if (protectedViews.includes(path) && !this.isAuthed()) {
       return this.go('/login');
     }
@@ -446,6 +446,11 @@ const App = {
       case 'accident': return this.viewAccident();
       case 'other':    return this.viewOther();
       case 'profile':  return this.viewProfile();
+      case 'services': return this.viewServices();
+      case 'places':   return this.viewPlaces();
+      case 'signal':   return this.viewSignal();
+      case 'sticker':  return this.viewSticker(rest[0]);
+      case 's':        return this.viewScan(rest[0]);
       default:         return this.viewLanding();
     }
   },
@@ -729,12 +734,20 @@ const App = {
     return `<div class="app-topbar"><div class="wrap app-topbar-inner">${back}<div class="app-title">${title ? esc(tt(title)) : ''}</div>${right === undefined ? bell : right}</div></div>`;
   },
 
+  langSwitch() {
+    return `<div class="nav-lang-switch">
+        <button class="${getLang() === 'uz' ? 'on' : ''}" onclick="App.setLang('uz')" data-raw>O'z</button>
+        <button class="${getLang() === 'uzc' ? 'on' : ''}" onclick="App.setLang('uzc')" data-raw>Ўз</button>
+        <button class="${getLang() === 'ru' ? 'on' : ''}" onclick="App.setLang('ru')" data-raw>Ру</button>
+      </div>`;
+  },
+
   // Pastki navigatsiya
   bottomNav(active) {
     const items = [
       { k:'dashboard', ic:I.home, lab:tt('Asosiy'), path:'/dashboard' },
-      { k:'cars', ic:I.carLine, lab:tt('Mashinalar'), path:'/cars' },
       { k:'apps', ic:I.doc, lab:tt('Arizalar'), path:'/apps' },
+      { k:'services', ic:I.grid, lab:tt('Xizmatlar'), path:'/services' },
       { k:'profile', ic:I.user, lab:tt('Profil'), path:'/profile' },
     ];
     return `<nav class="bottom-nav">${items.map(it => `
@@ -745,9 +758,10 @@ const App = {
   sect(title, link, go) {
     return `<div class="sect"><h2>${tt(title)}</h2>${link ? `<button onclick="${go}">${link}</button>` : ''}</div>`;
   },
-  row({ go, ic, cls, title, sub, tone }) {
-    return `<button class="row" onclick="${go}"><span class="row-ic ${cls || ''}">${ic}</span>
-      <span class="row-b"><span class="row-t">${title}</span>${sub ? `<span class="row-s ${tone || ''}">${sub}</span>` : ''}</span><span class="row-go">${I.chev}</span></button>`;
+  row({ go, href, ic, cls, title, sub, tone }) {
+    const [open, end] = href ? [`a href="${href}" target="_blank" rel="noopener"`, 'a'] : [`button onclick="${go}"`, 'button'];
+    return `<${open} class="row"><span class="row-ic ${cls || ''}">${ic}</span>
+      <span class="row-b"><span class="row-t">${title}</span>${sub ? `<span class="row-s ${tone || ''}">${sub}</span>` : ''}</span><span class="row-go">${I.chev}</span></${end}>`;
   },
 
   // ============================================================
@@ -760,11 +774,7 @@ const App = {
     this.root.innerHTML = `
     <nav class="nav"><div class="wrap nav-inner">
       <div class="logo"><div class="logo-mark">${logoMarkSVG()}</div>Oson Sug'urtam</div>
-      <div class="nav-lang-switch">
-        <button class="${getLang() === 'uz' ? 'on' : ''}" onclick="App.setLang('uz')" data-raw>O'z</button>
-        <button class="${getLang() === 'uzc' ? 'on' : ''}" onclick="App.setLang('uzc')" data-raw>Ўз</button>
-        <button class="${getLang() === 'ru' ? 'on' : ''}" onclick="App.setLang('ru')" data-raw>Ру</button>
-      </div>
+      ${this.langSwitch()}
       <button class="btn btn-ghost btn-sm" onclick="App.go(App.isAuthed()?'/dashboard':'/login')">${tt('Kirish')}</button>
     </div></nav>
     <main class="land wrap">
@@ -779,6 +789,8 @@ const App = {
       </div>
       ${this.sect('3 ta qadam')}
       <ol class="land-steps">${steps.map(([ic, t], i) => `<li><span class="c${i}">${ic}</span><b>${tt(t)}</b></li>`).join('')}</ol>
+      ${this.sect('Haydovchiga kerakli narsalar')}
+      <div class="quick">${this.quickBtn("App.go('/accident')", I.warn, 'coral', 'Avariya')}${this.quickBtn("App.go('/places')", I.pin, 'blue', 'Yaqin joylar')}${this.quickBtn("App.go('/signal')", I.horn, 'gold', 'Avto signal')}${this.quickBtn("App.go('/cars')", I.clock, 'violet', 'Eslatmalar')}</div>
       <ul class="land-notes">
         <li>${I.lock}<span>${tt("Hujjatlaringiz bizda saqlanmaydi: polis tayyor bo'lgach, 1–2 kunda o'chiramiz.")}</span></li>
         <li>${I.pin}<span>${tt("Toshkent shahri va Toshkent viloyatidan tashqari barcha viloyatlarda ishlaymiz")}</span></li>
@@ -788,7 +800,6 @@ const App = {
     <footer class="land-foot"><div class="wrap">
       <a href="tel:+998907772477">+998 90 777 24 77</a>
       <a href="${BOT_LINK}" target="_blank" rel="noopener">${tt('Telegram orqali yozish')}</a>
-      <a href="#/accident">${tt("Avariya bo'ldimi? Nima qilish kerak")}</a>
       <a href="privacy-policy.html">${tt('Maxfiylik siyosati')}</a>
       <span>© 2026 «EVAZ» MChJ</span>
     </div></footer>`;
@@ -1087,57 +1098,68 @@ const App = {
   // ============================================================
   // DASHBOARD
   // ============================================================
-  // Tepadan pastga: hozir e'tibor kerak bo'lgan ishlar, amaldagi polis, sug'urta olish, AI operator, qolgan bo'limlar
+  // Tepadan pastga: javob kutilayotgan ishlar, mashinalar (suriladi), tanlangan mashinaning muddatlari, sug'urta olish, AI operator.
+  // Hali mashinasi yo'q mijozda sug'urta tugmalari birinchi turadi (.nocar)
+  quickBtn(go, ic, cls, lab) { return `<button onclick="${go}"><span class="row-ic ${cls}">${ic}</span>${tt(lab)}</button>`; },
   viewDashboard() {
     document.body.className = '';
-    const name = (this.user && (this.user.name || this.user.full_name)) || '';
-    const quick = (go, ic, cls, lab) => `<button onclick="${go}"><span class="row-ic ${cls}">${ic}</span>${tt(lab)}</button>`;
     this.root.innerHTML = `
       ${this.topbar('')}
-      <div class="app-shell"><div class="wrap app-main app-view home">
-        <h1 class="hello">${tt('Assalomu alaykum')}${name ? `, ${esc(name.split(/\s+/)[0])}` : ''}!</h1>
+      <div class="app-shell"><div class="wrap app-main app-view home" id="home">
         <div id="dashNow"></div>
-        <div id="dashPolicy"></div>
-        ${this.sect("Sug'urta olish")}
-        ${this.bigChoice()}
-        ${this.aiLine()}
-        <div class="quick">${quick("App.go('/accident')", I.warn, 'coral', 'Avariya')}${quick("App.go('/other')", I.shield, 'blue', "Boshqa sug'urta")}${quick("App.go('/bonus')", I.gift, 'gold', 'Bonus')}${quick('App.openSupport()', I.help, 'violet', 'Yordam')}</div>
+        <div class="h-cars"><div id="dashCars"></div><div id="dashCar"></div></div>
+        <div class="h-buy">${this.sect("Sug'urta olish")}${this.bigChoice()}${this.aiLine()}</div>
+        <div class="quick">${this.quickBtn("App.go('/signal')", I.horn, 'coral', 'Avto signal')}${this.quickBtn("App.go('/places')", I.pin, 'blue', 'Yaqin joylar')}${this.quickBtn("App.go('/accident')", I.warn, 'gold', 'Avariya')}${this.quickBtn("App.go('/services')", I.grid, 'violet', 'Hammasi')}</div>
       </div></div>
       ${this.bottomNav('dashboard')}`;
     this.refreshNotifCount();
     // Avval telefondagi ma'lumot, keyin yangisi: sahifa darhol to'la ochiladi
     this.drawHome();
     ClientAPI.myApps(this.user.phone).then((r) => { this._mine = Array.isArray(r) ? r : (r.items || []); this.drawHome(); }).catch(() => {});
-    this.loadCars().then(() => this.drawHome()).catch(() => {});
+    this.loadCars().then(() => this.drawHome()).catch(() => this.drawHome(true));
   },
-  drawHome() {
-    const now = document.getElementById('dashNow'), pol = document.getElementById('dashPolicy');
-    if (!now || !pol || !this.user) return;
-    const list = this._mine || [], cars = this._cars || this.carsLocal() || [], d = this.draft, plate = d && this.plate(), rows = [];
-    // 1. Jarayondagi arizalar: mijozdan javob yoki to'lov kutilayotgani birinchi
-    const open = list.filter(a => !DONE_STATUSES.includes(a.status)).sort((a, b) => !!b.wait - !!a.wait || (b.createdAt || 0) - (a.createdAt || 0));
-    open.slice(0, 3).forEach(a => rows.push(this.appListItem(a)));
+  drawHome(failed) {
+    const home = document.getElementById('home');
+    if (!home || !this.user) return;
+    const put = (id, html) => { const el = document.getElementById(id); if (el._html !== html) { el._html = html; el.innerHTML = html; return true; } return false; };
+    const list = this._mine || [], cars = this._cars || this.carsLocal(), d = this.draft, plate = d && this.plate(), rows = [], has = (p) => (cars || []).some(c => c.plate === parsePlateInput(p));
+    // 1. Mijozdan javob yoki to'lov kutilayotgan arizalar va hali raqami yo'q arizalar
+    const open = list.filter(a => !DONE_STATUSES.includes(a.status)).sort((a, b) => !!b.wait - !!a.wait || (b.createdAt || 0) - (a.createdAt || 0)), top = open.filter(a => a.wait || !has(a.tex_plate));
+    top.slice(0, 3).forEach(a => rows.push(this.appListItem(a)));
+    this._homeTop = new Set(top.slice(0, 3).map(a => String(a.id)));
     // 2. Chala qolgan ariza
     if (d && (plate || d.texPhotoData || d.oldPolicyData)) rows.push(this.row({ go: "App.go('/new/confirm')", ic: I.edit, title: tt('Boshlangan arizani davom ettirish'), sub: plate ? esc(fmtPlate(plate)) : '' }));
-    // 3. Muddati yaqinlashgan hujjatlar (bizdagi polis pastdagi kartada ko'rinadi)
-    cars.flatMap(c => [...(c.policy && !c.policy.ours && !c.open ? [['policy', c.policy.days]] : []), ...CAR_DATES.filter(([k]) => c.dates[k]).map(([k]) => [k, c.dates[k].days])].map(([k, n]) => ({ c, k, n })))
-      .filter(x => x.n <= 30).sort((a, b) => a.n - b.n).slice(0, 2)
-      .forEach(({ c, k, n }) => rows.push(this.row({ go: `App.go('/cars/${esc(c.plate)}')`, ic: I.clock, cls: 'coral', title: tt(k === 'policy' ? "Sug'urta polisi" : CAR_KIND[k]), sub: `<b>${dayText(n)}</b> · <span data-raw>${esc(fmtPlate(c.plate))}</span>`, tone: dayTone(n) })));
-    now.innerHTML = rows.length ? `${this.sect(rows.length && (open.length || /new\/confirm/.test(rows[0])) ? 'Jarayonda' : 'Eslatma', open.length > 3 ? tt('Hammasi') : '', "App.go('/apps')")}<div class="rows">${rows.join('')}</div>` : '';
-    // Polis: tugayotgani yoki yaqinda tugagani birinchi
-    const mine = list.filter(a => ['policy_ready', 'completed'].includes(a.status) && policyExpiry(a) > Date.now() - 60 * 86400e3 && !newerApp(a, list))
-      .sort((a, b) => policyExpiry(a) - policyExpiry(b));
-    pol.innerHTML = mine.length ? this.sect('Polisim', cars.length > 1 ? `${tt('Hammasi')} (${cars.length})` : '', "App.go('/cars')") + this.polCard(mine[0]) : '';
+    put('dashNow', rows.length ? `<div class="rows now">${rows.join('')}</div>${top.length > 3 ? `<button class="flow-alt" onclick="App.go('/apps')">${tt('Hamma arizalar')} (${open.length})</button>` : ''}` : '');
+    // 3. Mashinalar
+    if (!cars) { if (!failed) put('dashCars', `<div class="gs wait"></div>`); return; }
+    home.classList.toggle('nocar', !cars.length);
+    const show = cars.slice(0, 10), i = Math.max(0, show.findIndex(c => c.plate === this._homeCar));
+    if (put('dashCars', (cars.length > 1 ? this.sect('Avtomobillarim', `${tt('Hammasi')} (${cars.length})`, "App.go('/cars')") : '')
+      + `<div class="gar" id="gar" onscroll="App.garScroll(this)">${show.map((c, k) => this.carSlide(c, k < 2)).join('')}${this.addSlide()}</div>`
+      + (cars.length ? `<div class="gar-dots" id="garDots">${[...show, 0].map((_, k) => `<button aria-label="${k + 1}" onclick="App.garTo(${k})"></button>`).join('')}</div>` : ''))) {
+      const g = document.getElementById('gar');
+      if (i) { g.style.scrollBehavior = 'auto'; g.scrollLeft = g.children[i].offsetLeft - g.children[0].offsetLeft; g.style.scrollBehavior = ''; }
+    }
+    this.pickHomeCar(i);
   },
-  polCard(a) {
-    const exp = policyExpiry(a), n = Math.ceil((exp - Date.now()) / 86400e3), tone = dayTone(n), id = esc(a.id), renew = n < 30 && savedPolicies([a]).length;
-    return `<div class="pol ${tone}">
-      <button class="pol-top" onclick="App.go('/status/${id}')">${a.tex_plate ? plateTag(a.tex_plate) : `<b>${esc(a.tex_model || vehShort(a.vehicle))}</b>`}<span class="days ${tone}">${dayText(n)}</span></button>
-      <p>${[a.for_other && a.client_name ? esc(a.client_name) : modelName(a), till(fmtDay(exp))].join(' · ')}</p>
-      <i class="pol-bar"><i style="width:${Math.max(2, Math.min(100, n / policyDays(a.duration) * 100)).toFixed(0)}%"></i></i>
-      ${renew ? `<button class="btn btn-primary btn-block" onclick="App.renewSaved('${id}')">${I.refresh} ${tt('Polisni yangilash')}</button>`
-        : `<button class="btn btn-ghost btn-block" onclick="App.go('/status/${id}')">${I.pdf} ${tt('Polisni ochish')}</button>`}
-    </div>`;
+  garTo(i) { const g = document.getElementById('gar'); g.scrollTo({ left: g.children[i].offsetLeft - g.children[0].offsetLeft, behavior: 'smooth' }); },
+  garScroll(g) {
+    cancelAnimationFrame(this._garF);
+    this._garF = requestAnimationFrame(() => {
+      if (!g.isConnected) return; // ro'yxat shu orada qayta chizilgan
+      const at = g.scrollLeft + g.children[0].offsetLeft + 40, n = [...g.children].findIndex(x => x.offsetLeft + x.offsetWidth > at);
+      this.pickHomeCar(g.scrollLeft + g.clientWidth >= g.scrollWidth - 4 ? g.children.length - 1 : n < 0 ? 0 : n);
+    });
+  },
+  pickHomeCar(i) {
+    const cars = (this._cars || this.carsLocal() || []).slice(0, 10), c = cars[i], box = document.getElementById('dashCar'), dots = document.getElementById('garDots');
+    if (!box) return;
+    if (dots) [...dots.children].forEach((x, k) => x.classList.toggle('on', k === i));
+    if (c) this._homeCar = c.plate;
+    const html = c ? this.homeCar(c) : '';
+    // Oxirgi "qo'shish" sahifasida oldingi mashina muddatlari joyida qoladi: sahifa sakramaydi
+    if (html && box._html !== html) { box._html = html; box.innerHTML = html; }
+    else if (!cars.length) { box._html = ''; box.innerHTML = ''; }
   },
 
   // Ishonch bloki — real statistika (backend) + admin qo'shgan sharhlar
@@ -1751,7 +1773,7 @@ const App = {
         list.sort((a,b)=> new Date(b.created_at||b.createdAt||0) - new Date(a.created_at||a.createdAt||0));
         box.innerHTML = list.map(n => {
           const d = n.data || {};
-          const appId = n.app_id || d.app_id, to = appId ? `/status/${appId}` : /^bonus/.test(d.type || n.type || '') ? '/bonus' : d.type === 'garage' && d.plate ? `/cars/${d.plate}` : '';
+          const appId = n.app_id || d.app_id, to = appId ? `/status/${appId}` : /^bonus/.test(d.type || n.type || '') ? '/bonus' : d.type === 'garage' && d.plate ? `/cars/${d.plate}` : /^signal/.test(d.type || '') ? '/signal' : '';
           const media = d.image ? `<img class="ni-media" src="${esc(d.image)}" onclick="event.stopPropagation()">`
             : d.video ? `<video class="ni-media" src="${esc(d.video)}" controls onclick="event.stopPropagation()"></video>` : '';
           return `
@@ -1799,6 +1821,11 @@ const App = {
         </div>
 
         <div class="profile-section">
+          <div class="ps-item" onclick="App.go('/cars')">
+            <div class="psi-ic" style="background:var(--green-100);color:var(--green-700)">${I.carLine}</div>
+            <div class="psi-body"><h4>${tt('Avtomobillarim')}</h4><p>${tt('Muddatlar, polis va eslatmalar')}</p></div>
+            ${I.chev}
+          </div>
           <div class="ps-item" onclick="App.go('/bonus')">
             <div class="psi-ic" style="background:var(--gold-l);color:#8A6A12">${I.earn}</div>
             <div class="psi-body"><h4>${tt('Bonus balansi')}</h4><p id="profBal">${tt("Do'stlarni taklif qiling")}</p></div>
