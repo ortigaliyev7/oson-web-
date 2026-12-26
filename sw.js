@@ -145,7 +145,7 @@ self.addEventListener('push', (e) => {
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const d = e.notification.data || {}, id = (v) => encodeURIComponent(String(v || ''));
-  const path = d.app_id ? `/status/${id(d.app_id)}` : d.type === 'garage' && d.plate ? `/cars/${id(d.plate)}` : '/notifications';
+  const path = d.app_id ? `/status/${id(d.app_id)}` : d.type === 'garage' && d.plate ? `/cars/${id(d.plate)}` : /^signal/.test(d.type || '') ? '/signal' : '/notifications';
   e.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
       for (const c of list) { if ('focus' in c && !/admin/.test(c.url)) { c.postMessage({ type: 'OSON_GO', path }); return c.focus(); } }

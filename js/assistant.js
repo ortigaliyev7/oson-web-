@@ -24,9 +24,9 @@ const AI_CODES = [ // tartib muhim: uzunroq/aniqroq naqsh oldin
 ];
 const AI_FIELD_KIND = { passport: 'PASPORT', jshshir: 'JSHSHIR', birth: 'SANA', plate: 'MASHINA', policy: 'HUJJAT', tex: 'HUJJAT', stir: 'RAQAM' };
 
-const AI_SHOW = ['status', 'policies', 'pay', 'bonus', 'payout', 'login', 'human', 'offer_human', 'garage', 'accident', 'other'];
+const AI_SHOW = ['status', 'policies', 'pay', 'bonus', 'payout', 'login', 'human', 'offer_human', 'garage', 'accident', 'other', 'signal', 'places'];
 // Javob ostida tegishli sahifani ochadigan tugma
-const AI_PAGES = { garage: ['Mashinalarim', '/cars'], accident: ['Avariya yordami', '/accident'], other: ["Boshqa sug'urtalar", '/other'] };
+const AI_PAGES = { garage: ['Avtomobillarim', '/cars'], accident: ['Avariya yordami', '/accident'], other: ["Boshqa sug'urtalar", '/other'], signal: ['Avto signal', '/signal'], places: ['Yaqin joylar', '/places'] };
 // Operator yuzi (chizma)
 function opFace() {
   return `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M9 25v-3a15 15 0 0 1 30 0v3" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><rect x="5" y="23" width="7" height="12" rx="3.5" fill="currentColor"/><rect x="36" y="23" width="7" height="12" rx="3.5" fill="currentColor"/><rect x="13" y="16" width="22" height="22" rx="9" fill="#fff"/><circle cx="20" cy="26" r="2.2" fill="#3B2597"/><circle cx="28" cy="26" r="2.2" fill="#3B2597"/><path d="M20 31.5c1.2 1.4 2.5 2 4 2s2.800-.6 4-2" fill="none" stroke="#3B2597" stroke-width="2" stroke-linecap="round"/><path d="M39.500 35c0 5-4 7.500-10 7.500" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round"/><circle cx="28" cy="42.500" r="2.500" fill="currentColor"/></svg>`;
