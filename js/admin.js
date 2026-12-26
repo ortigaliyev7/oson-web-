@@ -924,7 +924,7 @@ const Admin = {
         ${a.docs_purged ? `<p class="muted-text">Hujjat rasmlari va pasport ma'lumotlari maxfiylik uchun o'chirilgan.</p>` : ''}
         ${sec('Egasi', this.kv('Pasport', a.owner_seria, true) + this.kv('JSHSHIR', a.owner_jshshir, true) + this.kv('STIR', a.tex_stir, true))}
         ${a.docs_purged ? '' : sec('Haydovchilar', drivers.length ? drivers.map((d, i) => `<div class="kv-drv"><i>${i + 1}</i><div>
-            ${this.kv('Ism', d.name)}${this.kv('Pasport', d.seria, true)}${this.kv('JSHSHIR', d.jshshir, true)}${this.kv('Guvohnoma', d.license, true)}</div></div>`).join('')
+            ${this.kv('Ism', d.name)}${this.kv('Pasport', d.seria, true)}${this.kv('JSHSHIR', d.jshshir, true)}${d.jshshir ? '' : this.kv("Tug'ilgan sana", d.birth_date, true)}${this.kv('Guvohnoma', d.license, true)}</div></div>`).join('')
           : `<p class="muted-text">${free ? 'Cheklanmagan — istalgan odam haydaydi' : renew ? 'Eski polisdagi haydovchilar qoladi' : 'Kiritilmagan'}</p>`)}
       </div>
       ${photos.length ? `<div class="adm-card">

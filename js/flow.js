@@ -11,6 +11,15 @@
 
 const PASSPORT_RE = /^[A-Z]{2}\d{7}$/;
 const JSHSHIR_RE  = /^[3-6]\d{13}$/;
+// Haydovchiga pasport raqami va tug'ilgan sana yetadi (ID kartaning orqa tomoni kerak emas)
+function birthOk(v) {
+  const m = String(v || '').match(/^(\d{2})\.(\d{2})\.((?:19|20)\d{2})$/);
+  const t = m && new Date(+m[3], +m[2] - 1, +m[1]), age = t && (Date.now() - t) / 31557600e3;
+  return !!m && t.getDate() === +m[1] && t.getMonth() === +m[2] - 1 && age >= 16 && age <= 100;
+}
+const fmtBirth = (v) => { const g = String(v || '').replace(/\D/g, '').slice(0, 8); return [g.slice(0, 2), g.slice(2, 4), g.slice(4)].filter(Boolean).join('.'); };
+const birthOfPin = (p) => (JSHSHIR_RE.test(cleanCode(p)) ? `${p.slice(1, 3)}.${p.slice(3, 5)}.${/^[34]/.test(p) ? 19 : 20}${p.slice(5, 7)}` : '');
+const driverOk = (p) => PASSPORT_RE.test(cleanCode(p.seria)) && (JSHSHIR_RE.test(cleanCode(p.jshshir)) || birthOk(p.birth));
 const TEX_RE      = /^[A-Z]{3}\d{6,8}$/;
 const cleanCode   = (v) => policyLat(v).replace(/[^A-Z0-9]/g, '');
 const EARLY_DAYS  = 30; // eski polis tugashiga shundan ko'p qolsa, yangilash hali erta (serverda ham shunday)
@@ -154,8 +163,9 @@ Object.assign(App, {
     if (step === 'tex' && !TEX_RE.test(cleanCode((d.tex || {}).seria))) return tt("Texpasport seriyasi va raqamini to'g'ri kiriting, masalan AAF1234567");
     if (step === 'duration' && (!d.vehicle || !d.duration)) return tt('Muddatni tanlang');
     if (step === 'drivers') {
-      const need = (p, who) => {
+      const need = (p, who, driver) => {
         if (!PASSPORT_RE.test(cleanCode(p.seria))) return `${who}: ${tt("pasport seriyasini to'g'ri kiriting, masalan AA1234567")}`;
+        if (driver) return driverOk(p) ? '' : `${who}: ${tt("tug'ilgan sanasini to'g'ri kiriting, masalan 25.03.1990")}`;
         if (!JSHSHIR_RE.test(cleanCode(p.jshshir))) return `${who}: ${tt("JSHSHIR 14 ta raqam bo'lishi kerak")}`;
         return '';
       };
@@ -169,7 +179,7 @@ Object.assign(App, {
         if (!list.length) return tt("Kamida bitta haydovchi qo'shing");
         if (list.length > 5) return tt("Haydovchilar 5 tadan ko'p bo'lmasin");
         for (let i = 0; i < d.drivers.length; i++) {
-          const e = need(d.drivers[i], `${tt('Haydovchi')} ${i + 1}`);
+          const e = need(d.drivers[i], `${tt('Haydovchi')} ${i + 1}`, true);
           if (e) return e;
         }
         if (this.needLicense() && list.some(p => !String(p.license || '').trim())) return tt('Har bir haydovchi uchun guvohnoma seriyasini kiriting');
@@ -462,7 +472,7 @@ Object.assign(App, {
     d.vehicle = a.vehicle || '';
     d.owner = { seria: a.owner_seria || '', jshshir: a.owner_jshshir || '' };
     const same = (x) => cleanCode(x.seria) && cleanCode(x.seria) === cleanCode(d.owner.seria);
-    const list = (Array.isArray(a.drivers) ? a.drivers : []).map(x => ({ jshshir: x.jshshir || '', seria: x.seria || '', name: x.name || '', license: x.license || '' }));
+    const list = (Array.isArray(a.drivers) ? a.drivers : []).map(x => ({ jshshir: x.jshshir || '', birth: x.birth_date || birthOfPin(x.jshshir), seria: x.seria || '', name: x.name || '', license: x.license || '' }));
     d.ownerDrives = !list.length || list.some(same);
     d.drivers = list.filter(x => !same(x) && (x.seria || x.jshshir));
     d._prefilled = true;
@@ -557,7 +567,7 @@ Object.assign(App, {
         const all = this.allDrivers();
         if (all.length >= 5) break;
         if (all.some(x => (p.jshshir && cleanCode(x.jshshir) === p.jshshir) || (p.seria && cleanCode(x.seria) === p.seria))) continue;
-        d.drivers.push({ seria: p.seria, jshshir: p.jshshir, name: p.name, _att: true });
+        d.drivers.push({ seria: p.seria, jshshir: p.jshshir, birth: birthOfPin(p.jshshir), name: p.name, _att: true });
       }
     }
     if (!document.getElementById('aiMsgs')) this.redrawDrivers();
@@ -581,7 +591,8 @@ Object.assign(App, {
         </div>
         <div class="field-row">
           ${this.inputRow(`p${key}_seria`, 'Pasport seriyasi', p.seria, 'AA1234567', `App.personField(${k},'seria',this.value)`)}
-          ${this.inputRow(`p${key}_jshshir`, 'JSHSHIR', p.jshshir, '14 raqam', `App.personField(${k},'jshshir',this.value)`, 'inputmode="numeric" maxlength="14"')}
+          ${own ? '' : this.inputRow(`p${key}_birth`, "Tug'ilgan sanasi", p.birth, '25.03.1990', `this.value=fmtBirth(this.value);App.personField(${k},'birth',this.value)`, 'inputmode="numeric" maxlength="10"')}
+          ${!own ? '' : this.inputRow(`p${key}_jshshir`, 'JSHSHIR', p.jshshir, '14 raqam', `App.personField(${k},'jshshir',this.value)`, 'inputmode="numeric" maxlength="14"')}
         </div>
         ${this.needLicense() && (!own || this.ownerDrives()) ? this.inputRow(`p${key}_license`, 'Haydovchilik guvohnomasi seriyasi', p.license, 'AF1234567', `App.personField(${k},'license',this.value)`) : ''}
       </div>`;
@@ -604,17 +615,18 @@ Object.assign(App, {
           // Old tomon almashtirildi — boshqa odamning hujjati bo'lishi mumkin. Ishonchnomadagi JSHSHIR qoladi: ID kartaning old tomonida u yo'q
           const keep = p._att && JSHSHIR_RE.test(cleanCode(p.jshshir)) && (!f.jshshir || f.jshshir === cleanCode(p.jshshir));
           if (!keep) { p._att = false; p.name = ''; }
-          p.seria = ''; if (!keep) p.jshshir = '';
-          ['seria', ...(keep ? [] : ['jshshir'])].forEach(x => { const i = document.getElementById(`p${key}_${x}`); if (i) i.value = ''; });
+          p.seria = ''; if (!keep) p.jshshir = p.birth = '';
+          ['seria', ...(keep ? [] : ['jshshir', 'birth'])].forEach(x => { const i = document.getElementById(`p${key}_${x}`); if (i) i.value = ''; });
         }
         if (!PASSPORT_RE.test(cleanCode(p.seria)) && PASSPORT_RE.test(f.pasport || '')) this.put(p, 'seria', `p${key}_seria`, f.pasport);
         if (!JSHSHIR_RE.test(cleanCode(p.jshshir)) && JSHSHIR_RE.test(f.jshshir || '')) this.put(p, 'jshshir', `p${key}_jshshir`, f.jshshir);
+        if (!own && !birthOk(p.birth)) this.put(p, 'birth', `p${key}_birth`, birthOfPin(p.jshshir) || (birthOk(f.birth_date) ? f.birth_date : ''));
         if (f.license && !p.license) this.put(p, 'license', `p${key}_license`, f.license);
-        const full = PASSPORT_RE.test(cleanCode(p.seria)) && JSHSHIR_RE.test(cleanCode(p.jshshir));
+        const full = own ? PASSPORT_RE.test(cleanCode(p.seria)) && JSHSHIR_RE.test(cleanCode(p.jshshir)) : driverOk(p);
         if (!full && f.license && !p.seria) return { bad: 'Bu haydovchilik guvohnomasi. Pasport yoki ID kartani suratga oling' };
-        // ID kartada JSHSHIR orqa tomonda — faqat kerak bo'lsa so'raymiz
-        if (!full && !back) { p._needBack = true; const b = document.getElementById(`p${key}Back`); if (b) b.hidden = false; }
-        if (!full && !back && p.seria) return "Pasport seriyasi o'qildi — ID karta bo'lsa, orqa tomonini ham oling";
+        // Egasining JSHSHIRi ID kartada orqa tomonda — faqat kerak bo'lsa so'raymiz
+        if (own && !full && !back) { p._needBack = true; const b = document.getElementById(`p${key}Back`); if (b) b.hidden = false; }
+        if (own && !full && !back && p.seria) return "Pasport seriyasi o'qildi — ID karta bo'lsa, orqa tomonini ham oling";
         if (full && back) { const a = document.getElementById(`p${key}ASt`); if (a) a.innerHTML = ''; }
         return full;
       },
@@ -760,7 +772,7 @@ Object.assign(App, {
       owner_doc: unlimited ? 'passport' : '', privacy_consent: 1,
       driver_count: drivers.length,
       drivers: JSON.stringify(drivers.map(p => ({
-        jshshir: cleanCode(p.jshshir), seria: cleanCode(p.seria), name: p.name || '', license: cleanCode(p.license), doc_type: p._backData ? 'id' : 'bio',
+        jshshir: cleanCode(p.jshshir), birth_date: birthOk(p.birth) ? p.birth : '', seria: cleanCode(p.seria), name: p.name || '', license: cleanCode(p.license), doc_type: p._backData ? 'id' : 'bio',
       }))),
       tex_plate: parsePlateInput(t.plate) || '', tex_seria: cleanCode(t.seria), tex_model: t.model, tex_year: t.year, tex_vin: t.vin, tex_stir: this.isCompany() ? t.stir : '',
       owner_seria: cleanCode(own.seria), owner_jshshir: cleanCode(own.jshshir),

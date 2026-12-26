@@ -19,9 +19,10 @@ const AI_CODES = [ // tartib muhim: uzunroq/aniqroq naqsh oldin
   ['MASHINA', /(?<![\dA-ZА-ЯЁ])(?:\d{2}[\s-]?[A-ZА-Я][\s-]?\d{3}[\s-]?[A-ZА-Я]{2}|\d{2}[\s-]?\d{3}[\s-]?[A-ZА-Я]{3})(?![\dA-ZА-ЯЁ])/gi],
   ['PASPORT', /(?<![A-ZА-ЯЁ])[A-ZА-Я]{2}[\s-]?\d(?:[\s-]?\d){6}(?!\d)/gi],
   ['HUJJAT',  /(?<![A-ZА-ЯЁ])(?!(?:polis|полис|raqam|рақам|nomer|номер|seriya|серия)[\s-])[A-ZА-Я]{3,5}[\s-]?(?:№\s?)?\d(?:[\s-]?\d){5,7}(?!\d)/gi],
+  ['SANA',    /(?<!\d)\d{2}[./-]\d{2}[./-](?:19|20)\d{2}(?!\d)/g],
   ['RAQAM',   /\+?\d(?:[\s()-]?\d){6,}/g],
 ];
-const AI_FIELD_KIND = { passport: 'PASPORT', jshshir: 'JSHSHIR', plate: 'MASHINA', policy: 'HUJJAT', tex: 'HUJJAT', stir: 'RAQAM' };
+const AI_FIELD_KIND = { passport: 'PASPORT', jshshir: 'JSHSHIR', birth: 'SANA', plate: 'MASHINA', policy: 'HUJJAT', tex: 'HUJJAT', stir: 'RAQAM' };
 
 const AI_SHOW = ['status', 'policies', 'pay', 'bonus', 'payout', 'login', 'human', 'offer_human'];
 // Operator yuzi (chizma)
@@ -219,7 +220,7 @@ Object.assign(App, {
     }
     const person = (key, who) => {
       const p = key === 'owner' ? (d.owner || {}) : d.drivers[key], own = key === 'owner', k = own ? "'owner'" : key;
-      const sOk = PASSPORT_RE.test(cleanCode(p.seria)), jOk = JSHSHIR_RE.test(cleanCode(p.jshshir));
+      const sOk = PASSPORT_RE.test(cleanCode(p.seria)), jOk = key === 'owner' ? JSHSHIR_RE.test(cleanCode(p.jshshir)) : JSHSHIR_RE.test(cleanCode(p.jshshir)) || birthOk(p.birth);
       const front = own ? p.photo : p._frontData, back = own ? p.photoBack : p._backData, n = own ? 'owner' : String(key + 1);
       if (own && d._ownSkip && this.ownerNoPass()) return null;
       if (!(sOk && jOk)) {
@@ -227,9 +228,10 @@ Object.assign(App, {
         if (!front && own && this.ownerNoPass()) return { id: 'p-ownpass', person: n, text: `${who}: ${tt("pasporti bo'lsa, rasmli tomonini suratga oling.")}`,
           html: shot('pownerA', 'Rasmli tomoni', '', "App.onPersonPhoto('owner','front',event)", 'passport') + btns([["Pasporti yo'q, davom etish", 'App.draft._ownSkip=true;App.aiStep()']]) };
         if (!front) return { id: 'p-front' + n, person: n, text: `${who}: ${tt('pasport yoki ID kartasining rasmli tomonini suratga oling.')}`, html: shot(`p${key}A`, 'Rasmli tomoni', '', `App.onPersonPhoto(${k},'front',event)`, 'passport') + att };
-        if (!jOk && !back && !p._noBack) return { id: 'p-back' + n, person: n, text: `${who}: ${tt("JSHSHIR o'qilmadi. ID karta bo'lsa, orqa tomonini suratga oling.")}`,
+        if (own && !jOk && !back && !p._noBack) return { id: 'p-back' + n, person: n, text: `${who}: ${tt("JSHSHIR o'qilmadi. ID karta bo'lsa, orqa tomonini suratga oling.")}`,
           html: shot(`p${key}B`, 'ID karta, orqa tomoni', '', `App.onPersonPhoto(${k},'back',event)`, 'idback') + btns([["Raqamni o'zim yozaman", `App.person(${k})._noBack=true;App.aiStep()`]]) };
         if (!sOk) return type('passport', `${who}: ${tt('pasport raqamini yozing, masalan: AA1234567')}`, 'passport', n);
+        if (!own) return type('birth', `${who}: ${tt("tug'ilgan sanasini yozing, masalan: 25.03.1990")}`, '', n);
         return type('jshshir', `${who}: ${tt('JSHSHIR raqamini yozing (14 ta raqam)')}`, 'idback', n);
       }
       if (this.needLicense() && (!own || this.ownerDrives()) && !String(p.license || '').trim()) return type('license', `${who}: ${tt('haydovchilik guvohnomasi raqamini yozing, masalan: AF1234567')}`, '', n);
@@ -390,7 +392,7 @@ Object.assign(App, {
         if (!/^\d{9}$/.test(x)) return tt("Tashkilot STIR raqamini kiriting (9 ta raqam)");
         setTex('stir', x); return '';
       }
-      case 'passport': case 'jshshir': case 'license': {
+      case 'passport': case 'jshshir': case 'birth': case 'license': {
         const who = a.person && a.person !== 'none' ? a.person : (this._ai.ask && this._ai.ask.person) || (this.isRenew() ? '1' : 'owner');
         let p;
         if (who === 'owner') { if (this.isRenew()) return ''; p = this.person('owner'); }
@@ -402,6 +404,7 @@ Object.assign(App, {
         }
         const x = cleanCode(code);
         if (a.field === 'passport') { if (!PASSPORT_RE.test(x)) return tt("Pasport raqami 2 ta harf va 7 ta raqam bo'ladi, masalan AA1234567"); p.seria = x; }
+        else if (a.field === 'birth') { const y = fmtBirth(code); if (!birthOk(y)) return tt("Tug'ilgan sanani to'g'ri kiriting, masalan 25.03.1990"); p.birth = y; }
         else if (a.field === 'jshshir') { if (!JSHSHIR_RE.test(x)) return tt("JSHSHIR 14 ta raqam bo'lishi kerak"); p.jshshir = x; }
         else { if (!/^[A-Z]{2}\d{6,8}$/.test(x)) return tt("Guvohnoma raqamini to'g'ri kiriting, masalan AF1234567"); p.license = x; }
         return '';
@@ -502,10 +505,11 @@ Object.assign(App, {
         let err = '';
         if (hit) err = this.aiDo({ type: 'set', field: ask.field, value: hit.tag, person: ask.person });
         else err = `${tt("Raqam to'liq emas yoki xato yozildi.")} ${ask.text}`;
-        // Pasport va JSHSHIR birga yozilgan bo'lsa — ikkalasini ham olamiz
-        const other = ask.field === 'passport' ? 'jshshir' : ask.field === 'jshshir' ? 'passport' : '';
-        const second = other && m.found.find(f => f.kind === AI_FIELD_KIND[other]);
-        if (second) this.aiDo({ type: 'set', field: other, value: second.tag, person: ask.person });
+        // Pasport va JSHSHIR (yoki tug'ilgan sana) birga yozilgan bo'lsa — hammasini olamiz
+        if (['passport', 'jshshir', 'birth'].includes(ask.field)) for (const other of ['passport', 'jshshir', ...(ask.person === 'owner' ? [] : ['birth'])]) {
+          const second = other !== ask.field && m.found.find(f => f.kind === AI_FIELD_KIND[other]);
+          if (second && !this.aiDo({ type: 'set', field: other, value: second.tag, person: ask.person }) && !hit) err = '';
+        }
         if (err) this.aiSay(err);
         return this.aiStep();
       }
