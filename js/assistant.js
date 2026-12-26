@@ -267,6 +267,7 @@ Object.assign(App, {
         ${plateTag(this.plate())}
         ${row('Hudud', esc(tt(d.region)))}
         ${renew ? row('Eski polis', raw((d.oldPolicy || {}).num || '')) : row('Texpasport', raw(cleanCode((d.tex || {}).seria)))}
+        ${renew ? '' : this.seriaInfo()}
         ${renew ? '' : this.isCompany() ? row('STIR', raw((d.tex || {}).stir)) : row('Egasi', raw(cleanCode((d.owner || {}).seria) || cleanCode((d.owner || {}).jshshir)))}
         ${row('Mashina turi', tt(d.vehicle === 'yuk' ? 'Yuk' : 'Yengil'))}
         ${row('Muddat', tt(d.duration.replace(/ \S+$/, '')))}

@@ -359,6 +359,7 @@ Object.assign(App, {
     delete this.draft.renewOf; // qo'lda o'zgartirilgan polis bizdagi yozuvga mos kelmaydi
     if (k === 'num') delete this.draft.oldPolicy.end; // boshqa polis — sanasi noma'lum
     if (k === 'plate') this.applyPlate(v);
+    if (k === 'seria') this.showSeriaInfo();
     this.saveDraftSoon();
   },
   onOldPolicy(e) {
@@ -407,13 +408,22 @@ Object.assign(App, {
         ${this.inputRow('t_plate', 'Mashina raqami', t.plate, '40A123BC', "App.texField('plate',this.value)")}
         <div id="plateInfo">${this.plateInfo()}</div>
         ${this.inputRow('t_seria', 'Texpasport seriyasi va raqami', t.seria, 'AAF1234567', "App.texField('seria',this.value)")}
+        <div id="seriaInfo">${this.seriaInfo()}</div>
       </div>` + this.nextBtn('tex');
     this.renderPrefillOffer();
   },
+  // Rasmda G harfi ko'pincha H bo'lib o'qiladi: ikkalasidan biri bo'lsa, mijoz guvohnomaga qarab tasdiqlaydi
+  seriaInfo() {
+    const c = cleanCode((this.draft.tex || {}).seria);
+    if (!TEX_RE.test(c) || !/[GH]/.test(c.slice(0, 3))) return '';
+    return `<div class="hint-row">${I.info || I.card}<span>${tt("G va H harflari o'xshash. Guvohnomaga qarab, harflarni tekshiring")}: <b>${esc(c.slice(0, 3))}</b></span></div>`;
+  },
+  showSeriaInfo() { const el = document.getElementById('seriaInfo'); if (el) el.innerHTML = this.seriaInfo(); },
   texField(k, v) {
     this.draft.tex = this.draft.tex || {};
     this.draft.tex[k] = v;
     if (k === 'plate') this.applyPlate(v);
+    if (k === 'seria') this.showSeriaInfo();
     this.saveDraftSoon();
   },
   onTexPhoto(side, e) {
@@ -426,6 +436,7 @@ Object.assign(App, {
         // Ikkinchi rasm birinchisidan o'qilganini buzmaydi — faqat bo'sh joyni to'ldiradi
         if (!parsePlateInput(t.plate)) this.put(t, 'plate', 't_plate', f.tex_plate);
         if (!TEX_RE.test(cleanCode(t.seria))) this.put(t, 'seria', 't_seria', f.tex_seria);
+        this.showSeriaInfo();
         ['year', 'vin', 'stir'].forEach(k => { if (!t[k] && f['tex_' + k]) t[k] = f['tex_' + k]; });
         if (f.tex_vehicle && !d._vehicleByHand) d.vehicle = f.tex_vehicle;
         this.applyPlate(t.plate);
