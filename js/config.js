@@ -114,8 +114,12 @@ const VEHICLES = [
   { id: 'yengil',  name: 'Yengil avtomobil', short: 'Yengil', desc: 'Sedan, hatchback, universal, SUV' },
   { id: 'yuk',     name: 'Yuk avtomobili',   short: 'Yuk', desc: 'Yuk mashinalari va tijorat transporti' },
   { id: 'avtobus', name: 'Avtobus yoki mikroavtobus', short: 'Avtobus', desc: "Yo'lovchi tashishga mo'ljallangan" },
-  { id: 'boshqa',  name: 'Traktor, skuter, mototsikl', short: 'Traktor, skuter', desc: 'Traktor, skuter, moped, mototsikl' },
+  { id: 'boshqa',  name: 'Mototsikl, skuter, traktor', short: 'Mototsikl, traktor', desc: 'Mototsikl, skuter, moped, traktor' },
 ];
+// "boshqa" ichidagi aniq tur (serverda: services/prices.js SUBS). Narxi bir xil, lekin nomi, belgisi va rasmi alohida
+const SUBS = [{ id: 'moto', short: 'Mototsikl' }, { id: 'scooter', short: 'Skuter, moped' }, { id: 'tractor', short: 'Traktor' }];
+// Mijoz tanlaydigan ro'yxat: qiymati 'yengil' yoki 'boshqa:moto'
+const VEH_PICK = [...VEHICLES.filter(v => v.id !== 'boshqa'), ...SUBS.map(s => ({ id: 'boshqa:' + s.id, short: s.short }))];
 
 // === MUDDATLAR ===
 const DURATIONS = [

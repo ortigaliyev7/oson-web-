@@ -448,6 +448,7 @@ const App = {
       case 'profile':  return this.viewProfile();
       case 'services': return this.viewServices();
       case 'places':   return this.viewPlaces();
+      case 'moto':     return this.viewMoto(rest[0]);
       case 'signal':   return this.viewSignal();
       case 'sticker':  return this.viewSticker(rest[0]);
       case 's':        return this.viewScan(rest[0]);
@@ -781,11 +782,12 @@ const App = {
       <h1>${tt("Avto sug'urta")} <span>${tt('uydan chiqmasdan')}</span></h1>
       <p class="land-sub">${tt("Hujjatni suratga oling, davlat narxida to'lang, polisni telefonda oling.")}</p>
       ${this.bigChoice()}
+      ${this.motoLine()}
       ${this.aiLine()}
       ${this.sect('Davlat narxi, 1 yilga')}
       <div class="ptab" role="table">
         <div class="ptab-h" role="row"><span role="columnheader">${tt("so'mda")}</span><span role="columnheader">${tt('Aniq haydovchilar')}</span><span role="columnheader">${tt('Istalgan odam')}</span></div>
-        ${VEHICLES.map(v => `<div role="row" class="v-${v.id}"><span role="rowheader">${vehIcon(v.id)}${tt(v.short)}</span><b role="cell">${price(v.id, 'cheklovli')}</b><b role="cell">${price(v.id, 'cheklovsiz')}</b></div>`).join('')}
+        ${[...VEHICLES.filter(v => v.id !== 'boshqa').map(v => [v.id, vehIcon(v.id), v.short]), ['boshqa', I.moto, 'Mototsikl, skuter'], ['boshqa', I.tractor, 'Traktor']].map(([v, ic, lab]) => `<div role="row" class="v-${v}"><span role="rowheader">${ic}${tt(lab)}</span><b role="cell">${price(v, 'cheklovli')}</b><b role="cell">${price(v, 'cheklovsiz')}</b></div>`).join('')}
       </div>
       ${this.sect('3 ta qadam')}
       <ol class="land-steps">${steps.map(([ic, t], i) => `<li><span class="c${i}">${ic}</span><b>${tt(t)}</b></li>`).join('')}</ol>
@@ -1108,7 +1110,7 @@ const App = {
       <div class="app-shell"><div class="wrap app-main app-view home" id="home">
         <div id="dashNow"></div>
         <div class="h-cars"><div id="dashCars"></div><div id="dashCar"></div></div>
-        <div class="h-buy">${this.sect("Sug'urta olish")}${this.bigChoice()}${this.aiLine()}</div>
+        <div class="h-buy">${this.sect("Sug'urta olish")}${this.bigChoice()}${this.motoLine()}${this.aiLine()}</div>
         <div class="quick">${this.quickBtn("App.go('/signal')", I.horn, 'coral', 'Avto signal')}${this.quickBtn("App.go('/places')", I.pin, 'blue', 'Yaqin joylar')}${this.quickBtn("App.go('/accident')", I.warn, 'gold', 'Avariya')}${this.quickBtn("App.go('/services')", I.grid, 'violet', 'Hammasi')}</div>
       </div></div>
       ${this.bottomNav('dashboard')}`;
@@ -1242,7 +1244,7 @@ const App = {
   appListItem(a) {
     const [state, tone] = this.appState(a), exp = policyExpiry(a), old = tone === 'ok' && exp && exp < Date.now();
     const more = tone === 'ok' && exp ? till(fmtDay(exp)) : a.for_other && a.client_name ? esc(a.client_name) : modelName(a);
-    return this.row({ go: `App.go('/status/${a.id}')`, ic: vehIcon(a.vehicle), cls: 'v-' + vehClass(a.vehicle),
+    return this.row({ go: `App.go('/status/${a.id}')`, ic: vehIcon(a.vehicle, a.sub), cls: 'v-' + vehClass(a.vehicle),
       title: a.tex_plate ? plateTag(a.tex_plate, true) : esc(String(a.app_number || ('#' + String(a.id||'').slice(-5)))),
       sub: `<b>${tt(old ? 'Muddati tugagan' : state)}</b> · ${more}`, tone: old ? '' : tone });
   },
@@ -1292,7 +1294,7 @@ const App = {
       <div class="ch-mature" data-s="${stage}">
         <div>
           <div class="m-lab">${tt('Ariza')} ${esc(String(num))}</div>
-          <div class="m-title">${a.tex_plate ? plateTag(a.tex_plate) : `<b>${esc(a.tex_model || tt(vehShort(a.vehicle)))}</b>`}</div>
+          <div class="m-title">${a.tex_plate ? plateTag(a.tex_plate) : `<b>${esc(a.tex_model || tt(vehShort(a.vehicle, a.sub)))}</b>`}</div>
           <div class="m-term">${esc(term)}</div>
         </div>
         ${waiting ? '' : `<div class="m-state">${esc(tt(this.appState(a)[0]))}</div>`}
@@ -1401,7 +1403,7 @@ const App = {
     const [title, sub] = run ? [tt('Polisingiz yozilmoqda'), tt("Odatda bir necha daqiqa oladi")]
       : queued ? [tt('Navbatda turibsiz'), a.queue_ahead > 0 ? `${tt('Sizdan oldingi arizalar')}: ${+a.queue_ahead}` : tt(retry ? 'Sug\'urta tizimi band ekan, birozdan keyin yana urinamiz' : 'Hozir polisingizni yozishni boshlaymiz')]
       : [tt("Ma'lumotlar tekshirilmoqda"), tt("Biror narsa kerak bo'lsa, o'zimiz yozamiz")];
-    const ROWS = [[vehIcon(a.vehicle), tt('Mashina')], [I.user, tt('Mashina egasi')], [I.users || I.user, tt('Haydovchilar')], [I.doc, tt('Shartnoma')]];
+    const ROWS = [[vehIcon(a.vehicle, a.sub), tt('Mashina')], [I.user, tt('Mashina egasi')], [I.users || I.user, tt('Haydovchilar')], [I.doc, tt('Shartnoma')]];
     clearInterval(this._tipT);
     const TIPS = [tt("Sahifani yopsangiz ham bo'ladi, ish to'xtamaydi"), tt("Yozib bo'lgach, shu yerda to'lov tugmalari chiqadi"),
       tt("To'lov to'g'ridan-to'g'ri sug'urta kompaniyasiga boradi"), tt('Tayyor polis shu sahifada PDF bo\'lib turadi')];

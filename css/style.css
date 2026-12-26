@@ -1876,6 +1876,7 @@ button:focus-visible, a:focus-visible, [role=button]:focus-visible { outline:3px
 /* Bitta mashina */
 #carsBox, #carBox { margin-top:0; }
 .drow { display:flex; width:100%; border:0; background:none; color:inherit; font-family:inherit; text-align:left; align-items:center; justify-content:space-between; gap:12px; min-height:58px; padding:8px 14px; font-size:15.5px; cursor:pointer; }
+.drow > span { display:flex; align-items:center; gap:11px; min-width:0; } .drow > span svg { width:23px; height:23px; flex:none; color:var(--blue); }
 .drow b { flex:none; text-align:right; font-weight:600; font-variant-numeric:tabular-nums; }
 .drow b i { display:block; font-style:normal; font-size:13.5px; }
 .drow i.ok { color:var(--green-700); } .drow i.soon { color:#B45309; } .drow i.late { color:var(--coral); }
@@ -1906,3 +1907,22 @@ button:focus-visible, a:focus-visible, [role=button]:focus-visible { outline:3px
   .ch-mature { padding:14px; } .ch-mature .ch-plate svg { height:36px; } .ch-mature .ch-stamp { width:44px; height:44px; right:12px; } .ch-mature .ch-stamp svg { width:22px; height:22px; }
   .row { padding:11px 12px; gap:10px; }
 }
+
+/* ---------- Hujjatni suratga olib sana qo'yish, mototsikl sahifasi ---------- */
+.ds-shot { margin:14px 0 16px; padding:14px; border:1px solid #C3D6F8; border-radius:18px; background:var(--blue-l); }
+.ds-shot > p { margin:0 0 11px; font-size:15px; line-height:1.4; font-weight:600; color:var(--blue-d); }
+.ds-shot .uz-actions { margin:0; gap:10px; }
+.ds-shot .uz-act-btn { flex:1; justify-content:center; min-width:0; min-height:48px; font-size:15.5px; border-radius:13px; }
+.ds-shot .uz-act-btn svg { width:19px; height:19px; }
+.ds-shot .hint-row { margin:11px 0 0; background:#fff; }
+.ds-shot .hint-row.bad { background:#FEF3E2; }
+.moto-line { margin-top:10px; }
+.moto-tabs svg { width:46px; height:31px; }
+.moto-tabs + .gs { margin-top:12px; }
+.moto-hero .gs-t small { max-width:112px; margin-top:2px; font-size:13.5px; line-height:1.3; opacity:.9; }
+.moto-go { margin-top:12px; }
+.moto-docs { display:grid; gap:14px; padding:16px; border:1px solid var(--line); border-radius:18px; background:var(--card); }
+.moto-docs > div { display:flex; align-items:center; gap:13px; }
+.moto-docs svg { width:26px; height:26px; flex:none; color:var(--blue); }
+.moto-docs b { display:block; font-size:15.5px; font-weight:600; line-height:1.3; }
+.moto-docs i { display:block; margin-top:2px; font-style:normal; font-size:14px; line-height:1.35; color:var(--ink-2); }

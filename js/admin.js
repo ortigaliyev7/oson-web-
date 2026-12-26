@@ -566,7 +566,7 @@ const Admin = {
   },
   appNum(a) { return a.app_number || a.number || ('#' + String(a.id || a._id || '').slice(-5)); },
   appPlate(a) { return a.tex_plate || a.old_policy_plate || ''; },
-  vehicleName(a) { return (VEHICLES.find(v => v.id === a.vehicle) || {}).name || a.vehicle || ''; },
+  vehicleName(a) { return ((a.vehicle === 'boshqa' && SUBS.find(s => s.id === a.sub)) || {}).short || (VEHICLES.find(v => v.id === a.vehicle) || {}).name || a.vehicle || ''; },
 
   async viewApps() {
     document.body.className = 'admin-body';

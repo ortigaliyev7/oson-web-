@@ -69,6 +69,13 @@ const ClientAPI = {
     if (doc) fd.append('doc', doc);
     return req('/ocr', { method:'POST', body: fd, isForm:true, token: clientToken() || null, timeout: 45000 });
   },
+  // Hujjat rasmidan amal qilish muddati: rasm serverda saqlanmaydi
+  ocrDate: (dataUrl, kind, plate) => {
+    const fd = new FormData();
+    fd.append('image', dataURLtoBlob(dataUrl), 'photo.jpg');
+    fd.append('kind', kind); fd.append('plate', plate || '');
+    return req('/ocr/date', { method:'POST', body: fd, isForm:true, token: clientToken() || null, timeout: 45000 });
+  },
   // Kirmagan mehmon ham yozadi: qurilma belgisi (tasodifiy) faqat xabarlar sonini cheklash uchun
   aiStatus: () => req('/ai-operator/status', { token: clientToken() || null }),
   aiChat:   (body) => req('/ai-operator/chat', { method:'POST', body: { ...body, device: deviceId() }, token: clientToken() || null, timeout: 20000 }),

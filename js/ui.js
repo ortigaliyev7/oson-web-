@@ -66,20 +66,27 @@ const I = {
   doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 h9 l5 5 v15 H6z"/><path d="M14 2 v6 h6"/><path d="M9 13 h6 M9 17 h6"/></svg>',
   car: '<svg viewBox="0 4 24 16" fill="currentColor"><path d="M1 16v-3.4q0-1.6 1.7-2l3.1-.6 2.7-3.3q1-1.2 2.4-1.2h3.5q1.4 0 2.4 1l3.2 3.3 1.6.5q1.4.4 1.4 1.9V16q0 .9-.9.9H1.9Q1 16.900 1 16Z"/><path fill="#fff" fill-opacity=".92" d="M7.700 10l1.900-2.300q.4-.5 1-.5h1V10Zm5.200-2.800h1.300q.7 0 1.200.5L17.600 10h-4.700Z"/><path fill="#FFD466" d="M20.700 11.600h2v1.500h-1.300q-.7 0-.7-.7Z"/><circle cx="6.4" cy="16.6" r="2.7" fill="#17212F" stroke="#fff" stroke-width=".9"/><circle cx="6.4" cy="16.6" r=".95" fill="#C9D1DE"/><circle cx="17.6" cy="16.6" r="2.7" fill="#17212F" stroke="#fff" stroke-width=".9"/><circle cx="17.6" cy="16.6" r=".95" fill="#C9D1DE"/></svg>',
   bus: '<svg viewBox="0 4 24 16" fill="currentColor"><path d="M1 7q0-1.900 1.900-1.900h16.400q1.500 0 1.900 1.400l1.500 5.300q.3.800.3 1.700v2.100q0 .9-.9.9H1.900Q1 16.500 1 15.600Z"/><path fill="#fff" fill-opacity=".92" d="M2.700 7.200h3.900v3.500H2.700Zm4.900 0h3.900v3.500H7.600Zm4.900 0h3.900v3.500h-3.900Zm4.900 0h2q.5 0 .7.500l.9 3h-3.600Z"/><path fill="#FFD466" d="M21.300 13.200H23v1.400h-1.700Z"/><circle cx="6.200" cy="16.600" r="2.600" fill="#17212F" stroke="#fff" stroke-width=".9"/><circle cx="6.200" cy="16.600" r=".95" fill="#C9D1DE"/><circle cx="17.800" cy="16.600" r="2.600" fill="#17212F" stroke="#fff" stroke-width=".9"/><circle cx="17.800" cy="16.600" r=".95" fill="#C9D1DE"/></svg>',
-  moto: '<svg viewBox="0 4 24 16" fill="currentColor"><path d="M4.500 13V6q0-1.200 1.200-1.200h5.100q1 0 1.300.9L13.400 10H20q1.600 0 1.600 1.600v4H4.500Z"/><path fill="#fff" fill-opacity=".92" d="M6.200 6.400h4.300l1.200 3.900H6.200Z"/><path d="M16.800 10V6.200" stroke="currentColor" stroke-width="1.300" stroke-linecap="round"/><path fill="#FFD466" d="M20 11.400h1.600v1.400H20Z"/><circle cx="7.200" cy="15" r="4.200" fill="#17212F" stroke="#fff" stroke-width=".9"/><circle cx="7.200" cy="15" r="1.700" fill="#C9D1DE"/><circle cx="18.600" cy="16.700" r="2.500" fill="#17212F" stroke="#fff" stroke-width=".9"/><circle cx="18.600" cy="16.700" r=".9" fill="#C9D1DE"/></svg>',
+  moto: '<svg viewBox="0 4 24 16" fill="currentColor"><path d="M5 15.700 8.900 11h6.300M19.100 15.700 15.700 7.200M14 6.300l2.700.300" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.300 9.600q.4-2.300 2.500-2.300h2.300q1.300 0 1.700 1.200l.8 2.400q-3 1.500-6 .6Z"/><path fill="#17212F" d="M3.300 8.300h5q1.400 0 1.700 1.400l.4 1.700H7.700q-1.900 0-2.800-1.400Z"/><path fill-opacity=".7" d="M9.600 12h4.700l-.7 3.200q-.1.600-.8.600h-2.500q-.6 0-.7-.600Z"/><circle cx="17.600" cy="8.700" r="1.200" fill="#FFD466"/><circle cx="5" cy="15.900" r="3.500" fill="#17212F" stroke="#fff" stroke-width=".9"/><circle cx="5" cy="15.900" r="1.200" fill="#C9D1DE"/><circle cx="19.100" cy="15.900" r="3.500" fill="#17212F" stroke="#fff" stroke-width=".9"/><circle cx="19.100" cy="15.900" r="1.200" fill="#C9D1DE"/></svg>',
+  scooter: '<svg viewBox="0 4 24 16" fill="currentColor"><path d="M15.200 5.900h3.200" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round"/><path d="M2.700 15.600v-1.300q0-3.900 3.600-4.300l4.700-.300q1.200 0 1.300 1.200l.1 1.500q.1.900 1 .9h1.200q.8 0 1-.8l1-6.200q.1-.6.7-.5l.6.100q.6.100.7.700l1.500 7.200q.3 1.800-1.500 1.800Z"/><path fill="#17212F" d="M4 8.100h6.700q1.300 0 1.300 1.300v.700H5.900Q4 10.100 4 8.100Z"/><circle cx="18.500" cy="8.600" r="1.100" fill="#FFD466"/><circle cx="6.300" cy="16.600" r="2.700" fill="#17212F" stroke="#fff" stroke-width=".9"/><circle cx="6.300" cy="16.600" r=".95" fill="#C9D1DE"/><circle cx="18.900" cy="16.600" r="2.700" fill="#17212F" stroke="#fff" stroke-width=".9"/><circle cx="18.900" cy="16.600" r=".95" fill="#C9D1DE"/></svg>',
+  tractor: '<svg viewBox="0 4 24 16" fill="currentColor"><path d="M4.500 13V6q0-1.200 1.200-1.200h5.100q1 0 1.300.9L13.400 10H20q1.600 0 1.600 1.600v4H4.500Z"/><path fill="#fff" fill-opacity=".92" d="M6.200 6.400h4.300l1.200 3.900H6.200Z"/><path d="M16.800 10V6.200" stroke="currentColor" stroke-width="1.300" stroke-linecap="round"/><path fill="#FFD466" d="M20 11.400h1.600v1.400H20Z"/><circle cx="7.200" cy="15" r="4.200" fill="#17212F" stroke="#fff" stroke-width=".9"/><circle cx="7.200" cy="15" r="1.700" fill="#C9D1DE"/><circle cx="18.600" cy="16.700" r="2.500" fill="#17212F" stroke="#fff" stroke-width=".9"/><circle cx="18.600" cy="16.700" r=".9" fill="#C9D1DE"/></svg>',
   truck: '<svg viewBox="0 4 24 16" fill="currentColor"><rect x="1" y="5" width="13" height="11.500" rx="1.200"/><path d="M4.300 7.300v6M7.500 7.300v6M10.700 7.300v6" stroke="#fff" stroke-opacity=".45" stroke-width=".9" stroke-linecap="round"/><path fill-opacity=".78" d="M14.700 8h3.900q.9 0 1.400.7l2.500 3.500q.5.700.5 1.500v1.900q0 .9-.9.9h-7.400Z"/><path fill="#fff" fill-opacity=".92" d="M16.300 9.500h2.100l1.900 2.800h-4Z"/><path fill="#FFD466" d="M21.500 13.500H23V15h-1.500Z"/><circle cx="6" cy="16.6" r="2.7" fill="#17212F" stroke="#fff" stroke-width=".9"/><circle cx="6" cy="16.6" r=".95" fill="#C9D1DE"/><circle cx="18.2" cy="16.6" r="2.7" fill="#17212F" stroke="#fff" stroke-width=".9"/><circle cx="18.2" cy="16.6" r=".95" fill="#C9D1DE"/></svg>',
   grid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.500" height="6.500" rx="1.800"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.800"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.800"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="1.800"/></svg>',
   horn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3.500l7.500 4.500v-13L7.500 10z"/><path d="M18.500 9.500a3.600 3.600 0 0 1 0 5M8 14.500 9.500 20h2.300l-1-4"/></svg>',
   qr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2.500v2.500M20 14v2M14 20h2M19.500 20v-1.500"/></svg>',
   fuel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V6a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v14M3.500 20h12M8 8h3"/><path d="M14 11h1.500a1.500 1.500 0 0 1 1.500 1.500V16a1.500 1.500 0 0 0 3 0V9l-3-3"/></svg>',
-  gas: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4h4M12 4v2.500"/><rect x="7" y="6.500" width="10" height="14" rx="4"/><path d="M7 11h10"/></svg>',
   bolt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3 5.500 13.500H11L10 21l7.500-10.500H12z"/></svg>',
   wrench: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.500 6.500a4 4 0 0 1 5-1.200L17 7.800l1.200 1.200 2.500-2.500a4 4 0 0 1-5.500 5L8 19a2.100 2.100 0 0 1-3-3l7.300-7.200a4 4 0 0 1 2.200-2.300z"/></svg>',
   tire: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="3.200"/><path d="M12 3.500v5.300M12 15.200v5.300M3.500 12h5.300M15.200 12h5.300"/></svg>',
+  // Hujjat muddatlari: har birining o'z belgisi
+  inspect: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4.500H7a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6.500a2 2 0 0 0-2-2h-2"/><rect x="9" y="2.800" width="6" height="3.600" rx="1.200"/><path d="m8.500 13.500 2.500 2.500 4.500-5"/></svg>',
+  sign: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 9V7.500L14.500 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.500"/><path d="M8.500 9H11M8.500 13h4"/><path d="m20.600 12.600-6.100 6.100-.7 2.500 2.500-.7 6.100-6.100a1.270 1.270 0 0 0-1.800-1.800z"/></svg>',
+  idCard: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.500" y="5" width="19" height="14" rx="2.500"/><circle cx="8" cy="10.500" r="1.900"/><path d="M5 15.800a3.200 3.200 0 0 1 6 0M14.500 10h3.500M14.500 14h3.500"/></svg>',
+  texCard: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.500" y="4" width="19" height="16" rx="2.500"/><path d="M7 14.500v-2.200l1.400-3.100q.3-.7 1-.7h5.200q.7 0 1 .7l1.400 3.100v2.200zM7 12.300h10M8.600 14.500v1.200M15.400 14.500v1.200"/></svg>',
+  tint: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" stroke="none" fill-opacity=".38" d="M12 6.500h6.500q2 0 2 2v9H12z"/><path d="M3.500 17.500 6.600 8.300q.6-1.800 2.500-1.800h9.400q2 0 2 2v9zM12 6.500v11"/></svg>',
+  cylinder: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.500 3h5M12 3v2.500"/><rect x="6" y="5.500" width="12" height="15.500" rx="4.500"/><path d="M12 9.800s2.500 2.300 2.500 4.200a2.500 2.500 0 0 1-5 0c0-1.900 2.500-4.200 2.500-4.200z"/></svg>',
   drop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.500s6.500 6.800 6.500 11a6.500 6.500 0 0 1-13 0c0-4.200 6.500-11 6.500-11z"/><path d="M9 15a3 3 0 0 0 2.500 2.800"/></svg>',
   wash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18v-3l2-4.500h12l2 4.500v3zM4 15h16"/><path d="M8 4v2.500M12 3v3M16 4v2.500"/></svg>',
   box: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8l8-4.500L20 8v8l-8 4.500L4 16zM4 8l8 4.500L20 8M12 12.500v8"/></svg>',
-  glass: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16.500 7 8.500q.6-1.500 2.200-1.500H19q1.500 0 1.500 1.500v8q0 .5-.5.500H4.500q-.7 0-.5-.5zM9 13l3-3M12.500 14l3.500-3.500"/></svg>',
   bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9 a6 6 0 0 1 12 0 c0 7 3 8 3 8 H3 s3 -1 3 -8z"/><path d="M10 21 a2 2 0 0 0 4 0"/></svg>',
   user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21 a8 8 0 0 1 16 0"/></svg>',
   carLine: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17H3.500A1.500 1.500 0 0 1 2 15.500v-2.700a2 2 0 0 1 1.500-1.900L5 10.500l1.700-3.900A2 2 0 0 1 8.500 5.500h7a2 2 0 0 1 1.800 1.100L19 10.500l1.500.4A2 2 0 0 1 22 12.800v2.700a1.500 1.500 0 0 1-1.500 1.500H19M9.300 17h5.400M5 10.500h14"/><circle cx="7" cy="17.200" r="2.100"/><circle cx="17" cy="17.200" r="2.100"/></svg>',
@@ -214,7 +221,7 @@ const PLATE_GLYPH = {
 };
 const cleanPlateText = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 // Mashina rusumi kirillchada ham o'zgarmaydi (COBALT)
-function modelName(a) { return a.tex_model ? `<span data-raw>${esc(a.tex_model)}</span>` : tt(vehShort(a.vehicle)); }
+function modelName(a) { return a.tex_model ? `<span data-raw>${esc(a.tex_model)}</span>` : tt(vehShort(a.vehicle, a.sub)); }
 function plateTag(raw, small) {
   const parts = fmtPlate(raw).split(' '), cls = `ch-plate${small ? ' sm' : ''}`;
   if (!parsePlateInput(raw) || parts.length < 3) return `<span data-raw class="${cls} txt">${esc(fmtPlate(raw))}</span>`;
@@ -231,7 +238,10 @@ function plateTag(raw, small) {
 }
 
 // Mashina turi: qisqa nomi, belgisi va rang sinfi
-const vehShort = (v) => (VEHICLES.find(x => x.id === v) || VEHICLES[0]).short;
+const vehShort = (v, sub) => ((v === 'boshqa' && SUBS.find(x => x.id === sub)) || VEHICLES.find(x => x.id === v) || VEHICLES[0]).short;
+// Tanlash ro'yxatidagi qiymat ('boshqa:moto') va uning teskarisi
+const vehKey = (o) => (o.vehicle === 'boshqa' && o.sub ? 'boshqa:' + o.sub : o.vehicle || '');
+const vehSplit = (k) => { const [vehicle, sub] = String(k || '').split(':'); return { vehicle, sub: sub || '' }; };
 // Mashina rasmi (img/cars, ochiq litsenziyali 3D modellardan chizilgan): avval rusumi, bo'lmasa turi va raqami bo'yicha
 const CAR_PICS = [
   ['labo', /LABO|ЛАБО/], ['damas', /DAMAS|ДАМАС|CARRY|EVERY/], ['spark', /SPARK|СПАРК|MATIZ|МАТИЗ|TICO|PICANTO|MORNING/], ['nexia', /NEXIA|НЕКСИЯ|ESPERO|CIELO/],
@@ -242,14 +252,20 @@ const CAR_PICS = [
 ];
 function carPic(c) {
   const m = String(c.model || c.tex_model || '').toUpperCase(), v = c.vehicle, by = (CAR_PICS.find(([, re]) => re.test(m)) || [])[0];
-  if (v === 'boshqa') return /SKUTER|СКУТЕР|SCOOTER|MOTO|МОТО|YAMAHA|SUZUKI|HONDA|DIO/.test(m) || /[A-Z]{3}$/.test(cleanPlateText(c.plate || c.tex_plate)) ? 'scooter' : 'tractor';
+  if (v === 'boshqa') {
+    if (SUBS.some(x => x.id === c.sub)) return c.sub;
+    if (/MTZ|МТЗ|BELARUS|БЕЛАРУС|TRAKTOR|ТРАКТОР|KOMBAYN|КОМБАЙН|\bTTZ\b|ТТЗ|CLAAS|KEYS|CASE/.test(m)) return 'tractor';
+    if (/SKUTER|СКУТЕР|SCOOTER|MOPED|МОПЕД|ROLLER|РОЛЛЕР|\bDIO\b|\bLEAD\b|\bVINO\b|\bJOG\b|VESPA/.test(m)) return 'scooter';
+    if (/MOTOT?SIKL|МОТОЦИКЛ|YAMAHA|SUZUKI|HONDA|KAWASAKI|BAJAJ|LIFAN|\bYBR\b|\bCBR?\b|URAL|УРАЛ|ИЖ|JAWA/.test(m)) return 'moto';
+    return /[A-Z]{3}$/.test(cleanPlateText(c.plate || c.tex_plate)) ? 'scooter' : 'tractor';
+  }
   if (v === 'yuk') return by === 'labo' || by === 'van' ? by : 'truck';
   if (v === 'avtobus') return by === 'damas' || by === 'van' ? by : 'bus';
   return by || 'sedan';
 }
 const carImg = (c, eager) => `<img class="car-img" src="img/cars/${typeof c === 'string' ? c : carPic(c)}.webp" width="640" height="384" alt=""${eager ? '' : ' loading="lazy"'} decoding="async">`;
 const vehClass = (v) => (PRICES[v] ? v : 'yengil');
-const vehIcon = (v) => ({ yuk: I.truck, avtobus: I.bus, boshqa: I.moto }[v] || I.car);
+const vehIcon = (v, sub) => ({ yuk: I.truck, avtobus: I.bus, boshqa: I[sub] || I.moto }[v] || I.car);
 
 // "1 yil cheklovsiz" → "1 yil · Cheklovsiz"
 function fmtTerm(duration) {

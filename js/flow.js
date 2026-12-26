@@ -33,6 +33,7 @@ Object.assign(App, {
   // stay=true — AI operator ichida: qoralama ochiladi, sahifa almashmaydi
   // from — bizda yozilgan polis (ro'yxatdagi ariza): raqami va mashinasi tayyor, hujjat so'ralmaydi
   // Kirmagan mehmon AI operator bilan arizani to'ldira oladi, faqat yuborishda kiradi
+  // type: 'new', 'renew' yoki turi oldindan tanlangan 'new:moto' (Mototsikl sahifasidan)
   begin(type, stay, from) {
     if (!this.isAuthed() && !stay) {
       try { sessionStorage.setItem('oson_intent', type); } catch (e) {}
@@ -49,7 +50,8 @@ Object.assign(App, {
     if (type === 'renew' && this.appSettings && this.appSettings.renewal_enabled === false) {
       return toast(tt("Polisni yangilash hozircha to'xtatilgan. Yangi polis rasmiylashtirishingiz mumkin"), 'err');
     }
-    this.draft = { app_type: type === 'renew' ? 'renew' : 'new', drivers: [] };
+    const sub = (type.match(/^new:(\w+)$/) || [])[1];
+    this.draft = { app_type: type === 'renew' ? 'renew' : 'new', drivers: [], ...(SUBS.some(s => s.id === sub) ? { vehicle: 'boshqa', sub } : {}) };
     this._prefillOffer = null;
     this._reading = 0;
     this.saveDraft();
@@ -336,7 +338,7 @@ Object.assign(App, {
     if (!num || !plate) return false;
     d.renewOf = a.id || a._id;
     d.oldPolicy = { num: `${num.seria} ${num.number}`, plate, end: +a.policy_end_date || undefined };
-    if (a.vehicle) d.vehicle = a.vehicle;
+    if (a.vehicle) { d.vehicle = a.vehicle; d.sub = a.sub || ''; }
     if (DURATIONS.some(x => x.id === a.duration)) d.duration = a.duration;
     if (a.for_other && a.client_phone) { d.forSelf = false; d.otherPhoneRaw = String(a.client_phone).replace(/\D/g, '').slice(-9); d.otherName = a.client_name || ''; }
     this._saved = null;
@@ -432,7 +434,7 @@ Object.assign(App, {
         if (!texOk(t.seria, parsePlateInput(t.plate))) this.put(t, 'seria', 't_seria', f.tex_seria);
         this.showSeriaInfo();
         ['year', 'vin', 'stir'].forEach(k => { if (!t[k] && f['tex_' + k]) t[k] = f['tex_' + k]; });
-        if (f.tex_vehicle && !d._vehicleByHand) d.vehicle = f.tex_vehicle;
+        if (f.tex_vehicle && !d._vehicleByHand) { d.vehicle = f.tex_vehicle; if (f.tex_sub) d.sub = f.tex_sub; }
         this.applyPlate(t.plate);
         const plate = parsePlateInput(t.plate), full = plate && texOk(t.seria, plate);
         if (full && back) { const a = document.getElementById('texASt'); if (a) a.innerHTML = ''; }
@@ -475,6 +477,7 @@ Object.assign(App, {
     if (!a || !d) return;
     d.tex = { plate: a.tex_plate || '', seria: a.tex_seria || '', model: a.tex_model || '', year: a.tex_year || '', vin: a.tex_vin || '', stir: a.tex_stir || '' };
     d.vehicle = a.vehicle || '';
+    d.sub = a.sub || '';
     d.org = d.vehicle === 'boshqa' && !!a.tex_stir;
     d.owner = { seria: a.owner_seria || '', jshshir: a.owner_jshshir || '' };
     const same = (x) => cleanCode(x.seria) && cleanCode(x.seria) === cleanCode(d.owner.seria);
@@ -493,26 +496,27 @@ Object.assign(App, {
   flowDuration() {
     const d = this.draft;
     // Faqat raqamga mos turlar chiqadi: mashina raqamida traktor, traktor raqamida mashina yo'q
-    const types = VEHICLES.filter(v => vehicleFits(v.id, parsePlateInput(this.plate())));
-    if (!types.some(v => v.id === d.vehicle)) d.vehicle = types[0].id;
+    const types = VEH_PICK.filter(v => vehicleFits(vehSplit(v.id).vehicle, parsePlateInput(this.plate())));
+    if (!types.some(v => vehSplit(v.id).vehicle === d.vehicle)) Object.assign(d, vehSplit(types[0].id));
+    if (d.vehicle === 'boshqa' && !d.sub) d.sub = carPic({ vehicle: 'boshqa', model: (d.tex || {}).model, plate: this.plate() });
     if (!DURATIONS.some(x => x.id === d.duration)) d.duration = '1 yil cheklovli';
     this.saveDraft();
     const [term, cov] = d.duration.match(/^(.*) (\S+)$/).slice(1);
     const seg = (name, items, cur) => `<div class="seg ${name}" role="group">${items.map(([v, lab, sub, ic]) =>
-      `<button class="v-${v.replace(/\s/g, '')}${cur === v ? ' on' : ''}" aria-pressed="${cur === v}" onclick="App.pickPlan('${name.split(' ')[0]}','${v}')">${ic || ''}<b>${tt(lab)}</b>${sub ? `<i>${tt(sub)}</i>` : ''}</button>`).join('')}</div>`;
+      `<button class="v-${v.replace(/\s|:.*/g, '')}${cur === v ? ' on' : ''}" aria-pressed="${cur === v}" onclick="App.pickPlan('${name.split(' ')[0]}','${v}')">${ic || ''}<b>${tt(lab)}</b>${sub ? `<i>${tt(sub)}</i>` : ''}</button>`).join('')}</div>`;
     this.root.innerHTML = this.flowHeader('duration', 'Qanday polis kerak?') + `
       <div class="q-lab">${tt('Kim haydaydi?')}</div>
       ${seg('cov', [['cheklovli', 'Aniq haydovchilar', '5 kishigacha, arzonroq'], ['cheklovsiz', 'Istalgan odam', 'Haydovchi cheklanmaydi']], cov)}
       <div class="q-lab">${tt('Qancha muddatga?')}</div>
       ${seg('term', [['1 yil', '1 yil'], ['6 oy', '6 oy'], ['20 kun', '20 kun']], term)}
       <div class="q-lab">${tt('Mashina turi')}</div>
-      ${seg(types.length > 3 ? 'veh two' : 'veh', types.map(v => [v.id, v.short, '', vehIcon(v.id)]), d.vehicle)}
+      ${seg(types.length > 3 ? 'veh two' : 'veh', types.map(v => { const o = vehSplit(v.id); return [v.id, v.short, '', vehIcon(o.vehicle, o.sub)]; }), vehKey(d))}
       <div class="price-box"><span>${tt('Davlat narxi')}</span><b>${fmtSom(getPrice(d.vehicle, d.region, d.duration))}</b></div>` + this.nextBtn('duration');
   },
   pickPlan(name, v) {
     const d = this.draft;
     const [term, cov] = d.duration.match(/^(.*) (\S+)$/).slice(1);
-    if (name === 'veh') { d.vehicle = v; d._vehicleByHand = true; }
+    if (name === 'veh') { Object.assign(d, vehSplit(v)); d._vehicleByHand = true; }
     else d.duration = name === 'cov' ? `${term} ${v}` : `${v} ${cov}`;
     const y = window.scrollY;
     this.flowDuration();
@@ -700,7 +704,7 @@ Object.assign(App, {
       <div class="summary-card">
         <div class="sum-plate">${plateTag(this.plate())}<span>${esc(tt(d.region))}</span></div>
         ${renew ? row('Eski polis', esc((d.oldPolicy || {}).num || ''), 'oldpolicy') : ''}
-        ${row('Mashina turi', tt(vehShort(d.vehicle)), 'duration')}
+        ${row('Mashina turi', tt(vehShort(d.vehicle, d.sub)), 'duration')}
         ${row('Muddat', tt(d.duration.replace(/ \S+$/, '')), 'duration')}
         ${row('Kim haydaydi?', esc(who), this.isUnlimited() ? '' : 'drivers')}
         ${d.bonus_used ? row('Bonus chegirma', `−${fmtSom(d.bonus_used)}`) : ''}
@@ -779,7 +783,7 @@ Object.assign(App, {
     put({
       client_phone: phone,
       client_name: d.forSelf === false ? d.otherName || '' : me.name || me.full_name || '',
-      app_type: d.app_type, vehicle: d.vehicle, region: d.region, duration: d.duration, price: d.price || 0,
+      app_type: d.app_type, vehicle: d.vehicle, sub: d.vehicle === 'boshqa' ? d.sub || '' : '', region: d.region, duration: d.duration, price: d.price || 0,
       pay_method: d.bonus_used > 0 ? 'card' : '',
       owner_doc: unlimited ? 'passport' : '', privacy_consent: 1,
       driver_count: drivers.length,
