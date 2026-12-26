@@ -114,6 +114,7 @@ const VEHICLES = [
   { id: 'yengil',  name: 'Yengil avtomobil', short: 'Yengil', desc: 'Sedan, hatchback, universal, SUV' },
   { id: 'yuk',     name: 'Yuk avtomobili',   short: 'Yuk', desc: 'Yuk mashinalari va tijorat transporti' },
   { id: 'avtobus', name: 'Avtobus yoki mikroavtobus', short: 'Avtobus', desc: "Yo'lovchi tashishga mo'ljallangan" },
+  { id: 'boshqa',  name: 'Traktor, skuter, mototsikl', short: 'Traktor, skuter', desc: 'Traktor, skuter, moped, mototsikl' },
 ];
 
 // === MUDDATLAR ===
@@ -139,6 +140,10 @@ const PRICES = {
   avtobus: {
     tsh: { '1 yil cheklovli':384000,'1 yil cheklovsiz':768000,'6 oy cheklovli':268800,'6 oy cheklovsiz':537600,'20 kun cheklovli':153600,'20 kun cheklovsiz':307200 },
     bsh: { '1 yil cheklovli':320000,'1 yil cheklovsiz':640000,'6 oy cheklovli':224000,'6 oy cheklovsiz':448000,'20 kun cheklovli':128000,'20 kun cheklovsiz':256000 },
+  },
+  boshqa: {
+    tsh: { '1 yil cheklovli':72000,'1 yil cheklovsiz':144000,'6 oy cheklovli':50400,'6 oy cheklovsiz':100800,'20 kun cheklovli':28800,'20 kun cheklovsiz':57600 },
+    bsh: { '1 yil cheklovli':60000,'1 yil cheklovsiz':120000,'6 oy cheklovli':42000,'6 oy cheklovsiz':84000,'20 kun cheklovli':24000,'20 kun cheklovsiz':48000 },
   },
 };
 

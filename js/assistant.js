@@ -16,7 +16,7 @@
 
 const AI_CODES = [ // tartib muhim: uzunroq/aniqroq naqsh oldin
   ['JSHSHIR', /(?<!\d)[3-6](?:[\s-]?\d){13}(?!\d)/g],
-  ['MASHINA', /(?<![\dA-ZА-ЯЁ])(?:\d{2}[\s-]?[A-ZА-Я][\s-]?\d{3}[\s-]?[A-ZА-Я]{2}|\d{2}[\s-]?\d{3}[\s-]?[A-ZА-Я]{3})(?![\dA-ZА-ЯЁ])/gi],
+  ['MASHINA', /(?<![\dA-ZА-ЯЁ])(?:\d{2}[\s-]?[A-ZА-Я][\s-]?\d{3}[\s-]?[A-ZА-Я]{2}|\d{2}[\s-]?(?!000)\d{3}[\s-]?(?!(?:so|сў|су)(?![A-ZА-ЯЁ]))[A-ZА-Я]{2,3})(?![\dA-ZА-ЯЁ])/gi],
   ['PASPORT', /(?<![A-ZА-ЯЁ])[A-ZА-Я]{2}[\s-]?\d(?:[\s-]?\d){6}(?!\d)/gi],
   ['HUJJAT',  /(?<![A-ZА-ЯЁ])(?!(?:polis|полис|raqam|рақам|nomer|номер|seriya|серия)[\s-])[A-ZА-Я]{3,5}[\s-]?(?:№\s?)?\d(?:[\s-]?\d){5,7}(?!\d)/gi],
   ['SANA',    /(?<!\d)\d{2}[./-]\d{2}[./-](?:19|20)\d{2}(?!\d)/g],
@@ -40,19 +40,12 @@ Object.assign(App, {
     if (document.getElementById('aiMsgs')) return this.aiFirst();
     this.go('/ai');
   },
-  // Kirish sahifasi, bosh sahifa va kirgandan keyingi sahifadagi oyna
-  aiBox() {
-    const ask = this.isAuthed() ? ['Arizam qayerda?', 'Narxi qancha?', 'Bonusni qanday olaman?'] : ['Narxi qancha?', 'Qanday hujjatlar kerak?', 'Bu xavfsizmi?'];
-    return `<section class="op-box">
-      <div class="op-head"><span class="op-face">${opFace()}</span>
-        <span class="op-t"><b>${tt('AI operator')}</b><i>${tt('Kecha-kunduz javob beradi, bepul')}</i></span></div>
-      <p>${tt("Savolingizni yozing yoki sug'urtani men bilan oling: rasm yuborasiz, qolganini o'zim to'ldiraman.")}</p>
-      <form class="op-ask" onsubmit="event.preventDefault();App.openAI(this.q.value)">
-        <input name="q" maxlength="600" autocomplete="off" enterkeyhint="send" placeholder="${tt('Savolingizni yozing...')}" aria-label="${tt('Savolingizni yozing...')}">
-        <button aria-label="${tt('Yuborish')}">${I.send}</button>
-      </form>
-      <div class="op-chips"><button type="button" class="main" onclick="App.openAI()">${tt("Sug'urta olish")}</button>${ask.map(t => `<button type="button" onclick="App.openAI(this.textContent)">${tt(t)}</button>`).join('')}</div>
-    </section>`;
+  // Kirish sahifasi, bosh sahifa va kirgandan keyingi sahifadagi qator: savol shu yerda yoziladi, javobi AI sahifasida
+  aiLine() {
+    return `<form class="op-ask" onsubmit="event.preventDefault();App.openAI(this.q.value)">
+      <button type="button" class="op-face" onclick="App.openAI()" aria-label="${tt('AI operator')}">${opFace()}</button>
+      <input name="q" maxlength="600" autocomplete="off" enterkeyhint="send" placeholder="${tt("AI operatordan so'rang")}" aria-label="${tt("AI operatordan so'rang")}">
+      <button class="op-send" aria-label="${tt('Yuborish')}">${I.send}</button></form>`;
   },
 
   // ---------- SAHIFA ----------
@@ -63,7 +56,7 @@ Object.assign(App, {
     if (!this._ai || this._ai.who !== who) this._ai = { who, msgs: [], codes: {}, n: 0, on: false, blocked: 0, busy: false, asked: '', last: '' };
     if (!who && this.draft && this.draft._ownerPhone) this.draft = null; // shu telefondan avval kirgan odamning qoralamasi mehmonga ko'rinmaydi
     document.body.className = 'no-scroll';
-    this.root.innerHTML = this.topbar('AI operator', who ? '/dashboard' : '/') + `
+    this.root.innerHTML = this.topbar('AI operator', who ? '/dashboard' : '/', '') + `
       <div class="chat-shell ai-shell">
         <div class="ai-note" id="aiNote" hidden></div>
         <div class="chat-messages" id="aiMsgs" role="log" aria-live="polite"></div>
@@ -119,7 +112,7 @@ Object.assign(App, {
     const name = a.tex_plate ? fmtPlate(a.tex_plate) : String(a.app_number || tt('Arizangiz')), exp = policyExpiry(a);
     const text = this.aiWaits(a) ? tt(this.aiWaits(a))
       : a.status === 'rejected' ? tt('ariza rad etilgan. Sababi ariza ichida yozilgan.')
-      : DONE_STATUSES.includes(a.status) ? `${tt('polis tayyor')}${exp ? `, ${fmtDay(exp)} ${tt('gacha')}` : ''}.`
+      : DONE_STATUSES.includes(a.status) ? `${tt('polis tayyor')}${exp ? `, ${till(fmtDay(exp))}` : ''}.`
       : tt("polisingiz yozilmoqda. Tayyor bo'lsa, o'zimiz xabar beramiz.");
     return `${name}: ${text}`;
   },
@@ -209,12 +202,13 @@ Object.assign(App, {
       const t = d.tex || {};
       if (!d.texPhotoData && !d._prefilled) return { id: 'p-texA', text: tt('Texpasportning old tomonini suratga oling.'), html: shot('texA', 'Texpasport, old tomoni', '', "App.onTexPhoto('front',event)", 'tex') };
       if (parsePlateInput(t.plate) && this.regionClosed()) return closed();
-      if ((!TEX_RE.test(cleanCode(t.seria)) || !parsePlateInput(t.plate)) && !d.texBackPhotoData && !d._prefilled) return { id: 'p-texB', text: tt('Endi orqa tomonini suratga oling.'), html: shot('texB', 'Texpasport, orqa tomoni', '', "App.onTexPhoto('back',event)", 'texback') };
+      if ((!texOk(t.seria, parsePlateInput(t.plate)) || !parsePlateInput(t.plate)) && !d.texBackPhotoData && !d._prefilled) return { id: 'p-texB', text: tt('Endi orqa tomonini suratga oling.'), html: shot('texB', 'Texpasport, orqa tomoni', '', "App.onTexPhoto('back',event)", 'texback') };
       if (!parsePlateInput(t.plate)) return type('plate', tt('Mashina raqamini yozing, masalan: 40A123BC'));
       if (this.regionClosed()) return closed();
-      if (!TEX_RE.test(cleanCode(t.seria))) return type('tex', tt('Texpasport raqamini yozing: 3 ta harf va raqamlar, masalan: AAF1234567'), 'texback');
+      if (!texOk(t.seria, parsePlateInput(t.plate))) return type('tex', tt('Texpasport raqamini yozing: 3 ta harf va raqamlar, masalan: AAF1234567'), 'texback');
     }
-    if (!d.vehicle) return { id: 'vehicle', text: tt('Mashinangiz qaysi turda?'), html: pick('vehicle', [['Yengil', 'yengil'], ['Yuk', 'yuk'], ['Avtobus yoki mikroavtobus', 'avtobus']]) };
+    if (!d.vehicle) return { id: 'vehicle', text: tt('Mashinangiz qaysi turda?'), html: pick('vehicle', VEHICLES.filter(v => vehicleFits(v.id, parsePlateInput(this.plate()))).map(v => [v.id === 'yengil' || v.id === 'yuk' ? v.short : v.name, v.id])) };
+    if (!renew && d.vehicle === 'boshqa' && d.org === undefined && !d._prefilled) return { id: 'org', text: tt('Kimning nomida?'), html: btns([['Odam nomida', 'App.draft.org=false;App.aiStep()', true], ['Tashkilot nomida', 'App.draft.org=true;App.aiStep()', true]]) };
     if (!d.duration) {
       const p = (c) => fmtSom(getPrice(d.vehicle, d.region, '1 yil ' + c));
       return { id: 'coverage', text: `${tt('Mashinani kim haydaydi?')} ${tt("Aniq odamlar bo'lsa")} — ${p('cheklovli')}, ${tt("istalgan odam bo'lsa")} — ${p('cheklovsiz')} (${tt('1 yil')}).`,
@@ -242,7 +236,7 @@ Object.assign(App, {
     if (d._attAsk && !d.attOk && !this.isUnlimited()) return { id: 'p-att', text: tt("Ishonchnomani to'liq suratga oling. Egasi va haydovchilarni undan o'zim yozaman."),
       html: shot('att', "Ishonchnomaning to'liq rasmi", '', 'App.onAttorney(event)', 'attorney') + btns([['Pasport bilan davom etaman', 'App.draft._attAsk=false;App.aiStep()']]) };
     if (!renew && this.isCompany()) {
-      if (!/^\d{9}$/.test(cleanCode((d.tex || {}).stir))) return type('stir', tt('Tashkilot mashinasi ekan. STIR raqamini yozing (9 ta raqam)'));
+      if (!/^\d{9}$/.test(cleanCode((d.tex || {}).stir))) return type('stir', tt(d.vehicle === 'boshqa' ? 'Tashkilot STIR raqamini yozing (9 ta raqam)' : 'Tashkilot mashinasi ekan. STIR raqamini yozing (9 ta raqam)'));
     } else if (!renew) {
       const q = person('owner', tt('Mashina egasi'));
       if (q) return q;
@@ -387,7 +381,7 @@ Object.assign(App, {
       case 'tex': {
         if (this.isRenew()) return '';
         const x = cleanCode(code);
-        if (!TEX_RE.test(x)) return tt("Texpasport seriyasi va raqamini to'g'ri kiriting, masalan AAF1234567");
+        if (!texOk(x, parsePlateInput(this.plate()))) return tt("Texpasport seriyasi va raqamini to'g'ri kiriting, masalan AAF1234567");
         setTex('seria', x); return '';
       }
       case 'stir': {
@@ -412,7 +406,7 @@ Object.assign(App, {
         else { if (!/^[A-Z]{2}\d{6,8}$/.test(x)) return tt("Guvohnoma raqamini to'g'ri kiriting, masalan AF1234567"); p.license = x; }
         return '';
       }
-      case 'vehicle': if (PRICES[v]) { d.vehicle = v; d._vehicleByHand = true; } return '';
+      case 'vehicle': if (PRICES[v]) { if (!vehicleFits(v, parsePlateInput(this.plate()))) return tt('Mashina turi raqamiga mos emas'); d.vehicle = v; d._vehicleByHand = true; } return '';
       case 'coverage': case 'term': {
         const [term, cov] = d.duration ? d.duration.match(/^(.*) (\S+)$/).slice(1) : [d._term || '1 yil', ''];
         if (a.field === 'term') { if (['1 yil', '6 oy', '20 kun'].includes(v)) { d._term = v; if (cov) d.duration = `${v} ${cov}`; } }
@@ -569,7 +563,7 @@ Object.assign(App, {
     const renew = this.isRenew(), t = d.tex || {}, op = d.oldPolicy || {}, has = [];
     const add = (c, n) => { if (c) has.push(n); };
     add(d.oldPolicyData, 'eski polis rasmi'); add(renew && parsePolicyInput(op.num), 'eski polis raqami'); add(parsePlateInput(this.plate()), 'mashina raqami');
-    add(d.texPhotoData, 'texpasport rasmi'); add(TEX_RE.test(cleanCode(t.seria)), 'texpasport raqami');
+    add(d.texPhotoData, 'texpasport rasmi'); add(texOk(t.seria, parsePlateInput(t.plate)), 'texpasport raqami');
     const pers = (p, n) => { p = p || {}; add(PASSPORT_RE.test(cleanCode(p.seria)), n + ' pasporti'); add(JSHSHIR_RE.test(cleanCode(p.jshshir)), n + ' JSHSHIRi'); };
     if (!renew) pers(d.owner, 'egasi');
     (d.drivers || []).forEach((p, i) => pers(p, `${i + 1}-haydovchi`));

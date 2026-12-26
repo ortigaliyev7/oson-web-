@@ -469,15 +469,17 @@ const App = {
     const via = this._bcVia === 'direct' ? 'direct' : 'link';
     const table = via === 'direct' ? cfg.direct_rates : cfg.rates;
     const zone = 'bsh'; // faqat viloyatlar (Toshkentda ishlamaymiz)
-    const veh  = document.getElementById('bcVeh').value;     // yengil | yuk | avtobus
-    const rv = veh === 'avtobus' ? 'yuk' : veh;               // avtobus uchun yuk mashinasi stavkasi
+    const veh  = document.getElementById('bcVeh').value;     // VEHICLES id
+    const rv = veh === 'avtobus' ? 'yuk' : veh === 'boshqa' ? 'yengil' : veh; // avtobusda yuk, traktor va skuterda yengil mashina stavkasi
     const limEl = document.getElementById('bcLim');
     const lim  = limEl ? limEl.value : 'cheklovli';           // cheklovli | cheklovsiz
     // Stavka jadvali hudud × avto × muddat turi bo'yicha (masalan bsh_yuk_cheklovsiz).
     // Eski ikki qismli kalit faqat zaxira: backend yangilanmagan holat uchun.
     const rate = (table && (table[`${zone}_${rv}_${lim}`] || table[`${zone}_${rv}`])) || { mode:'percent', value:0 };
     const price = getPrice(veh, 'Samarqand', `1 yil ${lim}`) || 0;
-    let amount = rate.mode === 'fixed' ? (+rate.value||0) : Math.round(price * (+rate.value||0) / 100);
+    // Traktor va skuter polisi arzonroq: qat'iy bonus ham shu nisbatda (serverda: services/referral.js)
+    const part = veh === 'boshqa' ? price / getPrice('yengil', 'Samarqand', `1 yil ${lim}`) : 1;
+    let amount = rate.mode === 'fixed' ? Math.round((+rate.value||0) * part) : Math.round(price * (+rate.value||0) / 100);
     const out = document.getElementById('bcResult');
     if (!out) return;
     const themeClass = via === 'direct' ? 'ac-gold' : 'ac-green';
@@ -520,7 +522,7 @@ const App = {
         <div class="po-top"><b>${tt("So'rov qabul qilindi")}</b><span>${fmtSom(p.amount)}</span></div>
         <div class="kv2"><span>${tt('Karta')}</span><b data-raw>${esc(p.brand)} •••• ${esc(p.last4)}</b></div>
         <div class="kv2"><span>${tt('Karta egasi')}</span><b data-raw>${esc(p.holder)}</b></div>
-        <div class="kv2"><span>${tt("O'tkazamiz")}</span><b>${date(p.due_at)} ${tt('gacha')}</b></div>
+        <div class="kv2"><span>${tt("O'tkazamiz")}</span><b>${till(date(p.due_at))}</b></div>
         <p>${tt("Pul o'tkazilgach, cheki shu yerda va Telegramda chiqadi.")}</p>
         <div class="po-btns"><button class="btn btn-outline" onclick="App.payoutForm(true)">${tt("Kartani o'zgartirish")}</button><button class="btn btn-ghost" onclick="App.payoutCancel()">${tt('Bekor qilish')}</button></div>
       </div>`;
@@ -645,41 +647,9 @@ const App = {
           : (contact ? `<a href="${esc(contact)}" target="_blank" class="btn btn-primary" style="width:100%;margin-bottom:14px">${I.send} Bonusni olish uchun murojaat</a>` : '')
         ) : ''}
 
-        ${Array.isArray(cfg.tiers) && cfg.tiers.length ? `
-        <div class="bxn-progress">
-          <div class="bxn-strip">
-            ${cfg.tiers.map(t => `<span class="bxn-sw" data-tier="${esc(t.id||'')}"${tier.id===t.id?' data-on="1"':''} title="${esc(t.label||'')}"><i>${tierGem(t.id, 18, true)}</i></span>`).join('')}
-          </div>
-          <div class="bxn-next-row">
-            <span>${esc(tier.label||'Yangi')}</span>
-            <b>${tier.next ? esc(tier.next.label) : 'Eng yuqori daraja'}</b>
-          </div>
-          <div class="bxn-thread"><i style="width:${tierPct.toFixed(1)}%"></i></div>
-          <p class="bxn-note">${nextTxt}</p>
-        </div>` : ''}
-
-        ${Array.isArray(cfg.tiers) && cfg.tiers.length ? `
-        <div class="bx-card">
-          <h3 class="bx-h"><span class="ic-i">${I.levels}</span> Darajalar va mukofotlar</h3>
-          <p style="color:var(--ink-2);font-size:13px;line-height:1.5;margin:2px 0 12px">Darajangiz siz keltirgan <b>viloyat</b> oboroti bo'yicha ko'tariladi (Toshkent hisobga olinmaydi). Har bir darajaga birinchi marta yetganingizda mukofot bonusi qo'shiladi.</p>
-          ${cfg.tiers.map(t => {
-            const active = (tier.id === t.id);
-            const reached = (ub.turnover || 0) >= (+t.min || 0);
-            return `<div style="display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:12px;margin-bottom:8px;border:1px solid ${active?'var(--green-500)':'var(--line)'};background:${active?'var(--green-50)':'var(--card)'}">
-              <div style="line-height:0">${tierGem(t.id, 28)}</div>
-              <div style="flex:1;min-width:0">
-                <b style="display:block;font-size:14.5px;color:var(--ink)">${esc(t.label||'')}${active?' · <span style="color:var(--green-700)">Sizning darajangiz</span>':(reached?` <span class="ic-i" style="color:var(--green-600)">${I.check}</span>`:'')}</b>
-                <span style="font-size:12.5px;color:var(--ink-2)">${(+t.min||0)>0?`${fmtSom(t.min)} oborotdan`:'Boshlang‘ich daraja'}</span>
-              </div>
-              <div style="font-weight:800;color:var(--green-700);white-space:nowrap;font-size:14px">${(+t.bonus||0)>0?`+${fmtSom(t.bonus)}`:'—'}</div>
-            </div>`;
-          }).join('')}
-        </div>` : ''}
-
         ${cfg.enabled ? `
         <div class="bx-card bx-earn">
           <h3>${I.trophy} Do'stingizga sug'urta qiling — pul ishlang!</h3>
-          <p>Bu — sizning shaxsiy daromad manbaingiz. Qancha ko'p do'st taklif qilsangiz, shuncha ko'p bonus ishlaysiz:</p>
           <div class="bx-steps">
             <div class="bx-step"><span class="bx-num">1</span><span>Pastdagi havolani do'stingizga yuboring</span></div>
             <div class="bx-step"><span class="bx-num">2</span><span>Do'stingiz shu havola orqali ariza to'ldiradi</span></div>
@@ -694,18 +664,45 @@ const App = {
             <div class="bcn-arrow">${I.arrowRight}</div>
           </a>` : '')}
           <div class="bx-link"><input class="inp" id="refLink" readonly value="${esc(link)}"><button class="btn btn-primary btn-sm" onclick="App.shareRef()">${I.send} Ulashish</button></div>
-          <div class="bx-calc">
+          <details class="fold"><summary>${tt('Qancha bonus olaman?')}</summary><div class="bx-calc">
             ${cfg.direct_enabled ? `
             <div class="cc-toggle bx-via-toggle">
               <button class="cc-opt on" id="bcViaLink" onclick="App.setBcVia('link')">Taklif havolasi</button>
               <button class="cc-opt" id="bcViaDirect" onclick="App.setBcVia('direct')">To'g'ridan-to'g'ri</button>
             </div>` : ''}
             <div class="bx-calc-row">
-              <select class="inp" id="bcVeh" onchange="App.refCalc()"><option value="yengil">Yengil avto</option><option value="yuk">Yuk avto</option><option value="avtobus">Avtobus</option></select>
+              <select class="inp" id="bcVeh" onchange="App.refCalc()">${VEHICLES.map(v => `<option value="${v.id}">${tt(v.short)}</option>`).join('')}</select>
               <select class="inp" id="bcLim" onchange="App.refCalc()"><option value="cheklovli">Cheklovli</option><option value="cheklovsiz">Cheklovsiz</option></select>
             </div>
             <div class="bx-calc-result" id="bcResult"></div>
+          </div></details>
+        </div>` : ''}
+
+        ${Array.isArray(cfg.tiers) && cfg.tiers.length ? `
+        <div class="bxn-progress">
+          <div class="bxn-strip">
+            ${cfg.tiers.map(t => `<span class="bxn-sw" data-tier="${esc(t.id||'')}"${tier.id===t.id?' data-on="1"':''} title="${esc(t.label||'')}"><i>${tierGem(t.id, 18, true)}</i></span>`).join('')}
           </div>
+          <div class="bxn-next-row">
+            <span>${esc(tier.label||'Yangi')}</span>
+            <b>${tier.next ? esc(tier.next.label) : 'Eng yuqori daraja'}</b>
+          </div>
+          <div class="bxn-thread"><i style="width:${tierPct.toFixed(1)}%"></i></div>
+          <p class="bxn-note">${nextTxt}</p>
+          <details class="fold"><summary>${tt('Darajalar va mukofotlar')}</summary>
+          <p>Darajangiz siz keltirgan <b>viloyat</b> oboroti bo'yicha ko'tariladi (Toshkent hisobga olinmaydi). Har bir darajaga birinchi marta yetganingizda mukofot bonusi qo'shiladi.</p>
+          ${cfg.tiers.map(t => {
+            const active = (tier.id === t.id);
+            const reached = (ub.turnover || 0) >= (+t.min || 0);
+            return `<div style="display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:12px;margin-bottom:8px;border:1px solid ${active?'var(--green-500)':'var(--line)'};background:${active?'var(--green-50)':'var(--card)'}">
+              <div style="line-height:0">${tierGem(t.id, 28)}</div>
+              <div style="flex:1;min-width:0">
+                <b style="display:block;font-size:14.5px;color:var(--ink)">${esc(t.label||'')}${active?' · <span style="color:var(--green-700)">Sizning darajangiz</span>':(reached?` <span class="ic-i" style="color:var(--green-600)">${I.check}</span>`:'')}</b>
+                <span style="font-size:12.5px;color:var(--ink-2)">${(+t.min||0)>0?`${fmtSom(t.min)} oborotdan`:'Boshlang‘ich daraja'}</span>
+              </div>
+              <div style="font-weight:800;color:var(--green-700);white-space:nowrap;font-size:14px">${(+t.bonus||0)>0?`+${fmtSom(t.bonus)}`:'—'}</div>
+            </div>`;
+          }).join('')}</details>
         </div>` : ''}
 
         <div class="bx-card">
@@ -723,32 +720,34 @@ const App = {
   // "1 yil · Cheklovli" — tanlangan tilda
   termText(d) { return fmtTerm(d).split(' · ').filter(Boolean).map(x => tt(x)).join(' · '); },
 
-  // Topbar (ichki sahifalar)
-  topbar(title, backTo) {
-    const back = backTo
-      ? `<div class="app-back" onclick="App.go('${backTo}')">${I.arrowLeft}<span>${tt('Orqaga')}</span></div>`
-      : `<div class="logo"><div class="logo-mark">${logoMarkSVG()}</div></div>`;
-    return `<div class="app-topbar"><div class="wrap app-topbar-inner">
-      ${back}
-      ${title ? `<div class="app-title">${esc(tt(title))}</div>` : ''}
-      <div style="width:80px"></div>
-    </div></div>`;
+  // Yuqori qator: chapda orqaga yoki logo, o'ngda bildirishnomalar. Hamma sahifada bir xil
+  // backTo — sahifa manzili yoki "App.…" amali; right — qo'ng'iroqcha o'rniga chiqadigan narsa
+  topbar(title, backTo, right) {
+    const back = backTo ? `<button class="app-back" onclick="${/^App\./.test(backTo) ? backTo : `App.go('${backTo}')`}" aria-label="${tt('Orqaga')}">${I.arrowLeft}</button>`
+      : title ? '' : `<div class="logo"><div class="logo-mark">${logoMarkSVG()}</div>Oson Sug'urtam</div>`;
+    const bell = this.isAuthed() ? `<button class="app-bell" onclick="App.go('/notifications')" aria-label="${tt('Bildirishnomalar')}">${I.bell}<span class="bn-badge"${this.notifCount ? '' : ' hidden'}>${this.notifCount || ''}</span></button>` : '';
+    return `<div class="app-topbar"><div class="wrap app-topbar-inner">${back}<div class="app-title">${title ? esc(tt(title)) : ''}</div>${right === undefined ? bell : right}</div></div>`;
   },
 
   // Pastki navigatsiya
   bottomNav(active) {
     const items = [
       { k:'dashboard', ic:I.home, lab:tt('Asosiy'), path:'/dashboard' },
-      { k:'cars', ic:I.car, lab:tt('Mashinam'), path:'/cars' },
+      { k:'cars', ic:I.carLine, lab:tt('Mashinalar'), path:'/cars' },
       { k:'apps', ic:I.doc, lab:tt('Arizalar'), path:'/apps' },
-      { k:'notifications', ic:I.bell, lab:tt('Xabar'), path:'/notifications', badge:this.notifCount },
       { k:'profile', ic:I.user, lab:tt('Profil'), path:'/profile' },
     ];
-    return `<div class="bottom-nav">${items.map(it => `
-      <div class="bn-item ${active===it.k?'active':''}" onclick="App.go('${it.path}')">
-        <div style="position:relative">${it.ic}${it.badge?`<span class="bn-badge">${it.badge}</span>`:''}</div>
-        <span class="bn-lab">${it.lab}</span>
-      </div>`).join('')}</div>`;
+    return `<nav class="bottom-nav">${items.map(it => `
+      <button class="bn-item ${active===it.k?'active':''}"${active===it.k ? ' aria-current="page"' : ''} onclick="App.go('${it.path}')">${it.ic}<span class="bn-lab">${it.lab}</span></button>`).join('')}</nav>`;
+  },
+
+  // Bo'lim sarlavhasi (kerak bo'lsa, o'ngda havola) va ro'yxat qatori: hamma sahifada shu ikkitasi ishlatiladi
+  sect(title, link, go) {
+    return `<div class="sect"><h2>${tt(title)}</h2>${link ? `<button onclick="${go}">${link}</button>` : ''}</div>`;
+  },
+  row({ go, ic, cls, title, sub, tone }) {
+    return `<button class="row" onclick="${go}"><span class="row-ic ${cls || ''}">${ic}</span>
+      <span class="row-b"><span class="row-t">${title}</span>${sub ? `<span class="row-s ${tone || ''}">${sub}</span>` : ''}</span><span class="row-go">${I.chev}</span></button>`;
   },
 
   // ============================================================
@@ -756,11 +755,8 @@ const App = {
   // ============================================================
   viewLanding() {
     document.body.className = '';
-    const steps = [
-      [I.camera, tt('Rasmga oling'), tt("Hujjat rasmini yuboring — ma'lumotni o'zimiz o'qiymiz")],
-      [I.card, tt("To'lang"), tt("To'g'ridan-to'g'ri sug'urta kompaniyasiga"), payBrands()],
-      [I.pdf, tt('Polisni oling'), tt('Tayyor polis telefoningizga PDF bo\'lib keladi')],
-    ];
+    const steps = [[I.camera, 'Hujjatni rasmga oling'], [I.card, "Click, Payme yoki Paynet orqali to'lang"], [I.pdf, 'Polisni telefonda oling']];
+    const price = (v, c) => fmtSom(getPrice(v, "Farg'ona", `1 yil ${c}`)).replace(/\D+$/, '');
     this.root.innerHTML = `
     <nav class="nav"><div class="wrap nav-inner">
       <div class="logo"><div class="logo-mark">${logoMarkSVG()}</div>Oson Sug'urtam</div>
@@ -775,9 +771,19 @@ const App = {
       <h1>${tt("Avto sug'urta")} <span>${tt('uydan chiqmasdan')}</span></h1>
       <p class="land-sub">${tt("Hujjatni suratga oling, davlat narxida to'lang, polisni telefonda oling.")}</p>
       ${this.bigChoice()}
-      <ol class="land-steps">${steps.map(([ic, t, x, more], i) => `<li><span class="c${i}">${ic}</span><div><b>${t}</b><p>${x}</p>${more || ''}</div></li>`).join('')}</ol>
-      <div class="hint-row info">${I.lock}<span><b>${tt('Hujjatlaringiz bizda saqlanmaydi.')}</b> ${tt("Polis tayyor bo'lgach, pasport va rasmlarni 1–2 kunda o'chiramiz. Keyingi yil yangilash uchun faqat polis qoladi.")}</span></div>
-      <div class="hint-row info">${I.pin}<span>${tt("Toshkent shahri va Toshkent viloyatidan tashqari barcha viloyatlarda ishlaymiz")}</span></div>
+      ${this.aiLine()}
+      ${this.sect('Davlat narxi, 1 yilga')}
+      <div class="ptab" role="table">
+        <div class="ptab-h" role="row"><span role="columnheader">${tt("so'mda")}</span><span role="columnheader">${tt('Aniq haydovchilar')}</span><span role="columnheader">${tt('Istalgan odam')}</span></div>
+        ${VEHICLES.map(v => `<div role="row" class="v-${v.id}"><span role="rowheader">${vehIcon(v.id)}${tt(v.short)}</span><b role="cell">${price(v.id, 'cheklovli')}</b><b role="cell">${price(v.id, 'cheklovsiz')}</b></div>`).join('')}
+      </div>
+      ${this.sect('3 ta qadam')}
+      <ol class="land-steps">${steps.map(([ic, t], i) => `<li><span class="c${i}">${ic}</span><b>${tt(t)}</b></li>`).join('')}</ol>
+      <ul class="land-notes">
+        <li>${I.lock}<span>${tt("Hujjatlaringiz bizda saqlanmaydi: polis tayyor bo'lgach, 1–2 kunda o'chiramiz.")}</span></li>
+        <li>${I.pin}<span>${tt("Toshkent shahri va Toshkent viloyatidan tashqari barcha viloyatlarda ishlaymiz")}</span></li>
+      </ul>
+      <div id="trust-banner"></div>
     </main>
     <footer class="land-foot"><div class="wrap">
       <a href="tel:+998907772477">+998 90 777 24 77</a>
@@ -786,6 +792,7 @@ const App = {
       <a href="privacy-policy.html">${tt('Maxfiylik siyosati')}</a>
       <span>© 2026 «EVAZ» MChJ</span>
     </div></footer>`;
+    this.renderTrustBanner();
   },
 
   // ============================================================
@@ -809,7 +816,7 @@ const App = {
       <div class="auth-form-side">
         <div class="auth-side-in">
           <div class="auth-box" id="authBox">${this.loginPhoneStep()}</div>
-          ${this.aiBox()}
+          ${this.aiLine()}
         </div>
       </div>
     </div>`;
@@ -837,12 +844,6 @@ const App = {
       <div class="app-back" onclick="App.go('/')" style="margin-bottom:20px">${I.arrowLeft}<span>${tt('Bosh sahifa')}</span></div>
       <h1>${tt('Tizimga kirish')}</h1>
       <p class="sub">${tt("Telegram orqali bir tugma bilan kiring — telefon raqamini yozish shart emas")}</p>
-
-      <div class="tg-login-hero">
-        <div class="tg-login-logo">${telegramLogoSVG()}</div>
-        <h3>${tt('Telegram orqali kirish')}</h3>
-        <p>${tt('Telegram\'da "Boshlash" va "Raqamni ulash" tugmalarini bossangiz — avtomatik kirasiz.')}</p>
-      </div>
 
       <div class="tg-steps tg-steps-compact">
         <div class="tg-step"><span class="tg-step-n">1</span><div>${tt('Pastdagi tugmani bosing — Telegram ochiladi')}</div></div>
@@ -1086,79 +1087,57 @@ const App = {
   // ============================================================
   // DASHBOARD
   // ============================================================
-  async viewDashboard() {
+  // Tepadan pastga: hozir e'tibor kerak bo'lgan ishlar, amaldagi polis, sug'urta olish, AI operator, qolgan bo'limlar
+  viewDashboard() {
     document.body.className = '';
     const name = (this.user && (this.user.name || this.user.full_name)) || '';
-    const d = this.draft, plate = d && this.plate();
-    const unfinished = d && (plate || d.texPhotoData || d.oldPolicyData);
+    const quick = (go, ic, cls, lab) => `<button onclick="${go}"><span class="row-ic ${cls}">${ic}</span>${tt(lab)}</button>`;
     this.root.innerHTML = `
       ${this.topbar('')}
       <div class="app-shell"><div class="wrap app-main app-view home">
-        <h1 class="home-q">${name ? `<small>${tt('Assalomu alaykum,')} ${esc(name.split(/\s+/)[0])}!</small>` : ''}${tt("Sug'urta olamizmi?")}</h1>
-        ${this.bigChoice()}
-        ${unfinished ? `
-          <button class="line-card" onclick="App.go('/new/confirm')">
-            <span class="lc-ic">${I.edit}</span>
-            <span class="lc-t"><b>${tt('Boshlangan arizani davom ettirish')}</b>${plate ? `<i>${esc(fmtPlate(plate))}</i>` : ''}</span>${I.arrowRight}
-          </button>` : ''}
+        <h1 class="hello">${tt('Assalomu alaykum')}${name ? `, ${esc(name.split(/\s+/)[0])}` : ''}!</h1>
+        <div id="dashNow"></div>
         <div id="dashPolicy"></div>
-        <div id="dashCars"></div>
-        ${this.homeTiles()}
-        <button class="line-card" onclick="App.openSupport()">
-          <span class="lc-ic coral">${I.help}</span>
-          <span class="lc-t"><b>${tt('Yordam kerakmi?')}</b><i>${tt("Operatorga yozing yoki qo'ng'iroq qiling")}</i></span>${I.arrowRight}
-        </button>
-        <div id="trust-banner"></div>
+        ${this.sect("Sug'urta olish")}
+        ${this.bigChoice()}
+        ${this.aiLine()}
+        <div class="quick">${quick("App.go('/accident')", I.warn, 'coral', 'Avariya')}${quick("App.go('/other')", I.shield, 'blue', "Boshqa sug'urta")}${quick("App.go('/bonus')", I.gift, 'gold', 'Bonus')}${quick('App.openSupport()', I.help, 'violet', 'Yordam')}</div>
       </div></div>
       ${this.bottomNav('dashboard')}`;
     this.refreshNotifCount();
-    this.renderTrustBanner();
-    this.renderDashPolicy();
-    this.renderDashCars();
+    // Avval telefondagi ma'lumot, keyin yangisi: sahifa darhol to'la ochiladi
+    this.drawHome();
+    ClientAPI.myApps(this.user.phone).then((r) => { this._mine = Array.isArray(r) ? r : (r.items || []); this.drawHome(); }).catch(() => {});
+    this.loadCars().then(() => this.drawHome()).catch(() => {});
   },
-
-  // Bosh sahifa: amaldagi polis kartasi (raqam taxtachasi + qolgan kun),
-  // polis bo'lmasa — jarayondagi arizalar.
-  async renderDashPolicy() {
-    const box = document.getElementById('dashPolicy');
-    if (!box || !this.user) return;
-    let list = [];
-    try {
-      const r = await ClientAPI.myApps(this.user.phone);
-      list = Array.isArray(r) ? r : (r.items || []);
-    } catch (e) { return; }
-    this._mine = list;
-    if (!document.body.contains(box)) return;
-    const now = Date.now();
-    const live = list
-      .filter(a => (a.status === 'policy_ready' || a.status === 'completed') && policyExpiry(a) > now && !newerApp(a, list.filter(x => DONE_STATUSES.includes(x.status))))
-      .sort((a, b) => policyExpiry(a) - policyExpiry(b)); // bir nechta mashina bo'lsa, birinchi tugaydigani
-    const pending = list.filter(a => !DONE_STATUSES.includes(a.status))
-      .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-    let html = '';
-    if (live.length) {
-      const a = live[0], exp = policyExpiry(a), left = daysLeft(exp);
-      const total = policyDays(a.duration), soon = left < 30;
-      const vehicleName = (VEHICLES.find(v => v.id === a.vehicle) || {}).name || '';
-      const [len, kind] = this.termText(a.duration).split(' · ');
-      html += `
-        <div class="ch-pcard${soon ? ' soon' : ''}" onclick="App.go('/status/${a.id}')" role="button" tabindex="0">
-          <div class="pc-top">
-            <span class="pc-lab">${a.for_other && a.client_name ? esc(a.client_name) : tt('Amaldagi polis')}</span>
-            <span class="pc-status">${soon ? tt('Tez tugaydi') : tt('Faol')}</span>
-          </div>
-          ${a.tex_plate ? plateTag(a.tex_plate) : `<b class="pc-veh">${esc(a.tex_model || vehicleName)}</b>`}
-          <div class="pc-bottom">
-            <div class="pc-term">${esc(len || '')}${kind ? `<br>${esc(kind)}` : ''}<br><span>${fmtDay(exp)} ${tt('gacha')}</span></div>
-            <div class="pc-days"><div><b>${left}</b><span>${tt('kun qoldi')}</span></div>${ringSVG(left / total)}</div>
-          </div>
-        </div>
-        ${soon && !newerApp(a, list) ? `<button class="btn btn-primary btn-block ch-renew" onclick="App.renewSaved('${esc(a.id)}')">${I.refresh} ${tt('Polisni yangilash')}</button>` : ''}`;
-    }
-    if (pending.length) {
-      html += `<p class="ch-sect">${tt('Jarayonda')}</p>${pending.slice(0, 2).map(a => this.appListItem(a)).join('')}`;
-    }
-    box.innerHTML = html;
+  drawHome() {
+    const now = document.getElementById('dashNow'), pol = document.getElementById('dashPolicy');
+    if (!now || !pol || !this.user) return;
+    const list = this._mine || [], cars = this._cars || this.carsLocal() || [], d = this.draft, plate = d && this.plate(), rows = [];
+    // 1. Jarayondagi arizalar: mijozdan javob yoki to'lov kutilayotgani birinchi
+    const open = list.filter(a => !DONE_STATUSES.includes(a.status)).sort((a, b) => !!b.wait - !!a.wait || (b.createdAt || 0) - (a.createdAt || 0));
+    open.slice(0, 3).forEach(a => rows.push(this.appListItem(a)));
+    // 2. Chala qolgan ariza
+    if (d && (plate || d.texPhotoData || d.oldPolicyData)) rows.push(this.row({ go: "App.go('/new/confirm')", ic: I.edit, title: tt('Boshlangan arizani davom ettirish'), sub: plate ? esc(fmtPlate(plate)) : '' }));
+    // 3. Muddati yaqinlashgan hujjatlar (bizdagi polis pastdagi kartada ko'rinadi)
+    cars.flatMap(c => [...(c.policy && !c.policy.ours && !c.open ? [['policy', c.policy.days]] : []), ...CAR_DATES.filter(([k]) => c.dates[k]).map(([k]) => [k, c.dates[k].days])].map(([k, n]) => ({ c, k, n })))
+      .filter(x => x.n <= 30).sort((a, b) => a.n - b.n).slice(0, 2)
+      .forEach(({ c, k, n }) => rows.push(this.row({ go: `App.go('/cars/${esc(c.plate)}')`, ic: I.clock, cls: 'coral', title: tt(k === 'policy' ? "Sug'urta polisi" : CAR_KIND[k]), sub: `<b>${dayText(n)}</b> · <span data-raw>${esc(fmtPlate(c.plate))}</span>`, tone: dayTone(n) })));
+    now.innerHTML = rows.length ? `${this.sect(rows.length && (open.length || /new\/confirm/.test(rows[0])) ? 'Jarayonda' : 'Eslatma', open.length > 3 ? tt('Hammasi') : '', "App.go('/apps')")}<div class="rows">${rows.join('')}</div>` : '';
+    // Polis: tugayotgani yoki yaqinda tugagani birinchi
+    const mine = list.filter(a => ['policy_ready', 'completed'].includes(a.status) && policyExpiry(a) > Date.now() - 60 * 86400e3 && !newerApp(a, list))
+      .sort((a, b) => policyExpiry(a) - policyExpiry(b));
+    pol.innerHTML = mine.length ? this.sect('Polisim', cars.length > 1 ? `${tt('Hammasi')} (${cars.length})` : '', "App.go('/cars')") + this.polCard(mine[0]) : '';
+  },
+  polCard(a) {
+    const exp = policyExpiry(a), n = Math.ceil((exp - Date.now()) / 86400e3), tone = dayTone(n), id = esc(a.id), renew = n < 30 && savedPolicies([a]).length;
+    return `<div class="pol ${tone}">
+      <button class="pol-top" onclick="App.go('/status/${id}')">${a.tex_plate ? plateTag(a.tex_plate) : `<b>${esc(a.tex_model || vehShort(a.vehicle))}</b>`}<span class="days ${tone}">${dayText(n)}</span></button>
+      <p>${[a.for_other && a.client_name ? esc(a.client_name) : modelName(a), till(fmtDay(exp))].join(' · ')}</p>
+      <i class="pol-bar"><i style="width:${Math.max(2, Math.min(100, n / policyDays(a.duration) * 100)).toFixed(0)}%"></i></i>
+      ${renew ? `<button class="btn btn-primary btn-block" onclick="App.renewSaved('${id}')">${I.refresh} ${tt('Polisni yangilash')}</button>`
+        : `<button class="btn btn-ghost btn-block" onclick="App.go('/status/${id}')">${I.pdf} ${tt('Polisni ochish')}</button>`}
+    </div>`;
   },
 
   // Ishonch bloki — real statistika (backend) + admin qo'shgan sharhlar
@@ -1199,8 +1178,7 @@ const App = {
       const r = await ClientAPI.notifications(this.user.phone);
       const list = Array.isArray(r) ? r : (r.items || r.notifications || []);
       this.notifCount = list.filter(n => !n.is_read).length;
-      // badge yangilash
-      document.querySelectorAll('.bn-badge').forEach(b => {});
+      document.querySelectorAll('.bn-badge').forEach(b => { b.textContent = this.notifCount; b.hidden = !this.notifCount; });
     } catch {}
   },
 
@@ -1225,34 +1203,26 @@ const App = {
       // Ikki guruh: hali jarayondagilar va yakunlanganlar (polis tayyor / rad etilgan)
       const done = a => DONE_STATUSES.includes(a.status);
       const active = list.filter(a => !done(a)), finished = list.filter(done);
-      box.innerHTML =
-        (active.length ? `<p class="ch-sect">${tt('Jarayonda')}</p>${active.map(a => this.appListItem(a)).join('')}` : '') +
-        (finished.length ? `<p class="ch-sect">${tt('Yakunlangan')}</p>${finished.map(a => this.appListItem(a)).join('')}` : '');
+      const part = (title, arr) => (arr.length ? `${this.sect(title)}<div class="rows">${arr.map(a => this.appListItem(a)).join('')}</div>` : '');
+      box.innerHTML = part('Jarayonda', active) + part('Yakunlangan', finished);
     } catch (e) {
       setHTML('appsList', this.errorBlock(e.message));
     }
   },
+  // Mijozga tushunarli holat: [matn, rang]. Ichki bosqichlar (biriktirildi, tasdiqlandi...) ko'rsatilmaydi
+  appState(a) {
+    const w = { price: 'Narxni tasdiqlang', owner: 'Egasining pasporti kerak', benefit: 'Hujjat rasmi kerak', license: 'Guvohnoma rasmi kerak', info: 'Hujjat kerak', pay: "To'lovingiz kutilmoqda" }[a.wait];
+    if (w) return [w, 'late'];
+    const s = a.status || 'new';
+    return s === 'rejected' ? ['Rad etildi', 'late'] : s === 'need_more_info' ? ['Hujjat kerak', 'late'] : s === 'payment_pending' ? ["To'lovingiz kutilmoqda", 'late']
+      : s === 'policy_ready' || s === 'completed' ? ['Polis tayyor', 'ok'] : ['Polis yozilmoqda', 'wait'];
+  },
   appListItem(a) {
-    const st = a.status || 'new';
-    const vehicleName = (VEHICLES.find(v=>v.id===a.vehicle)||{}).name || a.vehicle || '';
-    const title = a.tex_plate ? plateTag(a.tex_plate, true) : esc(String(a.app_number || ('#' + String(a.id||'').slice(-5))));
-    const exp = policyExpiry(a);
-    let sub;
-    if ((st === 'policy_ready' || st === 'completed') && exp) {
-      sub = exp > Date.now() ? `${fmtDay(exp)} ${tt('gacha')}` : tt('muddati tugagan');
-    } else {
-      sub = this.termText(a.duration) || a.region || '';
-    }
-    return `
-      <button class="ch-row" onclick="App.go('/status/${a.id}')">
-        <span class="ch-row-chip v-${vehClass(a.vehicle)}">${vehIcon(a.vehicle)}</span>
-        <span class="ch-row-b">
-          <span class="ch-row-t">${title}</span>
-          <span class="ch-row-s">${a.for_other ? `${esc(a.client_name || tt('Boshqa odam uchun'))} · ` : ''}${esc(a.tex_model || vehicleName)} · ${esc(sub)}</span>
-          <span class="ch-row-st">${statusBadge(st)}</span>
-        </span>
-        <span class="ch-row-go">${I.arrowRight}</span>
-      </button>`;
+    const [state, tone] = this.appState(a), exp = policyExpiry(a), old = tone === 'ok' && exp && exp < Date.now();
+    const more = tone === 'ok' && exp ? till(fmtDay(exp)) : a.for_other && a.client_name ? esc(a.client_name) : modelName(a);
+    return this.row({ go: `App.go('/status/${a.id}')`, ic: vehIcon(a.vehicle), cls: 'v-' + vehClass(a.vehicle),
+      title: a.tex_plate ? plateTag(a.tex_plate, true) : esc(String(a.app_number || ('#' + String(a.id||'').slice(-5)))),
+      sub: `<b>${tt(old ? 'Muddati tugagan' : state)}</b> · ${more}`, tone: old ? '' : tone });
   },
 
   // ============================================================
@@ -1294,46 +1264,37 @@ const App = {
       : (st === 'paid' || st === 'policy_preparing') ? 3
       : (st === 'approved' || st === 'payment_pending') ? 2 : 1;
     const waiting = ['new', 'in_review', 'assigned', 'approved'].includes(st) && !a.price_offer && !['owner_needed', 'benefit_needed', 'license_needed'].includes(a.ersp_status) && !(a.payment_links || []).length;
-    const vehicleName = (VEHICLES.find(v=>v.id===a.vehicle)||{}).name || a.vehicle || '';
     const expTs = policyExpiry(a);
-    const term = [this.termText(a.duration), isReady && expTs ? `${fmtDay(expTs)} ${tt('gacha')}` : ''].filter(Boolean).join(' · ');
+    const term = [this.termText(a.duration), isReady && expTs ? till(fmtDay(expTs)) : ''].filter(Boolean).join(' · ');
     const card = `
       <div class="ch-mature" data-s="${stage}">
         <div>
           <div class="m-lab">${tt('Ariza')} ${esc(String(num))}</div>
-          <div class="m-title">${a.tex_plate ? plateTag(a.tex_plate) : `<b>${esc(a.tex_model || vehicleName)}</b>`}</div>
+          <div class="m-title">${a.tex_plate ? plateTag(a.tex_plate) : `<b>${esc(a.tex_model || tt(vehShort(a.vehicle)))}</b>`}</div>
           <div class="m-term">${esc(term)}</div>
         </div>
-        ${waiting ? '' : `<div class="m-state">${esc(tt(STATUS_LABEL[st]||'Jarayonda'))}</div>`}
+        ${waiting ? '' : `<div class="m-state">${esc(tt(this.appState(a)[0]))}</div>`}
         <div class="ch-stamp" aria-hidden="true">${isRejected ? I.x : I.check}</div>
       </div>
       ${isRejected ? `<div class="ch-ask err"><b>${tt('Rad etildi')}</b>${esc(a.reject_reason||a.reason||tt('Iltimos, qaytadan ariza yuboring'))}</div>` : ''}
       ${st === 'need_more_info' ? `<div class="ch-ask"><b>${tt('Hujjat kerak')}</b>${tt("Operator qo'shimcha hujjat so'radi — quyidagi tugma orqali bog'laning")}</div>` : ''}`;
 
-    // Mijozga 4 ta tushunarli bosqich yetarli (ichki holatlar shularga yig'iladi)
+    // Mijozga 4 ta tushunarli bosqich yetarli. Jonli oyna, tayyor polis va rad etilgan arizada bu qator ortiqcha
     const STAGES = ['Ariza qabul qilindi', 'Polis yozilmoqda', "To'lov", 'Polis tayyor'];
-    const cur = isReady ? 4 : (st === 'paid' || st === 'policy_preparing') ? 3 : (st === 'payment_pending' || (a.payment_links || []).length) ? 2 : 1;
-    const timeline = STAGES.map((lab, i) => {
-      const cls = isRejected ? '' : i < cur ? 'done' : i === cur ? 'now' : '';
-      return `<div class="ch-tl-row ${cls}"><span class="ch-tl-dot"></span><div class="ch-tl-t">${tt(lab)}</div></div>`;
-    }).join('');
+    const cur = (st === 'paid' || st === 'policy_preparing') ? 3 : (st === 'payment_pending' || (a.payment_links || []).length) ? 2 : 1;
+    const steps = isReady || isRejected || waiting ? '' : `<div class="stp"><div class="flow-dots">${STAGES.map((x, i) => `<i class="${i <= cur ? 'on' : ''}"></i>`).join('')}</div><span>${cur + 1}/4 · <b>${tt(STAGES[cur])}</b></span></div>`;
 
     const box = document.getElementById('statusBox');
     if (!box) return;
     box.dataset.key = this.statusKey(a);
     this._shown = a;
     box.innerHTML = `
-      ${card}
+      ${card}${steps}
 
       ${policyUrl && isReady ? `
-        <a class="policy-dl" href="${policyUrl}" target="_blank" download>
-          <div class="pd-ic">${I.pdf}</div>
-          <div class="pd-body"><h4>${tt('Polis hujjati')}</h4><p>PDF · ${tt('Yuklab olish')}</p></div>
-          <div class="pd-arrow">${I.download}</div>
-        </a>
-        <button class="btn btn-ghost btn-block pol-share" onclick="App.sharePolicy(this,'${policyUrl}','${esc(cleanPlateText(a.tex_plate))}')">${I.upload} ${tt('Polisni yuborish')}</button>
-        <div class="doc-note">${I.lock}<span>${tt(a.docs_purged ? "Hujjatlaringiz o'chirildi. Bizda faqat polis va uning ma'lumoti qoldi." : "Hujjatlaringiz 1–2 kunda o'chiriladi. Bizda faqat polis va uning ma'lumoti qoladi.")}</span></div>` : ''}
-      ${isReady && daysLeft(expTs) < 30 && savedPolicies([a]).length ? `<button class="btn btn-primary btn-block" style="margin-top:12px" onclick="App._mine=[App._shown];App.renewSaved('${esc(appId)}')">${I.refresh} ${tt('Polisni yangilash')}</button>` : ''}
+        <div class="two"><a class="btn ${daysLeft(expTs) < 30 ? 'btn-ghost' : 'btn-primary'}" href="${policyUrl}" target="_blank" download>${I.pdf} ${tt('Ochish')}</a>
+          <button class="btn btn-ghost pol-share" onclick="App.sharePolicy(this,'${policyUrl}','${esc(cleanPlateText(a.tex_plate))}')">${I.upload} ${tt('Yuborish')}</button></div>` : ''}
+      ${isReady && daysLeft(expTs) < 30 && savedPolicies([a]).length ? `<button class="btn btn-primary btn-block" onclick="App._mine=[App._shown];App.renewSaved('${esc(appId)}')">${I.refresh} ${tt('Polisni yangilash')}</button>` : ''}
 
       ${(() => {
         if (!['new','in_review','assigned','approved'].includes(st)) return '';
@@ -1369,20 +1330,20 @@ const App = {
         </a>`).join('');
       })()}
 
-      <h3 class="section-h">${tt('Jarayon bosqichlari')}</h3>
-      <div class="ch-tl">${timeline}</div>
-
       ${isReady && !a.review_submitted ? `
       <div class="review-card">
-        <h3 class="section-h">${tt('Xizmatimizni baholang')}</h3>
+        <b>${tt('Xizmatimizni baholang')}</b>
         <div class="review-stars" id="reviewStars">
-          ${[1,2,3,4,5].map(n=>`<span class="rv-star" data-n="${n}" onclick="App.setReviewStar(${n})">${I.starFill}</span>`).join('')}
+          ${[1,2,3,4,5].map(n=>`<button class="rv-star" data-n="${n}" aria-label="${n}" onclick="App.setReviewStar(${n})">${I.starFill}</button>`).join('')}
         </div>
-        <textarea class="inp" id="reviewText" rows="3" placeholder="${tt('Fikringizni yozing')} (${tt('ixtiyoriy')})"></textarea>
-        <button class="btn btn-primary btn-block" id="reviewSubmitBtn" style="margin-top:10px" onclick="App.submitReview('${appId}')">${tt('Yuborish')}</button>
+        <div id="reviewMore" hidden>
+          <textarea class="inp" id="reviewText" rows="3" placeholder="${tt('Fikringizni yozing')} (${tt('ixtiyoriy')})"></textarea>
+          <button class="btn btn-primary btn-block" id="reviewSubmitBtn" onclick="App.submitReview('${appId}')">${tt('Bahoni yuborish')}</button>
+        </div>
       </div>` : ''}
+      ${isReady && policyUrl ? `<div class="doc-note">${I.lock}<span>${tt(a.docs_purged ? "Hujjatlaringiz o'chirildi. Bizda faqat polis va uning ma'lumoti qoldi." : "Hujjatlaringiz 1–2 kunda o'chiriladi. Bizda faqat polis va uning ma'lumoti qoladi.")}</span></div>` : ''}
 
-      <button class="btn btn-ghost btn-block" style="margin-top:8px" onclick="App.go('/chat/${appId}')">
+      <button class="flow-alt" onclick="App.go('/chat/${appId}')">
         ${I.chat} ${tt("Operator bilan bog'lanish")}
       </button>`;
     this._reviewRating = 0;
@@ -1699,6 +1660,7 @@ const App = {
     document.querySelectorAll('#reviewStars .rv-star').forEach((el, i) => {
       el.classList.toggle('on', i < n);
     });
+    document.getElementById('reviewMore').hidden = false;
   },
   async submitReview(appId) {
     if (!this._reviewRating) return toast('Yulduzcha bilan baholang', 'err');
@@ -1775,10 +1737,10 @@ const App = {
   // ============================================================
   async viewNotifications() {
     document.body.className = '';
-    this.root.innerHTML = this.topbar('Bildirishnomalar') + `
+    this.root.innerHTML = this.topbar('Bildirishnomalar', '/dashboard', '') + `
       <div class="app-shell"><div class="wrap app-main app-view">
         <div id="notifList">${this.loadingBlock()}</div>
-      </div></div>${this.bottomNav('notifications')}`;
+      </div></div>${this.bottomNav('')}`;
     try {
       const r = await ClientAPI.notifications(this.user.phone);
       const list = Array.isArray(r) ? r : (r.items || r.notifications || []);
@@ -1840,22 +1802,22 @@ const App = {
           <div class="ps-item" onclick="App.go('/bonus')">
             <div class="psi-ic" style="background:var(--gold-l);color:#8A6A12">${I.earn}</div>
             <div class="psi-body"><h4>${tt('Bonus balansi')}</h4><p id="profBal">${tt("Do'stlarni taklif qiling")}</p></div>
-            ${I.arrowRight}
+            ${I.chev}
           </div>
           <div class="ps-item" onclick="App.editProfile()">
             <div class="psi-ic" style="background:var(--green-100);color:var(--green-700)">${I.edit}</div>
             <div class="psi-body"><h4>${tt("Ma'lumotlarni tahrirlash")}</h4><p>${tt('Ism va aloqa')}</p></div>
-            ${I.arrowRight}
+            ${I.chev}
           </div>
           ${this.canInstall() ? `<div class="ps-item" onclick="App.installApp()">
             <div class="psi-ic" style="background:var(--blue-l);color:var(--blue)">${I.download}</div>
             <div class="psi-body"><h4>${tt("Ilovani o'rnatish")}</h4><p>${tt('Telefon ekranidan bir bosishda ochiladi')}</p></div>
-            ${I.arrowRight}
+            ${I.chev}
           </div>` : ''}
           <div class="ps-item" onclick="App.openSupport()">
             <div class="psi-ic" style="background:#F3E8FF;color:#6B21A8">${I.help}</div>
             <div class="psi-body"><h4>${tt('Yordam')}</h4><p>${tt('Savol va aloqa')}</p></div>
-            ${I.arrowRight}
+            ${I.chev}
           </div>
         </div>
 

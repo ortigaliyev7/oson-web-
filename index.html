@@ -57,7 +57,17 @@
       if (!e) return;
       // Rasm/skript yuklanmaganda ham shu hodisa keladi — uni ajratamiz
       if (e.target && e.target !== window && e.target.tagName) {
-        return report({ kind: 'error', message: 'Yuklanmadi: ' + e.target.tagName, source: e.target.src || e.target.href || '' });
+        var t = e.target, src = t.src || t.href || '';
+        if (t.tagName === 'LINK') {
+          // Belgi yoki shrift yuklanmasa sahifa ishlayveradi; dizayn fayli esa bir marta qayta so'raladi
+          if (t.rel !== 'stylesheet') return;
+          if (!t.dataset.again) {
+            var l = document.createElement('link');
+            l.rel = 'stylesheet'; l.href = src + '&r=1'; l.dataset.again = '1';
+            return t.after(l);
+          }
+        }
+        return report({ kind: 'error', message: 'Yuklanmadi: ' + (src.split('/').pop().split('?')[0] || t.tagName), source: src });
       }
       report({
         kind: 'error',
@@ -118,8 +128,8 @@
        ikkitasini oldindan yuklaymiz — CSS o'qilishini kutmaydi. -->
   <link rel="preload" as="font" type="font/woff2" href="fonts/inter-latin.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="fonts/sora-latin.woff2" crossorigin>
-  <link rel="stylesheet" href="css/fonts.css?v=46">
-  <link rel="stylesheet" href="css/style.css?v=46">
+  <link rel="stylesheet" href="css/fonts.css?v=47">
+  <link rel="stylesheet" href="css/style.css?v=47">
   <link rel="manifest" href="manifest.json">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -151,14 +161,14 @@
        fayllarni parallel yuklaydi. Bajarilish tartibi saqlanadi, hammasi
        DOMContentLoaded'dan oldin tugaydi — shuning uchun App.init() xavfsiz. -->
   <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script defer src="js/config.js?v=46"></script>
-  <script defer src="js/i18n.js?v=46"></script>
-  <script defer src="js/api.js?v=46"></script>
-  <script defer src="js/ui.js?v=46"></script>
-  <script defer src="js/app.js?v=46"></script>
-  <script defer src="js/flow.js?v=46"></script>
-  <script defer src="js/assistant.js?v=46"></script>
-  <script defer src="js/garage.js?v=46"></script>
+  <script defer src="js/config.js?v=47"></script>
+  <script defer src="js/i18n.js?v=47"></script>
+  <script defer src="js/api.js?v=47"></script>
+  <script defer src="js/ui.js?v=47"></script>
+  <script defer src="js/app.js?v=47"></script>
+  <script defer src="js/flow.js?v=47"></script>
+  <script defer src="js/assistant.js?v=47"></script>
+  <script defer src="js/garage.js?v=47"></script>
   <script>
   document.addEventListener('DOMContentLoaded', function () {
     App.init();
