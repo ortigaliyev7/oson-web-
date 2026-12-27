@@ -22,12 +22,17 @@ function loadSocketIO() {
 // Kirill klaviaturada yozilgan o'xshash harflar lotinga o'giriladi.
 const POLICY_CYR = { 'А':'A','В':'B','Е':'E','К':'K','М':'M','Н':'H','О':'O','Р':'P','С':'C','Т':'T','Х':'X','І':'I','У':'Y','Л':'L','И':'I','Г':'G' };
 const policyLat = (v) => String(v || '').toUpperCase().replace(/[А-ЯІ]/g, c => POLICY_CYR[c] || c);
+// Seriya doim E bilan boshlanadi va 4 harf. Tanish seriyaning xato yozilgani to'g'rilanadi: EMAIL -> EMIL, EUII -> EUIL, AKFL -> EKFL
+// (serverda: services/policyCode.js)
+const SERIES_FIX = [[/^[EF]MA?[I1L]{1,2}$|^MIL$/, 'EMIL'], [/^[EF]U[I1L]{1,2}$|^UIL$/, 'EUIL'], [/^[EF]G[I1L]{1,2}$|^GIL$/, 'EGIL'], [/^[A-Z]?K[FE][L1I]$/, 'EKFL']];
+const fixSeries = (s) => (SERIES_FIX.find(([re]) => re.test(s)) || [])[1] || (/^E[A-Z]{3}$/.test(s) ? s : '');
 function parsePolicyInput(v) {
-  const m = policyLat(v).trim().match(/^([A-Z]{3,5})[\s.\-]*(?:№|NO?|#)?[\s.\-]*(\d{6,8})$/);
-  return m ? { seria: m[1], number: m[2] } : null;
+  const m = policyLat(v).trim().match(/^([A-Z][A-Z1]{2,4}?)[\s.\-]*(?:№|NO?|#)?[\s.\-]*(\d{6,8})$/), seria = m && fixSeries(m[1]);
+  return seria ? { seria, number: m[2] } : null;
 }
+// Davlat raqamida I harfi yo'q: u L (40I234AB, 401234AB -> 40L234AB)
 function parsePlateInput(v) {
-  const p = policyLat(v).replace(/[^A-Z0-9]/g, '');
+  const p = policyLat(v).replace(/[^A-Z0-9]/g, '').replace(/^(\d{2})1(?=\d{3}[A-Z]{2}$)/, '$1L').replace(/I/g, 'L');
   return /^(\d{2}[A-Z]\d{3}[A-Z]{2}|\d{5}[A-Z]{2,3})$/.test(p) ? p : null;
 }
 // Raqam shakli (serverda: services/regions.js): 40 A 123 BC — odamning mashinasi, 40 123 ABC — tashkilot mashinasi

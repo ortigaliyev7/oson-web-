@@ -1955,9 +1955,9 @@ const App = {
   //    Telegram ichki brauzeri) uni e'tiborsiz qoldirib, galereyani ochadi.
   //  • "Galereya" — xotiradan rasm tanlaydi (oddiy fayl input).
   // camId endi ishlatilmaydi (moslik uchun parametr qoldirildi).
-  uzCamButton(camId, onchangeExpr, galId) {
+  uzCamButton(camId, onchangeExpr, galId, kind) {
     return `<div class="uz-actions">
-        <button type="button" class="uz-act-btn cam" onclick="event.stopPropagation();App.openCamera(function(event){ ${onchangeExpr} })">${I.camera}<span>${tt("Kamera")}</span></button>
+        <button type="button" class="uz-act-btn cam" onclick="event.stopPropagation();App.openCamera(function(event){ ${onchangeExpr} }${kind === 'policy' ? ",'policy'" : ''})">${I.camera}<span>${tt("Kamera")}</span></button>
         <button type="button" class="uz-act-btn gal" onclick="event.stopPropagation();document.getElementById('${galId}').click()">${I.upload}<span>${tt("Galereya")}</span></button>
       </div>`;
   },
@@ -1965,7 +1965,7 @@ const App = {
   // Ilova ichidagi kamera (getUserMedia). Rasm olingach, mavjud onchange
   // handleriga sintetik hodisa ({target:{files:[file]}}) bilan uzatiladi —
   // shuning uchun siqish/OCR/preview mantiqi o'zgarishsiz ishlaydi.
-  openCamera(onCapture) {
+  openCamera(onCapture, kind) {
     const md = navigator.mediaDevices;
     if (!md || !md.getUserMedia) return this._legacyCapture(onCapture);
 
@@ -1983,7 +1983,7 @@ const App = {
         .cam-btn svg{width:24px;height:24px}
       </style>
       <div class="cam-overlay">
-        <div class="cam-hint">${tt("Hujjatni ramkaga to'liq joylang")}</div>
+        <div class="cam-hint">${tt(kind === 'policy' ? 'Faqat birinchi betini, yaqinroqdan oling' : "Hujjatni ramkaga to'liq joylang")}</div>
         <video class="cam-video" autoplay playsinline muted></video>
         <div class="cam-bar">
           <button class="cam-btn cam-cancel" type="button" aria-label="Bekor">${I.x}</button>
