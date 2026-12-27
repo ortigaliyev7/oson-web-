@@ -276,9 +276,10 @@ Object.assign(App, {
     const inp = document.getElementById(id);
     if (inp) { inp.value = v; inp.classList.add('ocr-filled'); }
   },
-  inputRow(id, label, value, ph, oninput, extra) {
+  // cls — qo'shimcha klass, masalan 'need': bo'sh, qo'lda yozilishi kerak bo'lgan maydon qizil miltillaydi
+  inputRow(id, label, value, ph, oninput, extra, cls) {
     return `<div class="field"><label for="${id}">${tt(label)}</label>
-      <input class="inp" id="${id}" placeholder="${ph}" autocomplete="off" autocapitalize="characters" ${extra || ''} value="${esc(value || '')}" oninput="${oninput}"></div>`;
+      <input class="inp${cls ? ' ' + cls : ''}" id="${id}" placeholder="${ph}" autocomplete="off" autocapitalize="characters" ${extra || ''} value="${esc(value || '')}" oninput="${oninput}"></div>`;
   },
 
   // ---------- 1-QADAM: ESKI POLIS ----------

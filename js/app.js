@@ -1560,7 +1560,7 @@ const App = {
         ${this.photoBox(`lic${i}`, 'Haydovchilik guvohnomasi', x.photo, `App.onLicensePhoto(${i},event)`, 'license')}
         <div id="lic${i}St" class="hint-row" role="status">${x.old && !x.photo ? `<span>${tt("Raqami eski polisdan olindi. Rasmini yuboring yoki berilgan sanasini yozing")}</span>` : ''}</div>
         ${this.inputRow(`lic${i}_no`, 'Guvohnoma raqami (5-band)', x.license, 'AF1234567', `App._lic.list[${i}].license=this.value`)}
-        ${this.inputRow(`lic${i}_date`, 'Berilgan sana (4a-band)', x.date, '15.03.2020', `this.value=App._lic.list[${i}].date=fmtBirth(this.value)`, 'inputmode="numeric" maxlength="10"')}
+        ${this.inputRow(`lic${i}_date`, 'Berilgan sana (4a-band)', x.date, '15.03.2020', `this.value=App._lic.list[${i}].date=fmtBirth(this.value);App.needMark(this)`, 'inputmode="numeric" maxlength="10"', dayOk(x.date) ? '' : 'need')}
       </div>`).join('')}
       <button class="btn btn-primary btn-block" onclick="App.sendLicenses(this)">${tt('Yuborish va davom etish')}</button>
     </section>`;
@@ -1578,14 +1578,20 @@ const App = {
       if (el) { el.classList.add('has'); el.querySelector('.shot-pic').innerHTML = `<img src="${url}" alt="">`; }
       x.license = x.date = ''; // boshqa hujjat bo'lishi mumkin
       ['no', 'date'].forEach(k => { const n = document.getElementById(`${box}_${k}`); if (n) n.value = ''; });
+      this.needMark(document.getElementById(box + '_date'));
       const r = await ClientAPI.ocr(url, 'driver_license', 'driver_license').catch(() => null), o = (r && r.fields) || {};
       if (this._lic !== p || x.photo !== url) return;
       if (!x.license) this.put(x, 'license', box + '_no', o.license || x.old);
       if (!x.date) this.put(x, 'date', box + '_date', o.license_date);
+      this.needMark(document.getElementById(box + '_date'));
       const full = x.license && x.date;
       status(full ? 'ok' : 'bad', full ? `${I.check}<span>${tt("O'qildi — quyidagi ma'lumotni tekshiring")}</span>`
         : `${I.warn}<span>${tt("To'liq o'qilmadi — bo'sh joyni hujjatga qarab yozing yoki qayta suratga oling")}</span>`);
     });
+  },
+  // Sana to'g'ri yozilmaguncha maydon qizil va miltillab turadi
+  needMark(el) {
+    if (el) el.classList.toggle('need', !dayOk(el.value));
   },
   async sendLicenses(btn) {
     const p = this._lic;

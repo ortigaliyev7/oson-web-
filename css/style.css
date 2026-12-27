@@ -837,6 +837,10 @@ body.no-scroll{overflow:hidden}
 .ocr-status.warn{background:#FEF3E2;color:#B45309}
 /* OCR to'ldirgan maydon — yashil belgilanadi */
 .inp.ocr-filled{border-color:var(--green-300);background:var(--green-50);animation:otpFill .3s ease}
+.inp.need{border-color:var(--danger);background:var(--danger-l);animation:needBlink 1.6s ease-in-out infinite}
+.field:has(.inp.need) label{color:var(--danger)}
+@keyframes needBlink{0%,100%{border-color:var(--danger);box-shadow:0 0 0 0 rgba(220,38,38,0)}50%{border-color:#F87171;box-shadow:0 0 0 5px rgba(220,38,38,.22)}}
+@media (prefers-reduced-motion: reduce){.inp.need{animation:none!important;box-shadow:0 0 0 3px rgba(220,38,38,.22)}}
 
 @media (max-width:380px){
   .tex-up .uz-img{max-height:100px}
