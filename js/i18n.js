@@ -326,8 +326,6 @@ const UZ_RU = {
   "Operator qo'shimcha hujjat so'radi — quyidagi tugma orqali bog'laning": 'Оператор запросил документ — свяжитесь по кнопке ниже',
   'Bonus balansi': 'Бонусный баланс',
   "Do'stlarni taklif qiling": 'Пригласите друзей',
-  'Ish vaqtimiz hozircha yakunlandi': 'Рабочее время пока закончилось',
-  'Hozir ish vaqtimiz tugagan.': 'Сейчас нерабочее время.',
   'Tushunarli': 'Понятно',
   'Polisni yangilash hozircha to\'xtatilgan. Yangi polis rasmiylashtirishingiz mumkin': 'Продление временно приостановлено. Можно оформить новый полис',
   'Eski polisni yangilash': 'Продлить старый полис',
