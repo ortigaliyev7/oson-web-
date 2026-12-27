@@ -176,7 +176,7 @@ Object.assign(App, {
     const btns = (list) => `<div class="ai-btns">${list.map(([lab, act, main]) => `<button class="btn ${main ? 'btn-primary' : 'btn-outline'}" onclick="${act}">${tt(lab)}</button>`).join('')}</div>`;
     const pick = (field, list, person) => btns(list.map(([lab, v]) => [lab, `App.aiPick('${field}','${v}','${person || ''}')`, true]));
     const shot = (id, title, url, handler, kind) => this.photoBox(id, title, url, handler, kind) + `<div id="${id}St" class="hint-row"></div>`;
-    const type = (field, text, kind, person) => ({ id: field + (person || ''), field, person, text, html: kind ? `<div class="ai-sample">${docSample(kind)}</div>` : '' });
+    const type = (field, text, kind, person, more) => ({ id: field + (person || ''), field, person, text, html: (kind ? `<div class="ai-sample">${docSample(kind)}</div>` : '') + (more || '') });
     if (!d || !d.app_type) return { id: 'start', text: tt('Nima qilamiz?'), html: btns([['Eski polisni yangilash', "App.aiPick('start','renew')", true], ['Yangi polis olish', "App.aiPick('start','new')", true]]) };
 
     const renew = this.isRenew();
@@ -192,8 +192,10 @@ Object.assign(App, {
     const closed = () => ({ id: 'closed', text: tt("Toshkent shahri va viloyati avtomobillariga hozircha xizmat ko'rsatmaymiz"), html: btns([['Boshqa mashina', 'App.aiRestart()', true]]) });
     if (renew) {
       const op = d.oldPolicy || {};
-      if (!d.oldPolicyData && !d.renewOf) return { id: 'p-old', text: tt("Eski polisni suratga oling. Hammasi ko'rinsin, yozuvi tiniq bo'lsin."), html: shot('oldShot', 'Eski polis rasmi', '', 'App.onOldPolicy(event)', 'policy') };
-      if (!parsePolicyInput(op.num)) return type('policy', tt("Polis raqamini yozib yuboring. U QR-kod tagida bo'ladi, masalan: EMIL 1234567"), 'policy');
+      if (!d.oldPolicyData && !d.renewOf) return { id: 'p-old', text: tt("Eski polisning birinchi betini yaqinroqdan suratga oling."), html: shot('oldShot', 'Eski polis rasmi', '', 'App.onOldPolicy(event)', 'policy') };
+      if (this.policyDoubt() && parsePolicyInput(op.num) && parsePlateInput(op.plate)) return { id: 'old-check', yes: () => { this.policyClear(); this.aiStep(); }, no: () => this.aiRetake(),
+        text: `${tt("Rasm xira chiqdi. Shu ma'lumot to'g'rimi?")} ${op.num}, ${fmtPlate(op.plate)}`, html: btns([["To'g'ri", 'App.aiYes(true)', true], ['Qayta suratga olaman', 'App.aiRetake()']]) };
+      if (!parsePolicyInput(op.num)) return type('policy', tt("Polis raqamini yozib yuboring. U QR-kod tagida bo'ladi, masalan: EMIL 1234567"), 'policy', undefined, btns([['Qayta suratga olaman', 'App.aiRetake()']]));
       if (!parsePlateInput(op.plate)) return type('plate', tt('Mashina raqamini yozing, masalan: 40A123BC'));
       if (this.regionClosed()) return closed();
       if (this.tooEarly()) return { id: 'early', text: `${tt('Polisingiz hali amal qiladi')}. ${tt('Tugash sanasi')}: ${fmtDay(op.end)}. ${tt('Tugashiga 30 kundan kam qolganda yangilaymiz.')}`,
@@ -316,12 +318,22 @@ Object.assign(App, {
     this._ai.asked = '';
     this.aiStep();
   },
+  // Eski polis rasmi xira: animatsiya bilan qaytadan so'raladi
+  aiRetake() {
+    const d = this.draft;
+    if (!d) return;
+    delete d.oldPolicyData; d.oldPolicy = {};
+    this._ai.asked = '';
+    this.saveDraft();
+    this.aiStep();
+  },
   // Rasm o'qib bo'lingach takePhoto shu yerga xabar beradi
   aiPhotoDone(box, ok, dataUrl) {
     if (!document.getElementById('aiMsgs')) return;
     this.aiSay('', { me: true, img: dataUrl });
     const plate = parsePlateInput(this.plate());
     if (box === 'oldShot' && ok === true) this.aiSay(`${tt("Rahmat, o'qidim")}: ${this.draft.oldPolicy.num}, ${fmtPlate(plate)}.`);
+    else if (box === 'oldShot') { if (!parsePolicyInput(this.draft.oldPolicy.num) || !plate) this.aiSay(tt('Rasm xira chiqdi.')); }
     else if (box.startsWith('tex') && plate) this.aiSay(`${tt("Rahmat, o'qidim")}: ${fmtPlate(plate)}.`);
     else if (ok && ok.bad) this.aiSay(tt(ok.bad) + '.');
     else if (box === 'att') this.aiSay(`${tt(ok)}.`);
@@ -369,12 +381,13 @@ Object.assign(App, {
         if (!this.isRenew()) return '';
         if (!x) return tt("Polis seriyasi va raqamini to'g'ri kiriting, masalan EMIL 1234567");
         d.oldPolicy = d.oldPolicy || {}; d.oldPolicy.num = `${x.seria} ${x.number}`; delete d.oldPolicy.end; delete d.renewOf;
+        this.policyClear('num');
         return '';
       }
       case 'plate': {
         const x = parsePlateInput(code);
         if (!x) return tt("Davlat raqamini to'g'ri kiriting, masalan 40A123BC");
-        if (this.isRenew()) { d.oldPolicy = d.oldPolicy || {}; d.oldPolicy.plate = x; delete d.renewOf; } else setTex('plate', x);
+        if (this.isRenew()) { d.oldPolicy = d.oldPolicy || {}; d.oldPolicy.plate = x; delete d.renewOf; this.policyClear('plate'); } else setTex('plate', x);
         this.applyPlate(x);
         return '';
       }
@@ -598,8 +611,29 @@ function docSample(kind) {
   }[kind];
   return body ? `<svg class="smp" viewBox="0 0 160 104" role="img" aria-label="${tt('Namuna')}" data-raw>${body}</svg>` : '';
 }
+// Eski polisni qanday suratga olish: uzoqdan butun varaq xira chiqadi, faqat birinchi beti yaqindan olinsa ikkala raqam tiniq bo'ladi.
+// Harakat CSS da (.pg-*), 7 soniyada qaytadan boshlanadi
+function policyGuide() {
+  const L = (x, y, w, o) => `<rect x="${x}" y="${y}" width="${w}" height="2.6" rx="1.3" fill="#0F6E56" opacity="${o || .2}"/>`;
+  const mark = (c, x, y, w, t) => `<g class="pg-m ${c}"><rect x="${x}" y="${y}" width="${w}" height="10" rx="2.5" fill="#FFF3C4" stroke="#E0A106" stroke-width="1.3"/><text x="${x + w / 2}" y="${y + 7.3}" text-anchor="middle" font-family="Inter,sans-serif" font-weight="700" font-size="6.2" fill="#0E1A16">${t}</text></g>`;
+  const tick = (c, x, y) => `<g class="pg-t ${c}"><circle cx="${x}" cy="${y}" r="4.6" fill="#1D9E75"/><path d="M${x - 2} ${y}l1.5 1.6 2.7-3" fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+  const corner = (x, y, a, b) => `M${x + 22 * a} ${y}H${x}V${y + 22 * b}`;
+  const qr = `<rect x="130" y="37" width="20" height="20" rx="1.5" fill="#0E1A16"/><path d="M132 39h5.500v5.500h-5.500zM142.500 39h5.500v5.500h-5.500zM132 49.500h5.500v5.500h-5.500zM140 47h3v3h-3zM144.500 51.500h3v3h-3z" fill="#fff"/>`;
+  const cell = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="#7BC6AF" stroke-width=".8"/>`;
+  const page1 = `<rect x="60" y="30" width="100" height="140" rx="2" fill="#fff" stroke="#BFE3D6"/>${L(66, 38, 34, .5)}${L(66, 43, 28, .4)}<circle cx="114" cy="46" r="7.500" fill="#E1F5EE" stroke="#7BC6AF"/>${qr}${mark('m1', 106, 60, 48, 'EMIL 1234567')}
+    ${L(76, 76, 68, .4)}${L(68, 82, 84)}${L(68, 88, 76)}${cell(66, 96, 88, 24)}${cell(66, 96, 40, 24)}${L(69, 100, 22)}${L(69, 111, 30)}${L(110, 100, 34)}${mark('m2', 109, 107, 42, '40A123BC')}${L(68, 127, 84)}${cell(66, 134, 88, 28)}${L(70, 140, 40)}${L(70, 147, 34)}${L(70, 154, 42)}`;
+  const page2 = `<rect x="160" y="30" width="100" height="140" rx="2" fill="#fff" stroke="#BFE3D6"/>${Array.from({ length: 17 }, (_, i) => L(168, 40 + i * 7, i % 4 === 3 ? 52 : 82)).join('')}`;
+  return `<div class="pol-guide"><svg viewBox="0 0 320 200" role="img" aria-label="${tt('Faqat birinchi betini, yaqinroqdan oling')}" data-raw>
+      <rect width="320" height="200" fill="#DDF1EA"/>
+      <g class="pg-z"><g class="pg-p">${page1}${page2}</g>${tick('t1', 157, 59)}${tick('t2', 154, 106)}</g>
+      <path class="pg-f" d="${corner(14, 12, 1, 1)}${corner(306, 12, -1, 1)}${corner(14, 188, 1, -1)}${corner(306, 188, -1, -1)}" fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+      <g class="pg-no"><circle cx="160" cy="100" r="22" fill="#D92D20"/><path d="M152 92l16 16M168 92l-16 16" stroke="#fff" stroke-width="5" stroke-linecap="round"/></g>
+      <rect class="pg-w" width="320" height="200" fill="#fff"/>
+    </svg>
+    <p><b>${tt('Faqat birinchi betini, yaqinroqdan oling')}</b><span>${tt("Ikki joy aniq ko'rinsa yetadi: QR-kod tagidagi polis raqami va mashina raqami")}</span></p></div>`;
+}
 const SAMPLE_TIPS = {
-  policy: "Polis raqami QR-kod tagida yozilgan. Qog'ozning hammasi rasmga tushsin.",
+  policy: "Polis raqami QR-kod tagida yozilgan. Faqat birinchi beti kerak, uni yaqinroqdan oling.",
   tex: 'Old tomonida mashina raqami yozilgan.',
   texback: 'Texpasport raqami: 3 ta harf va raqamlar.',
   passport: "Pasportning rasmli beti yoki ID kartaning rasm bor tomoni. Raqami: 2 ta harf va 7 ta raqam.",
