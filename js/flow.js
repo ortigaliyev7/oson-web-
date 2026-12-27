@@ -39,14 +39,6 @@ Object.assign(App, {
       try { sessionStorage.setItem('oson_intent', type); } catch (e) {}
       return this.go('/login');
     }
-    const ws = this.appSettings && this.appSettings.work_status;
-    if (ws && ws.open === false) {
-      const nx = ws.next_text ? ` Biz ${ws.next_text} yana xizmatingizda bo'lamiz.` : '';
-      showModal(`<h3 class="modal-title">${I.clock} ${tt('Ish vaqtimiz hozircha yakunlandi')}</h3>
-        <p style="color:var(--ink-2);line-height:1.55;margin-bottom:6px">${esc((ws.message || tt("Hozir ish vaqtimiz tugagan.")) + nx)}</p>
-        <div class="modal-actions"><button class="btn btn-primary btn-block" onclick="closeModal()">${tt('Tushunarli')}</button></div>`);
-      return;
-    }
     if (type === 'renew' && this.appSettings && this.appSettings.renewal_enabled === false) {
       return toast(tt("Polisni yangilash hozircha to'xtatilgan. Yangi polis rasmiylashtirishingiz mumkin"), 'err');
     }
