@@ -111,6 +111,7 @@ Object.assign(App, {
   aiAppText(a) {
     const name = a.tex_plate ? fmtPlate(a.tex_plate) : String(a.app_number || tt('Arizangiz')), exp = policyExpiry(a);
     const text = this.aiWaits(a) ? tt(this.aiWaits(a))
+      : a.status === 'rejected' && a.cancelled_by === 'client' ? tt("arizani o'zingiz bekor qilgansiz.")
       : a.status === 'rejected' ? tt('ariza rad etilgan. Sababi ariza ichida yozilgan.')
       : DONE_STATUSES.includes(a.status) ? `${tt('polis tayyor')}${exp ? `, ${till(fmtDay(exp))}` : ''}.`
       : tt("polisingiz yozilmoqda. Tayyor bo'lsa, o'zimiz xabar beramiz.");

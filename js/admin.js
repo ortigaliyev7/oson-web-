@@ -538,7 +538,7 @@ const Admin = {
     const st = a.status || 'new', es = a.ersp_status;
     const q = (g, t, c) => ({ g, t, c: c || (g === 'act' ? 'act' : g) });
     if (st === 'completed' || st === 'policy_ready') return q('done', 'Polis tayyor');
-    if (st === 'rejected' || st === 'cancelled') return q('done', 'Rad etilgan', 'off');
+    if (st === 'rejected' || st === 'cancelled') return q('done', a.client_deleted ? "Mijoz o'chirdi" : a.cancelled_by === 'client' ? 'Mijoz bekor qildi' : 'Rad etilgan', 'off');
     if (st === 'paid' || st === 'policy_preparing') return q('act', "To'landi — polis faylini yuklang");
     if (st === 'payment_pending') {
       const no = this.contractNo(a);
@@ -547,13 +547,14 @@ const Admin = {
     if (es === 'benefit_needed') return q('wait', 'Mijozdan imtiyoz guvohnomasi kutilmoqda');
     if (es === 'created_no_links') return q('act', "Shartnoma yozildi, to'lov havolasi olinmadi", 'bad');
     if (es === 'price_confirm') return q('wait', 'Mijoz yangi narxni tasdiqlashi kerak');
-    if (es === 'owner_needed') return q('wait', 'Mijozdan egasining pasporti kutilmoqda');
+    if (es === 'owner_needed') return q('wait', (a.owner_ask || {}).why === 'holder' ? "Mijozdan mashina egasi kimligi so'raldi" : 'Mijozdan egasining pasporti kutilmoqda');
     if (es === 'license_needed') return q('wait', 'Mijozdan haydovchilik guvohnomasi kutilmoqda');
     if (st === 'need_more_info') return q('wait', 'Mijozdan hujjat kutilmoqda');
     if (es === 'price_declined') return q('act', 'Mijoz yangi narxga rozi emas', 'bad');
     if (st === 'approved') return q('act', "To'lov havolasini yuboring");
     if (es === 'queued') return q('wait', 'Robot navbatida turibdi');
     if (es === 'running') return q('wait', 'Robot polisni yozmoqda');
+    if (es === 'error' && a.ersp_retry_at && a.ersp_wait === 'down') return q('wait', 'Portal yopiq, ochilishi bilan robot yozadi');
     if (es === 'error' && a.ersp_retry_at) return q('wait', `Portal javob bermadi, robot ${new Date(a.ersp_retry_at).toTimeString().slice(0, 5)} da qayta urinadi`);
     if (es === 'error') return q('act', `Robot to'xtadi: ${a.ersp_error || "noma'lum xato"}`, 'bad');
     if (!this.robotTerm(a)) return q('act', `${a.duration || 'Muddat noma\'lum'} — qo'lda yoziladi`);
