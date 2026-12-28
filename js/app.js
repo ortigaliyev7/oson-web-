@@ -1379,7 +1379,7 @@ const App = {
       ${this.sect("Nima bilan to'laysiz?")}
       <div class="ways">${links.map(l => { const name = PAY_NAMES[l.provider]; return `
         <a class="way" href="${esc(l.link)}" target="_blank" rel="noopener"${name ? ` aria-label="${name} ${tt("orqali to'lash")}"` : ''}>
-          <span>${name ? payLogo(l.provider) : `<b>${tt(l.provider === 'card' ? 'Bank kartasi' : "To'lov havolasi")}</b>`}</span>
+          <span>${name ? payLogo(l.provider) : `<b>${tt(l.provider === 'card' ? 'Bank kartasi' : "To'lov havolasi")}</b>`}${l.provider === 'paynet' ? `<small>${tt('2,2% gacha keshbek')}</small>` : ''}</span>
           <i>${tt("To'lash")}</i>${I.chev}
         </a>`; }).join('')}
       </div>
