@@ -194,8 +194,8 @@ Object.assign(App, {
     if (renew) {
       const op = d.oldPolicy || {};
       if (!d.oldPolicyData && !d.renewOf) return { id: 'p-old', text: tt("Eski polisning birinchi betini yaqinroqdan suratga oling."), html: shot('oldShot', 'Eski polis rasmi', '', 'App.onOldPolicy(event)', 'policy') };
-      if (this.policyDoubt() && parsePolicyInput(op.num) && parsePlateInput(op.plate)) return { id: 'old-check', yes: () => { this.policyClear(); this.aiStep(); }, no: () => this.aiRetake(),
-        text: `${tt("Rasm xira chiqdi. Shu ma'lumot to'g'rimi?")} ${op.num}, ${fmtPlate(op.plate)}`, html: btns([["To'g'ri", 'App.aiYes(true)', true], ['Qayta suratga olaman', 'App.aiRetake()']]) };
+      if (this.policyAsk()) return { id: 'old-check', yes: () => { this.policyClear(); this.aiStep(); }, no: () => this.aiRetake(),
+        text: `${tt("O'qidim. Shu ma'lumot to'g'rimi?")} ${op.num}, ${fmtPlate(op.plate)}`, html: btns([["To'g'ri", 'App.aiYes(true)', true], ['Qayta suratga olaman', 'App.aiRetake()']]) };
       if (!parsePolicyInput(op.num)) return type('policy', tt("Polis raqamini yozib yuboring. U QR-kod tagida bo'ladi, masalan: EMIL 1234567"), 'policy', undefined, btns([['Qayta suratga olaman', 'App.aiRetake()']]));
       if (!parsePlateInput(op.plate)) return type('plate', tt('Mashina raqamini yozing, masalan: 40A123BC'));
       if (this.regionClosed()) return closed();
@@ -333,7 +333,8 @@ Object.assign(App, {
     if (!document.getElementById('aiMsgs')) return;
     this.aiSay('', { me: true, img: dataUrl });
     const plate = parsePlateInput(this.plate());
-    if (box === 'oldShot' && ok === true) this.aiSay(`${tt("Rahmat, o'qidim")}: ${this.draft.oldPolicy.num}, ${fmtPlate(plate)}.`);
+    if (box === 'oldShot' && this.policyAsk()) { /* savolning o'zida raqamlar ko'rinadi */ }
+    else if (box === 'oldShot' && ok === true) this.aiSay(`${tt("Rahmat, o'qidim")}: ${this.draft.oldPolicy.num}, ${fmtPlate(plate)}.`);
     else if (box === 'oldShot') { if (!parsePolicyInput(this.draft.oldPolicy.num) || !plate) this.aiSay(tt('Rasm xira chiqdi.')); }
     else if (box.startsWith('tex') && plate) this.aiSay(`${tt("Rahmat, o'qidim")}: ${fmtPlate(plate)}.`);
     else if (ok && ok.bad) this.aiSay(tt(ok.bad) + '.');
