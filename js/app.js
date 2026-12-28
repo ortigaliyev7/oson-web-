@@ -185,8 +185,7 @@ const App = {
       socket.on('connect', () => socket.emit('join_client', this.user.phone, clientToken()));
 
       socket.on('status_updated', (d) => {
-        playNotifSound();
-        toast(`Ariza holati yangilandi: ${STATUS_LABEL[d.status] || d.status}`, 'success');
+        if (d.by !== 'client') { playNotifSound(); toast(`Ariza holati yangilandi: ${STATUS_LABEL[d.status] || d.status}`, 'success'); }
         if (location.hash === `#/status/${d.app_id}`) this.viewStatus(d.app_id);
         this.refreshNotifCount();
       });
@@ -1238,7 +1237,7 @@ const App = {
     const w = { price: 'Narxni tasdiqlang', owner: 'Egasining pasporti kerak', benefit: 'Hujjat rasmi kerak', license: 'Guvohnoma rasmi kerak', info: 'Hujjat kerak', pay: "To'lovingiz kutilmoqda" }[a.wait];
     if (w) return [w, 'late'];
     const s = a.status || 'new';
-    return s === 'rejected' ? ['Rad etildi', 'late'] : s === 'need_more_info' ? ['Hujjat kerak', 'late'] : s === 'payment_pending' ? ["To'lovingiz kutilmoqda", 'late']
+    return s === 'rejected' ? (a.cancelled_by === 'client' ? ['Bekor qilindi', ''] : ['Rad etildi', 'late']) : s === 'need_more_info' ? ['Hujjat kerak', 'late'] : s === 'payment_pending' ? ["To'lovingiz kutilmoqda", 'late']
       : s === 'policy_ready' || s === 'completed' ? ['Polis tayyor', 'ok'] : ['Polis yozilmoqda', 'wait'];
   },
   appListItem(a) {
@@ -1300,7 +1299,7 @@ const App = {
         ${waiting ? '' : `<div class="m-state">${esc(tt(this.appState(a)[0]))}</div>`}
         <div class="ch-stamp" aria-hidden="true">${isRejected ? I.x : I.check}</div>
       </div>
-      ${isRejected ? `<div class="ch-ask err"><b>${tt('Rad etildi')}</b>${esc(a.reject_reason||a.reason||tt('Iltimos, qaytadan ariza yuboring'))}</div>` : ''}
+      ${isRejected && a.cancelled_by !== 'client' ? `<div class="ch-ask err"><b>${tt('Rad etildi')}</b>${esc(a.reject_reason||a.reason||tt('Iltimos, qaytadan ariza yuboring'))}</div>` : ''}
       ${st === 'need_more_info' ? `<div class="ch-ask"><b>${tt('Hujjat kerak')}</b>${tt("Operator qo'shimcha hujjat so'radi — quyidagi tugma orqali bog'laning")}</div>` : ''}`;
 
     // Mijozga 4 ta tushunarli bosqich yetarli. Jonli oyna, tayyor polis va rad etilgan arizada bu qator ortiqcha
@@ -1308,6 +1307,7 @@ const App = {
     const cur = (st === 'paid' || st === 'policy_preparing') ? 3 : (st === 'payment_pending' || (a.payment_links || []).length) ? 2 : 1;
     const steps = isReady || isRejected || waiting ? '' : `<div class="stp"><div class="flow-dots">${STAGES.map((x, i) => `<i class="${i <= cur ? 'on' : ''}"></i>`).join('')}</div><span>${cur + 1}/4 · <b>${tt(STAGES[cur])}</b></span></div>`;
 
+    const can = a.can || {};
     const box = document.getElementById('statusBox');
     if (!box) return;
     box.dataset.key = this.statusKey(a);
@@ -1369,7 +1369,9 @@ const App = {
 
       <button class="flow-alt" onclick="App.go('/chat/${appId}')">
         ${I.chat} ${tt("Operator bilan bog'lanish")}
-      </button>`;
+      </button>
+      ${can.cancel ? `<button class="flow-alt danger" onclick="App.cancelAsk('${esc(appId)}',${!!(a.payment_links || []).length})">${tt('Arizani bekor qilish')}</button>` : ''}
+      ${can.remove ? `<button class="flow-alt danger" onclick="App.removeAsk('${esc(appId)}')">${tt("Arizani o'chirish")}</button>` : ''}`;
     this._reviewRating = 0;
     // To'lov tugmasi chiqishini mijoz sahifani yangilamasdan ko'rsin (socket uzilgan bo'lsa ham)
     clearTimeout(this._stT);
@@ -1392,18 +1394,19 @@ const App = {
       this.pollStatus(id, a && a.ersp_status === 'queued' ? left : left - 1); // navbatda kutish cheklanmaydi
     }, 15000);
   },
-  statusKey(a) { return [a.status, a.ersp_status, a.ersp_retry_at ? 1 : 0, a.queue_ahead || 0, (a.payment_links || []).length].join(); },
+  statusKey(a) { return [a.status, a.ersp_status, a.ersp_retry_at || 0, a.ersp_wait || '', a.queue_ahead || 0, (a.payment_links || []).length].join(); },
 
   // ---------- KUTISH OYNASI: polis yozilishi jonli ko'rinadi ----------
   // Qadamlar robotdan keladi (ersp_step), taxminiy foiz ko'rsatilmaydi
   liveCard(a) {
-    const es = a.ersp_status, run = es === 'running', retry = es === 'error' && a.ersp_retry_at;
+    const es = a.ersp_status, run = es === 'running', retry = es === 'error' && a.ersp_retry_at, again = a.can && a.can.retry != null ? a.can.retry : -1;
     const queued = retry || es === 'price_accepted' || es === 'owner_given' || es === 'benefit_given' || es === 'license_given' || es === 'queued' || !es;
     const step = run ? Math.max(1, +a.ersp_step || 1) : 0;
     const [title, sub] = run ? [tt('Polisingiz yozilmoqda'), tt("Odatda bir necha daqiqa oladi")]
-      : queued ? [tt('Navbatda turibsiz'), a.queue_ahead > 0 ? `${tt('Sizdan oldingi arizalar')}: ${+a.queue_ahead}` : tt(retry ? 'Sug\'urta tizimi band ekan, birozdan keyin yana urinamiz' : 'Hozir polisingizni yozishni boshlaymiz')]
+      : queued ? [tt('Navbatda turibsiz'), a.queue_ahead > 0 ? `${tt('Sizdan oldingi arizalar')}: ${+a.queue_ahead}` : retry ? this.retryText(a) : tt('Hozir polisingizni yozishni boshlaymiz')]
       : [tt("Ma'lumotlar tekshirilmoqda"), tt("Biror narsa kerak bo'lsa, o'zimiz yozamiz")];
     const ROWS = [[vehIcon(a.vehicle, a.sub), tt('Mashina')], [I.user, tt('Mashina egasi')], [I.users || I.user, tt('Haydovchilar')], [I.doc, tt('Shartnoma')]];
+    if (again >= 0) this.retryClock(again);
     clearInterval(this._tipT);
     const TIPS = [tt("Sahifani yopsangiz ham bo'ladi, ish to'xtamaydi"), tt("Yozib bo'lgach, shu yerda to'lov tugmalari chiqadi"),
       tt("To'lov to'g'ridan-to'g'ri sug'urta kompaniyasiga boradi"), tt('Tayyor polis shu sahifada PDF bo\'lib turadi')];
@@ -1423,10 +1426,62 @@ const App = {
           <div class="live-doc" id="liveDoc">
             ${ROWS.map(([ic, lab], i) => `<div class="live-row ${i + 1 < step ? 'ok' : i + 1 === step ? 'on' : ''}"><span class="live-ic">${ic}</span><span class="live-l"><b>${lab}</b><i></i></span><span class="live-ok">${I.check}</span></div>`).join('')}
           </div>
+          ${again >= 0 ? `<button class="live-again" id="retryBtn" data-id="${esc(a.id || a._id || '')}" onclick="App.retryNow(this)">${I.refresh}<span>${tt('Qayta urinish')}</span><b data-raw></b></button>` : ''}
         </div>
         <p class="live-tip" id="liveTip">${TIPS[0]}</p>
       </section>
       ${this.tasbeh()}`;
+  },
+  retryText(a) {
+    if (a.ersp_wait === 'down') return tt("Sug'urta tizimi hozir ochilmayapti. Ochilishi bilan o'zimiz yozamiz");
+    const t = new Date(a.ersp_retry_at);
+    return a.ersp_retry_at - Date.now() < 60000 ? tt("Sug'urta tizimi hali javob bermadi. Hozir yana urinamiz")
+      : `${tt("Sug'urta tizimi hali javob bermadi. O'zimiz yana urinamiz, soat")} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+  },
+  // Tugma har urinishdan 3 daqiqa o'tib ochiladi: qolgan vaqt tugmaning o'zida sanaladi
+  retryClock(sec) {
+    clearInterval(this._rtT);
+    const end = Date.now() + sec * 1000;
+    const tick = () => {
+      const b = document.getElementById('retryBtn'), left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      if (!b) return clearInterval(this._rtT);
+      b.disabled = left > 0;
+      b.querySelector('b').textContent = left ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : '';
+      if (!left) clearInterval(this._rtT);
+    };
+    setTimeout(tick, 0);
+    this._rtT = setInterval(tick, 1000);
+  },
+  async retryNow(btn) {
+    const id = btn.dataset.id;
+    setLoading(btn, true, tt('Tizim tekshirilmoqda'));
+    try {
+      const r = await ClientAPI.appAction(id, 'retry');
+      toast(tt(r.state === 'down' ? "Sug'urta tizimi hozir ochilmayapti. Ochilishi bilan o'zimiz yozamiz" : 'Tizim ochiq, polisingiz yozilmoqda'), r.state === 'down' ? '' : 'success');
+    } catch (e) { toast(tt(e.message), 'err'); }
+    if (location.hash === `#/status/${id}`) this.viewStatus(id);
+  },
+  cancelAsk(id, paying) {
+    showModal(`<h3 class="modal-title">${tt('Arizani bekor qilasizmi?')}</h3>
+      <p class="modal-p">${tt(paying ? "To'lab bo'lgan bo'lsangiz, bekor qilmang: polis 5–10 daqiqada shu yerda chiqadi" : 'Polis yozilmaydi. Keyin yangi ariza yuborsangiz bo\'ladi')}</p>
+      <div class="modal-actions"><button class="btn btn-danger btn-block" onclick="App.appAct(this,'${id}','cancel')">${tt('Ha, bekor qilish')}</button>
+        <button class="btn btn-ghost btn-block" onclick="closeModal()">${tt("Yo'q")}</button></div>`);
+  },
+  removeAsk(id) {
+    showModal(`<h3 class="modal-title">${tt("Arizani o'chirasizmi?")}</h3>
+      <p class="modal-p">${tt("Ariza, hujjat rasmlari va yozishma butunlay o'chadi")}</p>
+      <div class="modal-actions"><button class="btn btn-danger btn-block" onclick="App.appAct(this,'${id}','delete')">${tt("Ha, o'chirish")}</button>
+        <button class="btn btn-ghost btn-block" onclick="closeModal()">${tt("Yo'q")}</button></div>`);
+  },
+  async appAct(btn, id, act) {
+    setLoading(btn, true);
+    try {
+      await ClientAPI.appAction(id, act);
+      toast(tt(act === 'delete' ? "Ariza o'chirildi" : 'Ariza bekor qilindi'), 'success');
+      closeModal();
+      if (act === 'delete') return this.go('/apps');
+    } catch (e) { closeModal(); toast(tt(e.message), 'err'); }
+    if (location.hash === `#/status/${id}`) this.viewStatus(id);
   },
   liveStep(n) {
     document.querySelectorAll('#liveDoc .live-row').forEach((el, i) => {
@@ -1507,9 +1562,14 @@ const App = {
       notfound: "Eski polisdagi pasport bilan egasi topilmadi. Pasport almashgan bo'lsa, hozirgisini yuboring",
       other: 'Yuborilgan pasport mashina egasiniki emas. Texpasportda yozilgan odamning pasportini yuboring',
     };
+    const holder = (a.owner_ask || {}).why === 'holder';
     return `<section class="own-ask" id="ownAsk">
-      <h3>${tt('Mashina egasining pasporti kerak')}</h3>
-      <p>${tt(WHY[(a.owner_ask || {}).why] || WHY.missing)}</p>
+      ${holder ? `<h3>${tt('Mashina egasi kim?')}</h3>
+      <p>${tt('Eski polis boshqa odam nomiga yozilgan ekan. Mashina egasi eski polisda yozilgan odammi?')}</p>
+      <div id="ownWho" ${p.notHolder ? 'hidden' : ''}><button class="btn btn-primary btn-block" onclick="App.ownerSame(this,'${esc(id)}')">${tt('Ha, egasi shu odam')}</button>
+        <button class="btn btn-ghost btn-block" style="margin-top:8px" onclick="App._own.notHolder=true;ownWho.hidden=true;ownForm.hidden=false">${tt("Yo'q, boshqa odam")}</button></div>
+      <div id="ownForm" ${p.notHolder ? '' : 'hidden'}><p>${tt('Egasining pasporti yoki ID kartasini yuboring')}</p>` : `<h3>${tt('Mashina egasining pasporti kerak')}</h3>
+      <p>${tt(WHY[(a.owner_ask || {}).why] || WHY.missing)}</p><div>`}
       ${this.photoBox('ownA', 'Pasport yoki ID karta (rasmli tomoni)', p.photo, "App.onOwnerAskPhoto('front',event)", 'passport')}
       <div id="ownASt" class="hint-row"></div>
       <div id="ownBack" ${p.needBack ? '' : 'hidden'}>
@@ -1519,7 +1579,13 @@ const App = {
       ${this.inputRow('own_seria', 'Pasport seriyasi', p.seria, 'AA1234567', "App._own.seria=this.value")}
       ${this.inputRow('own_jshshir', 'JSHSHIR', p.jshshir, '14 raqam', "App._own.jshshir=this.value", 'inputmode="numeric" maxlength="14"')}
       <button class="btn btn-primary btn-block" onclick="App.sendOwnerPassport(this)">${tt('Yuborish va davom etish')}</button>
+      </div>
     </section>`;
+  },
+  async ownerSame(btn, id) {
+    setLoading(btn, true);
+    try { await ClientAPI.appAction(id, 'owner-same'); toast(tt('Rahmat! Polis yozilmoqda'), 'success'); } catch (e) { toast(tt(e.message), 'err'); }
+    if (location.hash === `#/status/${id}`) this.viewStatus(id);
   },
   onOwnerAskPhoto(side, e) {
     const f = e.target.files && e.target.files[0], p = this._own, back = side === 'back', box = back ? 'ownB' : 'ownA';

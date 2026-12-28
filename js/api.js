@@ -97,6 +97,8 @@ const ClientAPI = {
     if (p.photo) fd.append('photo_owner_passport', dataURLtoBlob(p.photo), 'egasi.jpg');
     return req(`/apps/${id}/owner-passport`, { method:'POST', body: fd, isForm: true, token: clientToken(), timeout: 60000 });
   },
+  // Mijozning o'z arizasi ustidagi amali: cancel, delete, retry, owner-same
+  appAction: (id, act) => req(`/apps/${id}/${act}`, { method:'POST', body:{}, token: clientToken(), timeout: 30000 }),
   driverLicense: (id, list) => {
     const fd = new FormData();
     fd.append('items', JSON.stringify(list.map(x => ({ n: x.n, license: x.license, date: x.date }))));
