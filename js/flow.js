@@ -178,7 +178,7 @@ Object.assign(App, {
     return '';
   },
   tryNext(step) {
-    if (this._reading > 0) return toast(tt("Rasm o'qilmoqda — bir soniya kuting"), 'err');
+    if (this._reading > 0) return toast(tt("Rasm o'qilyapti, bir soniya kuting"), 'err');
     const e = this.stepProblem(step);
     if (e) return toast(e, 'err');
     if (step === 'oldpolicy' && this.tooEarly()) return this.warnEarly();
@@ -199,8 +199,8 @@ Object.assign(App, {
     return `<div class="doc-note">${I.lock}<span>${tt("Hujjatlaringiz bizda saqlanmaydi.")} <a href="privacy-policy.html" target="_blank" rel="noopener">${tt('Batafsil')}</a></span></div>`;
   },
   nextBtn(step, label) {
-    return `<div class="flow-foot"><button class="btn btn-primary btn-block btn-lg" onclick="App.tryNext('${step}')">${label || tt('Davom etish')} ${I.arrowRight}</button></div>
-      <button class="flow-alt ai-help" onclick="App.openAI()">${I.sparkle} ${tt("AI operator to'ldirib bersin")}</button></div></div>`;
+    return `<div class="flow-foot"><button class="btn btn-primary btn-block btn-lg" onclick="App.tryNext('${step}')">${label || tt('Davom etish')}</button></div>
+      <button class="flow-alt ai-help" onclick="App.openAI()">${I.chat} ${tt("AI operator to'ldirib bersin")}</button></div></div>`;
   },
 
   // ---------- HUDUD (davlat raqamidan) ----------
@@ -250,7 +250,7 @@ Object.assign(App, {
     compressImage(f, max, 0.84, async (dataUrl) => {
       const done = () => { this._reading = Math.max(0, this._reading - 1); };
       if (this.draft !== draft) return done(); // shu orada yangi ariza boshlangan
-      if (!dataUrl) { done(); return status('bad', `${I.warn}<span>${tt("Rasmni ochib bo'lmadi — boshqasini tanlang")}</span>`); }
+      if (!dataUrl) { done(); return status('bad', `${I.warn}<span>${tt("Rasm ochilmadi. Boshqasini tanlang")}</span>`); }
       save(dataUrl);
       this.saveDraft();
       const el = document.getElementById(box);
@@ -266,8 +266,8 @@ Object.assign(App, {
       if (ok && ok.bad) return status('bad', `${I.warn}<span>${tt(ok.bad)}</span>`);
       if (typeof ok === 'string') return status('ok', `${I.check}<span>${tt(ok)}</span>`);
       status(ok ? 'ok' : 'bad', ok
-        ? `${I.check}<span>${tt("O'qildi — quyidagi ma'lumotni tekshiring")}</span>`
-        : `${I.warn}<span>${tt("To'liq o'qilmadi — bo'sh joyni hujjatga qarab yozing yoki qayta suratga oling")}</span>`);
+        ? `${I.check}<span>${tt("O'qildi. Pastdagi ma'lumotni tekshirib oling")}</span>`
+        : `${I.warn}<span>${tt("Hammasi o'qilmadi. Bo'sh joyni hujjatga qarab yozing yoki qayta suratga oling")}</span>`);
     });
   },
   // Qoralama va maydonga birga yozadi
@@ -412,9 +412,9 @@ Object.assign(App, {
   },
   warnEarly() {
     showModal(`<h3 class="modal-title">${tt('Polisingiz hali amal qiladi')}</h3>
-      <p class="modal-p">${tt('Tugash sanasi')}: <b>${fmtDay(this.draft.oldPolicy.end)}</b>. ${tt("Tugashiga 30 kundan kam qolganda yangilang — hozir olsangiz, ikki polis ustma-ust tushadi.")}</p>
+      <p class="modal-p">${tt('Tugash sanasi')}: <b>${fmtDay(this.draft.oldPolicy.end)}</b>. ${tt("Hozir olsangiz, ikki polis ustma-ust tushadi. Tugashiga 30 kundan kam qolganda yangilang.")}</p>
       <div class="modal-actions"><button class="btn btn-primary btn-block" onclick="closeModal();App.clearDraft();App.go('/dashboard')">${tt('Tushunarli')}</button></div>
-      ${this.draft.renewOf ? '' : `<button class="flow-alt" onclick="closeModal()">${tt("Sana noto'g'ri o'qilgan — rasmni almashtiraman")}</button>`}`);
+      ${this.draft.renewOf ? '' : `<button class="flow-alt" onclick="closeModal()">${tt("Sana noto'g'ri o'qilgan, rasmni almashtiraman")}</button>`}`);
   },
 
   // ---------- 1-QADAM: TEXPASPORT ----------
@@ -464,7 +464,7 @@ Object.assign(App, {
         this.applyPlate(t.plate);
         const plate = parsePlateInput(t.plate), full = plate && texOk(t.seria, plate);
         if (full && back) { const a = document.getElementById('texASt'); if (a) a.innerHTML = ''; }
-        if (!full && plate && !back && !d.texBackPhotoData) return "Mashina raqami o'qildi — endi orqa tomonini oling";
+        if (!full && plate && !back && !d.texBackPhotoData) return "Mashina raqami o'qildi. Endi orqa tomonini oling";
         return !!full;
       },
     });
@@ -515,7 +515,7 @@ Object.assign(App, {
     this.saveDraft();
     if (document.getElementById('aiMsgs')) return; // AI operator o'zi davom ettiradi
     this.flowTex();
-    toast(tt("To'ldirildi — tekshirib, davom eting"), 'success');
+    toast(tt("To'ldirildi. Tekshirib, davom eting"), 'success');
   },
 
   // ---------- 2-QADAM: MUDDAT VA NARX ----------
@@ -578,7 +578,7 @@ Object.assign(App, {
   attorneyBox() {
     const d = this.draft;
     if (!d.attOk && !d.attPhoto && !d._attOpen) return `<button class="switch-row att-open" onclick="App.draft._attOpen=true;App.redrawDrivers()">
-      <span>${tt('Ishonchnoma bormi?')}<i>${tt("Haydovchilarni undan o'zimiz yozamiz")}</i></span>${I.arrowRight}</button>`;
+      <span>${tt('Ishonchnoma bormi?')}<i>${tt("Haydovchilarni undan o'zimiz yozamiz")}</i></span>${I.chev}</button>`;
     return `<div class="person"><div class="person-h"><b>${tt('Ishonchnoma')}</b></div>
       ${this.photoBox('att', "Ishonchnomaning to'liq rasmi", d.attPhoto, 'App.onAttorney(event)', 'attorney')}
       <div id="attSt" class="hint-row"></div></div>`;
@@ -664,7 +664,7 @@ Object.assign(App, {
         if (!full && f.license && !p.seria) return { bad: 'Bu haydovchilik guvohnomasi. Pasport yoki ID kartani suratga oling' };
         // Egasining JSHSHIRi ID kartada orqa tomonda — faqat kerak bo'lsa so'raymiz
         if (own && !full && !back) { p._needBack = true; const b = document.getElementById(`p${key}Back`); if (b) b.hidden = false; }
-        if (own && !full && !back && p.seria) return "Pasport seriyasi o'qildi — ID karta bo'lsa, orqa tomonini ham oling";
+        if (own && !full && !back && p.seria) return "Pasport seriyasi o'qildi. ID karta bo'lsa, orqa tomonini ham oling";
         if (full && back) { const a = document.getElementById(`p${key}ASt`); if (a) a.innerHTML = ''; }
         return full;
       },

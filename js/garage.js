@@ -159,7 +159,7 @@ Object.assign(App, {
       ${this.sect("Sug'urta polisi")}
       <div class="card-form car-pol">
         ${p ? `<div class="car-line ${dayTone(p.days)}"><span>${till(humanDay(p.end))}</span><b>${dayText(p.days)}</b></div>` : `<p>${tt('Polis muddati hali kiritilmagan.')}</p>`}
-        ${c.open ? `<button class="btn btn-ghost btn-block" onclick="App.go('/status/${esc(c.open.id)}')">${tt('Arizani ochish')} ${I.arrowRight}</button>`
+        ${c.open ? `<button class="btn btn-ghost btn-block" onclick="App.go('/status/${esc(c.open.id)}')">${tt('Arizani ochish')}</button>`
           : c.renew && !c.closed ? `<button class="btn btn-primary btn-block" onclick="App.renewSheet('${plate}')">${I.refresh} ${tt('Polisni yangilash')}</button>`
           : buy ? `<button class="btn btn-primary btn-block" onclick="${p ? "App.begin('renew')" : "App.go('/dashboard')"}">${tt("Sug'urta olish")}</button>` : ''}
         ${p && p.ours && p.id ? `<button class="btn btn-ghost btn-block" onclick="App.go('/status/${esc(p.id)}')">${I.pdf} ${tt('Polisni ochish')}</button>` : ''}

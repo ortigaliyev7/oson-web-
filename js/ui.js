@@ -490,6 +490,5 @@ function payLogo(k) {
 }
 // "Nima bilan to'lanadi": ariza yuborishdan oldin ko'rinadigan qator
 function payBrands() {
-  return `<div class="pay-brands"><div>${Object.keys(PAY_NAMES).map(payLogo).join('')}</div>
-    <small>${tt('Paynet ilovasida 2,2% gacha keshbek')}</small></div>`;
+  return `<div class="pay-brands"><div>${Object.keys(PAY_NAMES).map(payLogo).join('')}</div></div>`;
 }
