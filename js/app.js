@@ -162,7 +162,7 @@ const App = {
     const tg = this.tg();
     if (!tg || !tg.requestContact) return;
     tg.requestContact(async (ok) => {
-      if (!ok) { toast("Raqam ulanmadi — ulashishga ruxsat bering", 'err'); return; }
+      if (!ok) { toast(tt("Raqam ulanmadi. Telegram so'raganda ruxsat bering"), 'err'); return; }
       const box = document.getElementById('authBox');
       if (box) box.innerHTML = `<div class="load-block"><div class="spinner"></div></div><p class="sub" style="text-align:center">${tt('Raqamingiz ulanmoqda...')}</p>`;
       // Bot raqamni qabul qilgach, Mini App'ga avtomatik kiramiz (kod kiritish shart emas)
@@ -170,10 +170,10 @@ const App = {
         await new Promise(r => setTimeout(r, 1500));
         try {
           const r = await ClientAPI.telegramWebApp(tg.initData);
-          if (r && r.ok && r.token) return this.finishLogin(r, { toast: 'Raqam ulandi. Xush kelibsiz!' });
+          if (r && r.ok && r.token) return this.finishLogin(r, { toast: tt('Raqam ulandi') });
         } catch (e) { /* keyingi urinishda */ }
       }
-      toast("Ulanish kechikdi — qaytadan urinib ko'ring", 'err');
+      toast(tt("Ulanish kechikdi. Yana bir marta bosing"), 'err');
       this.viewLogin();
     });
   },
@@ -234,7 +234,7 @@ const App = {
       });
       socket.on('policy_uploaded', (d) => {
         playNotifSound();
-        toast('Polisingiz tayyor!', 'success');
+        toast(tt('Polisingiz tayyor'), 'success');
         if (location.hash === `#/status/${d.app_id}`) this.viewStatus(d.app_id);
         this.refreshNotifCount();
       });
@@ -323,9 +323,9 @@ const App = {
   showPwaBanner(kind) {
     if (document.getElementById('pwaBanner')) return;
     const txt = kind === 'ios'
-      ? `<b>Ilovani o'rnating</b><span>"Ulashish" (↑) → "Bosh ekranga qo'shish"</span>`
-      : `<b>Ilovani o'rnating</b><span>Tez kirish uchun bosh ekranga qo'shing</span>`;
-    const btn = kind === 'ios' ? '' : `<button class="pwa-install" onclick="App.installPwa()">O'rnatish</button>`;
+      ? `<b>${tt("Telefoningizga o'rnating")}</b><span>${tt("«Ulashish» tugmasi, keyin «Bosh ekranga qo'shish»")}</span>`
+      : `<b>${tt("Telefoningizga o'rnating")}</b><span>${tt("Keyingi safar ekrandagi belgidan ochasiz")}</span>`;
+    const btn = kind === 'ios' ? '' : `<button class="pwa-install" onclick="App.installPwa()">${tt("O'rnatish")}</button>`;
     const el = document.createElement('div');
     el.id = 'pwaBanner';
     el.className = 'pwa-banner';
@@ -496,28 +496,13 @@ const App = {
     let amount = rate.mode === 'fixed' ? Math.round((+rate.value||0) * part) : Math.round(price * (+rate.value||0) / 100);
     const out = document.getElementById('bcResult');
     if (!out) return;
-    const themeClass = via === 'direct' ? 'ac-gold' : 'ac-green';
-    const badge = via === 'direct' ? `<span class="ic-i">${I.gift}</span> TAXMINIY BONUS` : `<span class="ic-i">${I.earn}</span> TAXMINIY BONUS`;
-    const lab = via === 'direct' ? "Bu turdagi sug'urta uchun taxminan" : "Har bir do'st uchun taxminan";
-    const sub = via === 'direct'
-      ? "To'g'ridan-to'g'ri sug'urta qilib bersangiz"
-      : `1 yillik ${lim} polisdan${rate.mode==='percent' ? ` (${rate.value}%)` : ''}`;
-    out.innerHTML = `
-      <div class="bonus-amount-card ${themeClass}">
-        <div class="dbc-badge">${badge}</div>
-        <div class="dbc-top">
-          <div class="dbc-ic">${I.trophy}</div>
-          <div class="dbc-txt">
-            <span class="dbc-lab">${lab}</span>
-            <b class="dbc-amt">${fmtSom(amount)}</b>
-            <span class="dbc-sub">${sub}</span>
-          </div>
-        </div>
-      </div>`;
+    const lab = tt(via === 'direct' ? "O'zingiz rasmiylashtirib bersangiz, taxminan" : "Har bir do'stingiz uchun taxminan");
+    const sub = `${tt(lim === 'cheklovsiz' ? '1 yillik cheklovsiz polisdan' : '1 yillik cheklovli polisdan')}${rate.mode === 'percent' ? ` (${rate.value}%)` : ''}`;
+    out.innerHTML = `<span>${lab}</span><b>${fmtSom(amount)}</b><span>${sub}</span>`;
   },
   async shareRef() {
     const link = this.refShareLink();
-    const text = `Oson Sug'urtam orqali avto sug'urtangizni onlayn rasmiylashtiring! ${link}`;
+    const text = `${tt("Avto sug'urtani uydan chiqmasdan shu yerdan olsa bo'ladi:")} ${link}`;
     try {
       if (navigator.share) { await navigator.share({ title:"Oson Sug'urtam", text, url: link }); return; }
     } catch (e) { return; }
@@ -624,71 +609,67 @@ const App = {
       const contact = cfg.payout_contact || this.appSettings.contact_admin_tg_url || '';
       const txHtml = (ub.transactions||[]).length ? ub.transactions.map(t => `
         <div class="bx-tx">
-          <div><b>${t.type==='earned'?'Bonus qo\'shildi':t.type==='paid'?'To\'lab berildi':t.type==='discount'?'Chegirma':'—'}</b>
+          <div><b>${tt(t.type==='earned'?"Bonus qo'shildi":t.type==='paid'?"To'lab berildi":t.type==='discount'?'Chegirma':'Boshqa')}</b>
             <span>${fmtDate(t.createdAt)}</span>
             ${t.note ? `<span class="bx-tx-note">${esc(plainText(t.note))}</span>` : ''}
             ${t.receipt ? `<a class="bx-tx-note" href="${UPLOADS}/${esc(t.receipt)}" target="_blank" rel="noopener">${tt("Chekni ko'rish")}</a>` : ''}</div>
           <div class="bx-amt ${t.amount<0?'neg':''}">${t.amount>0?'+':''}${fmtSom(Math.abs(t.amount))}</div>
-        </div>`).join('') : `<p class="muted-text" style="text-align:center;padding:16px">Hozircha tranzaksiya yo'q</p>`;
+        </div>`).join('') : `<p class="muted-text" style="text-align:center;padding:16px">${tt('Hali bonus yozilmagan')}</p>`;
 
       const tier = ub.tier || {};
       const rankTxt = ub.rank
-        ? `Reytingda: <b>#${ub.rank}</b> / ${ub.rank_total} · Oborot: <b>${fmtSom(ub.turnover||0)}</b>`
-        : `Oborotingiz: <b>${fmtSom(ub.turnover||0)}</b>`;
+        ? `${tt("Reytingdagi o'rningiz")}: <b>${ub.rank}</b> / ${ub.rank_total} · ${tt('Oborot')}: <b>${fmtSom(ub.turnover||0)}</b>`
+        : `${tt('Oborot')}: <b>${fmtSom(ub.turnover||0)}</b>`;
       const nextTxt = tier.next
-        ? `Keyingi daraja — ${tierGem(tier.next.id, 15)} ${esc(tier.next.label)}: yana <b>${fmtSom(tier.next.remaining)}</b> viloyat oboroti kerak`
-        : ((ub.turnover || 0) > 0 ? `<span class="ic-i">${I.sparkle}</span> Eng yuqori darajadasiz!` : "Do'st taklif qilib, viloyat oboroti bilan daraja oshiring");
+        ? `${tt('Keyingi darajagacha qolgan oborot')}: <b>${fmtSom(tier.next.remaining)}</b>`
+        : (ub.turnover || 0) > 0 ? tt('Eng yuqori darajadasiz') : '';
       // Keyingi darajagacha bosib o'tilgan yo'l (oltin ip uchun, 0-100%)
       const tierPct = (tier.next && (+tier.next.min || 0) > (+tier.min || 0))
         ? Math.max(0, Math.min(100, ((ub.turnover || 0) - (+tier.min || 0)) / ((+tier.next.min || 0) - (+tier.min || 0)) * 100))
         : ((ub.turnover || 0) > 0 ? 100 : 0);
 
       const body = `
-        <div class="bxn-card" data-tier="${esc(tier.id||'yangi')}">
+        <div class="bxn-card">
           <div>
-            <div class="bxn-lab">Sizning bonusingiz</div>
+            <div class="bxn-lab">${tt('Bonusingiz')}</div>
             <div class="bxn-bal">${fmtSom(ub.balance)}</div>
           </div>
           <div class="bxn-foot">
             <div>
-              <div class="bxn-tier">${tierGem(tier.id, 19, true)} ${esc(tier.label||'Yangi')}</div>
+              <div class="bxn-tier">${tierGem(tier.id, 19, true)} ${esc(tierLab(tier.label || 'Yangi'))}</div>
               <div class="bxn-turn">${rankTxt}</div>
             </div>
-            <div class="bxn-earned"><span>Jami ishlangan</span><b>${fmtSom(ub.total_earned)}</b></div>
+            <div class="bxn-earned"><span>${tt('Shu paytgacha')}</span><b>${fmtSom(ub.total_earned)}</b></div>
           </div>
         </div>
 
         ${cfg.payout_card ? this.payoutCard(cfg, ub) : ub.balance > 0 ? (ub.payout_locked
-          ? `<div class="bxn-wait">${I.clock} Yana ${ub.payout_available_in_days} kundan keyin so'rashingiz mumkin</div>`
-          : (contact ? `<a href="${esc(contact)}" target="_blank" class="btn btn-primary" style="width:100%;margin-bottom:14px">${I.send} Bonusni olish uchun murojaat</a>` : '')
+          ? `<div class="bxn-wait">${tt('Bonusni olishgacha qolgan kun')}: ${ub.payout_available_in_days}</div>`
+          : (contact ? `<a href="${esc(contact)}" target="_blank" class="btn btn-primary" style="width:100%;margin-bottom:14px">${tt('Bonusni olish uchun yozing')}</a>` : '')
         ) : ''}
 
         ${cfg.enabled ? `
         <div class="bx-card bx-earn">
-          <h3>${I.trophy} Do'stingizga sug'urta qiling — pul ishlang!</h3>
-          <div class="bx-steps">
-            <div class="bx-step"><span class="bx-num">1</span><span>Pastdagi havolani do'stingizga yuboring</span></div>
-            <div class="bx-step"><span class="bx-num">2</span><span>Do'stingiz shu havola orqali ariza to'ldiradi</span></div>
-            <div class="bx-step bx-step-key"><span class="bx-num">3</span><span><b>To'lov qilib, ariza yakunlangach</b> — bonus tushadi</span></div>
-          </div>
+          <h3>${tt("Do'st taklif qilish")}</h3>
+          <p>${tt("Pastdagi havolani do'stingizga yuboring. U shu havoladan kirib polis olsa, to'lovi o'tgach bonus sizga yoziladi.")}</p>
           ${cfg.payout_card ? '' : ub.payout_locked ? `<div class="bx-contact-note bx-locked">
             <div class="bcn-ic">${I.clock}</div>
-            <div class="bcn-txt"><b>Bonusni yechib olish</b><span>Yana ${ub.payout_available_in_days} kundan keyin murojaat qilishingiz mumkin</span></div>
+            <div class="bcn-txt"><b>${tt('Bonusni olish')}</b><span>${tt('Qolgan kun')}: ${ub.payout_available_in_days}</span></div>
           </div>` : (contact ? `<a href="${esc(contact)}" target="_blank" class="bx-contact-note">
             <div class="bcn-ic">${I.send}</div>
-            <div class="bcn-txt"><b>Bonusni yechib olish uchun</b><span>Murojaat qiling</span></div>
+            <div class="bcn-txt"><b>${tt('Bonusni olish')}</b><span>${tt('Operatorga yozing')}</span></div>
             <div class="bcn-arrow">${I.arrowRight}</div>
           </a>` : '')}
-          <div class="bx-link"><input class="inp" id="refLink" readonly value="${esc(link)}"><button class="btn btn-primary btn-sm" onclick="App.shareRef()">${I.send} Ulashish</button></div>
+          <div class="bx-link"><input class="inp" id="refLink" readonly value="${esc(link)}"><button class="btn btn-primary btn-sm" onclick="App.shareRef()">${tt('Yuborish')}</button></div>
           <details class="fold"><summary>${tt('Qancha bonus olaman?')}</summary><div class="bx-calc">
             ${cfg.direct_enabled ? `
             <div class="cc-toggle bx-via-toggle">
-              <button class="cc-opt on" id="bcViaLink" onclick="App.setBcVia('link')">Taklif havolasi</button>
-              <button class="cc-opt" id="bcViaDirect" onclick="App.setBcVia('direct')">To'g'ridan-to'g'ri</button>
+              <button class="cc-opt on" id="bcViaLink" onclick="App.setBcVia('link')">${tt('Havola orqali')}</button>
+              <button class="cc-opt" id="bcViaDirect" onclick="App.setBcVia('direct')">${tt('Havolasiz')}</button>
             </div>` : ''}
             <div class="bx-calc-row">
               <select class="inp" id="bcVeh" onchange="App.refCalc()">${VEHICLES.map(v => `<option value="${v.id}">${tt(v.short)}</option>`).join('')}</select>
-              <select class="inp" id="bcLim" onchange="App.refCalc()"><option value="cheklovli">Cheklovli</option><option value="cheklovsiz">Cheklovsiz</option></select>
+              <select class="inp" id="bcLim" onchange="App.refCalc()"><option value="cheklovli">${tt('Aniq haydovchilar')}</option><option value="cheklovsiz">${tt('Istalgan odam')}</option></select>
             </div>
             <div class="bx-calc-result" id="bcResult"></div>
           </div></details>
@@ -696,33 +677,25 @@ const App = {
 
         ${Array.isArray(cfg.tiers) && cfg.tiers.length ? `
         <div class="bxn-progress">
-          <div class="bxn-strip">
-            ${cfg.tiers.map(t => `<span class="bxn-sw" data-tier="${esc(t.id||'')}"${tier.id===t.id?' data-on="1"':''} title="${esc(t.label||'')}"><i>${tierGem(t.id, 18, true)}</i></span>`).join('')}
-          </div>
           <div class="bxn-next-row">
-            <span>${esc(tier.label||'Yangi')}</span>
-            <b>${tier.next ? esc(tier.next.label) : 'Eng yuqori daraja'}</b>
+            <span>${esc(tierLab(tier.label || 'Yangi'))}</span>
+            <b>${tier.next ? esc(tierLab(tier.next.label)) : ''}</b>
           </div>
           <div class="bxn-thread"><i style="width:${tierPct.toFixed(1)}%"></i></div>
-          <p class="bxn-note">${nextTxt}</p>
+          ${nextTxt ? `<p class="bxn-note">${nextTxt}</p>` : ''}
           <details class="fold"><summary>${tt('Darajalar va mukofotlar')}</summary>
-          <p>Darajangiz siz keltirgan <b>viloyat</b> oboroti bo'yicha ko'tariladi (Toshkent hisobga olinmaydi). Har bir darajaga birinchi marta yetganingizda mukofot bonusi qo'shiladi.</p>
+          <p>${tt("Oborot siz olib kelgan mijozlar polisining umumiy summasi, Toshkent bunga kirmaydi. Har bir darajaga birinchi marta chiqqaningizda qo'shimcha bonus yoziladi.")}</p>
           ${cfg.tiers.map(t => {
             const active = (tier.id === t.id);
             const reached = (ub.turnover || 0) >= (+t.min || 0);
-            return `<div style="display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:12px;margin-bottom:8px;border:1px solid ${active?'var(--green-500)':'var(--line)'};background:${active?'var(--green-50)':'var(--card)'}">
-              <div style="line-height:0">${tierGem(t.id, 28)}</div>
-              <div style="flex:1;min-width:0">
-                <b style="display:block;font-size:14.5px;color:var(--ink)">${esc(t.label||'')}${active?' · <span style="color:var(--green-700)">Sizning darajangiz</span>':(reached?` <span class="ic-i" style="color:var(--green-600)">${I.check}</span>`:'')}</b>
-                <span style="font-size:12.5px;color:var(--ink-2)">${(+t.min||0)>0?`${fmtSom(t.min)} oborotdan`:'Boshlang‘ich daraja'}</span>
-              </div>
-              <div style="font-weight:800;color:var(--green-700);white-space:nowrap;font-size:14px">${(+t.bonus||0)>0?`+${fmtSom(t.bonus)}`:'—'}</div>
-            </div>`;
+            return `<div class="bxn-lv${active ? ' on' : ''}">${tierGem(t.id, 24)}
+              <div><b>${esc(tierLab(t.label || ''))}</b><span>${active ? tt('Hozirgi darajangiz') : (+t.min || 0) > 0 ? `${tt('Oborot')} ${fmtSom(t.min)}` : tt('Boshlanishi')}${reached && !active ? ` · ${tt("o'tilgan")}` : ''}</span></div>
+              ${(+t.bonus || 0) > 0 ? `<i>+${fmtSom(t.bonus)}</i>` : ''}</div>`;
           }).join('')}</details>
         </div>` : ''}
 
         <div class="bx-card">
-          <h3 class="bx-h">Tarix</h3>
+          <h3 class="bx-h">${tt('Tarix')}</h3>
           ${txHtml}
         </div>`;
       this.root.querySelector('.app-view').innerHTML = body;
@@ -780,7 +753,7 @@ const App = {
   // ============================================================
   viewLanding() {
     document.body.className = '';
-    const steps = [[I.camera, 'Hujjatni rasmga oling'], [I.card, "Click, Payme yoki Paynet orqali to'lang"], [I.pdf, 'Polisni telefonda oling']];
+    const steps = ["Eski polisni suratga olasiz. Polis birinchi marta olinsa, texpasport va pasport kerak.", "Polis yozilgach, Click, Payme yoki Paynet orqali to'laysiz.", "To'lovdan keyin polis odatda 5–10 daqiqada telefoningizga keladi."];
     const price = (v, c) => fmtSom(getPrice(v, "Farg'ona", `1 yil ${c}`)).replace(/\D+$/, '');
     this.root.innerHTML = `
     <nav class="nav"><div class="wrap nav-inner">
@@ -790,7 +763,7 @@ const App = {
     </div></nav>
     <main class="land wrap">
       <h1>${tt("Avto sug'urta")} <span>${tt('uydan chiqmasdan')}</span></h1>
-      <p class="land-sub">${tt("Hujjatni suratga oling, davlat narxida to'lang, polisni telefonda oling.")}</p>
+      <p class="land-sub">${tt("Narxini davlat belgilagan, polisni sug'urta kompaniyasi yozadi. Sizdan faqat hujjat rasmi kerak.")}</p>
       ${this.bigChoice()}
       ${this.motoLine()}
       ${this.aiLine()}
@@ -799,13 +772,14 @@ const App = {
         <div class="ptab-h" role="row"><span role="columnheader">${tt("so'mda")}</span><span role="columnheader">${tt('Aniq haydovchilar')}</span><span role="columnheader">${tt('Istalgan odam')}</span></div>
         ${[...VEHICLES.filter(v => v.id !== 'boshqa').map(v => [v.id, vehIcon(v.id), v.short]), ['boshqa', I.moto, 'Mototsikl, skuter'], ['boshqa', I.tractor, 'Traktor']].map(([v, ic, lab]) => `<div role="row" class="v-${v}"><span role="rowheader">${ic}${tt(lab)}</span><b role="cell">${price(v, 'cheklovli')}</b><b role="cell">${price(v, 'cheklovsiz')}</b></div>`).join('')}
       </div>
-      ${this.sect('3 ta qadam')}
-      <ol class="land-steps">${steps.map(([ic, t], i) => `<li><span class="c${i}">${ic}</span><b>${tt(t)}</b></li>`).join('')}</ol>
+      ${this.sect('Qanday olinadi?')}
+      <ol class="nlist">${steps.map(t => `<li>${tt(t)}</li>`).join('')}</ol>
       ${this.sect('Haydovchiga kerakli narsalar')}
-      <div class="quick">${this.quickBtn("App.go('/accident')", I.warn, 'coral', 'Avariya')}${this.quickBtn("App.go('/places')", I.pin, 'blue', 'Yaqin joylar')}${this.quickBtn("App.go('/signal')", I.horn, 'gold', 'Avto signal')}${this.quickBtn("App.go('/cars')", I.clock, 'violet', 'Eslatmalar')}</div>
+      <div class="quick">${this.quickBtn("App.go('/accident')", I.warn, 'coral', 'Avariya')}${this.quickBtn("App.go('/places')", I.pin, 'blue', 'Yaqin joylar')}${this.quickBtn("App.go('/signal')", I.horn, 'gold', 'Avto signal')}${this.quickBtn("App.go('/cars')", I.clock, 'violet', 'Muddatlar')}</div>
       <ul class="land-notes">
-        <li>${I.lock}<span>${tt("Hujjatlaringiz bizda saqlanmaydi: polis tayyor bo'lgach, 1–2 kunda o'chiramiz.")}</span></li>
-        <li>${I.pin}<span>${tt("Toshkent shahri va Toshkent viloyatidan tashqari barcha viloyatlarda ishlaymiz")}</span></li>
+        <li>${tt("Biz vositachimiz: to'lovingiz to'g'ridan-to'g'ri sug'urta kompaniyasiga tushadi.")}</li>
+        <li>${tt("Polis tayyor bo'lgach, hujjatlaringizni 1–2 kunda o'chiramiz.")}</li>
+        <li>${tt("Toshkent shahri va Toshkent viloyatida hozircha ishlamaymiz, qolgan barcha viloyatlarda polis yozamiz.")}</li>
       </ul>
       <div id="trust-banner"></div>
     </main>
@@ -830,11 +804,10 @@ const App = {
       <div class="auth-visual">
         <div class="logo"><div class="logo-mark">${logoMarkSVG()}</div>Oson Sug'urtam</div>
         <div class="auth-visual-mid">
-          <h2>${tt('Sug\'urta endi')}<br>${tt('oson va tez')}</h2>
-          <p>${tt("Telegram orqali bir tugma bilan kiring va bir necha daqiqada polisingizni rasmiylashtiring.")}</p>
+          <h2>${tt("Avto sug'urta")}<br>${tt('uydan chiqmasdan')}</h2>
+          <p>${tt("Arizalaringiz, polislaringiz va mashinangiz muddatlari shu yerda turadi.")}</p>
         </div>
         <div style="position:relative;z-index:2;font-size:13px;opacity:.7">© 2026 «EVAZ» MChJ</div>
-        <div class="auth-shield">${I.shield}</div>
       </div>
       <div class="auth-form-side">
         <div class="auth-side-in">
@@ -852,8 +825,8 @@ const App = {
     // Telegram Mini App ichida: Telegram'ning o'z "raqamni ulash" oynasi (ilovadan chiqmaydi)
     if (this.tg() && this.tgAtLeast('6.9')) {
       return `
-      <h1>${tt('Tizimga kirish')}</h1>
-      <p class="sub">${tt("Telegram raqamingizni ulang — bir marta tasdiqlaysiz, keyin avtomatik kirasiz")}</p>
+      <h1>${tt('Kirish')}</h1>
+      <p class="sub">${tt("Telegram raqamingizni bir marta ulaysiz, keyingi safar o'zi kiradi.")}</p>
       <div class="tg-login-hero">
         <div class="tg-login-logo">${telegramLogoSVG()}</div>
         <h3>${tt('Raqamni ulash')}</h3>
@@ -865,14 +838,14 @@ const App = {
     }
     return `
       <div class="app-back" onclick="App.go('/')" style="margin-bottom:20px">${I.arrowLeft}<span>${tt('Bosh sahifa')}</span></div>
-      <h1>${tt('Tizimga kirish')}</h1>
-      <p class="sub">${tt("Telegram orqali bir tugma bilan kiring — telefon raqamini yozish shart emas")}</p>
+      <h1>${tt('Kirish')}</h1>
+      <p class="sub">${tt("Telegram orqali kirasiz. Parol ham, SMS kod ham kerak emas.")}</p>
 
-      <div class="tg-steps tg-steps-compact">
-        <div class="tg-step"><span class="tg-step-n">1</span><div>${tt('Pastdagi tugmani bosing — Telegram ochiladi')}</div></div>
-        <div class="tg-step"><span class="tg-step-n">2</span><div><b>"${tt('Boshlash')}"</b> ${tt('va')} <b>"📱 ${tt('Raqamni ulash')}"</b>${tt('ni bosing')}</div></div>
-        <div class="tg-step"><span class="tg-step-n">3</span><div>${tt('Ulashishingiz bilan avtomatik kirasiz')}</div></div>
-      </div>
+      <ol class="nlist">
+        <li>${tt('Pastdagi tugmani bosing, Telegram ochiladi')}</li>
+        <li>${tt("U yerda «Boshlash», keyin «Raqamni ulash» tugmasini bosing")}</li>
+        <li>${tt("Saytga qayting, kirgan bo'lasiz")}</li>
+      </ol>
 
       <a class="btn btn-tg btn-block btn-lg tg-login-btn disabled" id="tgLoginBtn" target="_blank" rel="noopener"
          onclick="App.onTgLoginClick(event)">
@@ -931,22 +904,21 @@ const App = {
     const box = document.getElementById('authBox');
     if (!box) return;
     box.innerHTML = `
-      <div class="app-back" onclick="App.cancelTelegramLogin()" style="margin-bottom:20px">${I.arrowLeft}<span>Bekor qilish</span></div>
+      <div class="app-back" onclick="App.cancelTelegramLogin()" style="margin-bottom:20px">${I.arrowLeft}<span>${tt('Bekor qilish')}</span></div>
       <div class="tg-deliver tg">
         <div class="tg-badge">
-          <span class="tg-ring"></span><span class="tg-ring"></span><span class="tg-ring"></span>
           <div class="tg-logo">${telegramLogoSVG()}</div>
         </div>
-        <h1 class="tg-title">Telegram ochildi</h1>
-        <p class="tg-sub">Telegram ilovasida quyidagi 2 qadamni bajaring</p>
+        <h1 class="tg-title">${tt('Telegram ochildi')}</h1>
+        <p class="tg-sub">${tt("U yerda ikkita tugmani bosasiz")}</p>
       </div>
-      <div class="tg-steps">
-        <div class="tg-step"><span class="tg-step-n">1</span><div><b>"Boshlash"</b> (Start) tugmasini bosing</div></div>
-        <div class="tg-step"><span class="tg-step-n">2</span><div><b>"📱 Raqamni ulash"</b> tugmasini bosing</div></div>
-      </div>
-      <div class="tg-waiting"><span class="spinner"></span><span>Telegram javobini kutyapmiz...</span></div>
+      <ol class="nlist">
+        <li>${tt('«Boshlash» (Start)')}</li>
+        <li>«Raqamni ulash»</li>
+      </ol>
+      <div class="tg-waiting"><span class="spinner"></span><span>${tt('Telegram javobini kutyapmiz')}</span></div>
       <a class="btn btn-tg btn-block" href="${BOT_LINK}?start=${this.sessionToken}" target="_blank" rel="noopener">
-        ${telegramLogoSVG()} <span>Telegram'ni qayta ochish</span>
+        ${telegramLogoSVG()} <span>${tt("Telegram'ni qayta ochish")}</span>
       </a>`;
   },
 
@@ -963,13 +935,13 @@ const App = {
         if (s && s.ready && s.token) {
           this.stopSessionPoll();
           if (s.phone) this.loginFullPhone = s.phone;
-          this.finishLogin(s, { toast: 'Avtomatik kirdingiz. Xush kelibsiz!' });
+          this.finishLogin(s, { toast: tt('Kirdingiz') });
         } else if (s && s.ready && s.phone) {
           // Zaxira yo'l: token kelmasa (eski backend) — kod kiritish ekrani
           this.stopSessionPoll();
           this.loginFullPhone = s.phone;
           this.renderOtpStep('telegram');
-          toast('Raqam ulandi! Kodni kiriting', 'ok');
+          toast(tt('Raqam ulandi. Kodni kiriting'), 'ok');
         } else if (s && s.expired) {
           this.stopSessionPoll();
           toast('Vaqt tugadi, qaytadan urinib ko\'ring', 'error');
@@ -1012,15 +984,14 @@ const App = {
     const isSms = via === 'sms';
     const delivered = (via === 'sms' || via === 'telegram_gateway' || via === 'telegram');
     const logo = isSms ? smsLogoSVG() : telegramLogoSVG();
-    const heroTitle = isSms ? 'Kod SMS orqali yuborildi' : "Kod Telegram'ga yuborildi";
+    const heroTitle = tt(isSms ? 'Kod SMS bilan yuborildi' : "Kod Telegram'ga yuborildi");
     const heroSub = isSms
-      ? `<b>${esc(fmtPhone(this.loginFullPhone))}</b> raqamiga<br>6 xonali tasdiqlash kodi yuborildi`
-      : `<b>${esc(fmtPhone(this.loginFullPhone))}</b> raqamli Telegram'ingizga<br>6 xonali kod yuborildi — ilovangizni tekshiring`;
+      ? `<b>${esc(fmtPhone(this.loginFullPhone))}</b><br>${tt('6 xonali kodni kiriting')}`
+      : `<b>${esc(fmtPhone(this.loginFullPhone))}</b><br>${tt("Telegram'dagi 6 xonali kodni kiriting")}`;
 
     const hero = delivered ? `
       <div class="tg-deliver ${isSms?'sms':'tg'}">
         <div class="tg-badge">
-          <span class="tg-ring"></span><span class="tg-ring"></span><span class="tg-ring"></span>
           <div class="tg-logo">${logo}</div>
           <div class="tg-check">${I.check}</div>
         </div>
@@ -1029,7 +1000,6 @@ const App = {
       </div>` : `
       <div class="tg-deliver wait">
         <div class="tg-badge">
-          <span class="tg-ring"></span><span class="tg-ring"></span>
           <div class="tg-logo">${telegramLogoSVG()}</div>
         </div>
         <h1 class="tg-title">${tt('Kodni kiriting')}</h1>
@@ -1039,21 +1009,21 @@ const App = {
     // Kod yetkazilmagan bo'lsa (telegram_id yo'q, gateway/SMS sozlanmagan) — botni ochish taklifi
     const botHelp = !delivered ? `
       <div class="bot-help">
-        <p>Kod kelmadimi? Telegram bot orqali oling:</p>
+        <p>${tt('Kod kelmadimi? Uni botdan oling:')}</p>
         <a class="btn btn-tg btn-block" href="${BOT_LINK}" target="_blank" rel="noopener">
-          ${telegramLogoSVG()} Telegram botni ochish
+          ${telegramLogoSVG()} ${tt('Botni ochish')}
         </a>
-        <span class="bot-help-note">Botda "Boshlash" tugmasini bosing va telefon raqamingizni ulashing — kod avtomatik keladi</span>
+        <span class="bot-help-note">${tt("Botda «Boshlash»ni bosib, raqamingizni ulashing. Kod shu botga keladi")}</span>
       </div>` : '';
 
     box.innerHTML = `
-      <div class="app-back" onclick="App.viewLogin()" style="margin-bottom:20px">${I.arrowLeft}<span>Raqamni o'zgartirish</span></div>
+      <div class="app-back" onclick="App.viewLogin()" style="margin-bottom:20px">${I.arrowLeft}<span>${tt("Raqamni o'zgartirish")}</span></div>
       ${hero}
       <div class="otp-row" id="otpRow">
         ${[0,1,2,3,4,5].map(i => `<input class="otp-cell" type="tel" inputmode="numeric" maxlength="1" data-i="${i}" oninput="App.onOtpInput(this)" onkeydown="App.onOtpKey(event,this)">`).join('')}
       </div>
-      <div class="hint resend-hint">Kod kelmadimi? <a id="resendLink" onclick="App.sendCode()">Qayta yuborish</a></div>
-      <button class="btn btn-primary btn-block btn-lg" id="verifyBtn" onclick="App.verifyCode()">Tasdiqlash ${I.check}</button>
+      <div class="hint resend-hint">${tt('Kod kelmadimi?')} <a id="resendLink" onclick="App.sendCode()">${tt('Qayta yuborish')}</a></div>
+      <button class="btn btn-primary btn-block btn-lg" id="verifyBtn" onclick="App.verifyCode()">${tt('Kodni tasdiqlash')}</button>
       ${botHelp}`;
     setTimeout(() => { const c = box.querySelector('.otp-cell'); if (c) c.focus(); }, 100);
   },
@@ -1101,7 +1071,7 @@ const App = {
     if (this.draft && this.draft._ownerPhone && this.draft._ownerPhone !== this.user.phone) {
       this.clearDraft();
     }
-    toast(opts.toast || 'Xush kelibsiz!', 'success');
+    toast(opts.toast || tt('Kirdingiz'), 'success');
     this.setupWebPush(true); // bildirishnomaga obuna (ruxsat so'raladi)
     this.initSocket();
     this.afterLogin();
@@ -1187,8 +1157,8 @@ const App = {
       if (stats && (+stats.totalPolicies || 0) >= 5) {
         html += `
         <div class="trust-stats">
-          <div class="ts-item"><strong>${stats.totalPolicies}+</strong><span>polis rasmiylashtirildi</span></div>
-          <div class="ts-item"><strong>${stats.totalClients}+</strong><span>mijoz ro'yxatdan o'tdi</span></div>
+          <div class="ts-item"><strong>${stats.totalPolicies}</strong><span>${tt('ta polis yozildi')}</span></div>
+          <div class="ts-item"><strong>${stats.totalClients}</strong><span>${tt("mijoz ro'yxatdan o'tgan")}</span></div>
         </div>`;
       }
       const testimonials = (s && Array.isArray(s.testimonials)) ? s.testimonials : [];
@@ -1311,7 +1281,7 @@ const App = {
         <div class="ch-stamp" aria-hidden="true">${isRejected ? I.x : I.check}</div>
       </div>
       ${isRejected && a.cancelled_by !== 'client' ? `<div class="ch-ask err"><b>${tt('Rad etildi')}</b>${esc(a.reject_reason||a.reason||tt('Iltimos, qaytadan ariza yuboring'))}</div>` : ''}
-      ${st === 'need_more_info' ? `<div class="ch-ask"><b>${tt('Hujjat kerak')}</b>${tt("Operator qo'shimcha hujjat so'radi — quyidagi tugma orqali bog'laning")}</div>` : ''}`;
+      ${st === 'need_more_info' ? `<div class="ch-ask"><b>${tt('Hujjat kerak')}</b>${tt("Operator yana hujjat so'rayapti. Pastdagi tugmani bosib yozing")}</div>` : ''}`;
 
     // Mijozga 4 ta tushunarli bosqich yetarli. Jonli oyna, tayyor polis va rad etilgan arizada bu qator ortiqcha
     const STAGES = ['Ariza qabul qilindi', 'Polis yozilmoqda', "To'lov", 'Polis tayyor'];
@@ -1355,7 +1325,7 @@ const App = {
       ${(() => {
         const last = (Array.isArray(a.payment_links) ? a.payment_links : []).slice(-1)[0];
         if (!last || last.provider !== 'sms' || !(st === 'payment_pending' || st === 'approved')) return '';
-        return `<div class="pay-sms-note">${I.phone}<span>${tt("To'lov uchun SMS orqali havola yuborildi — telefoningizni tekshiring")}</span></div>`;
+        return `<div class="pay-sms-note">${I.phone}<span>${tt("To'lov havolasi SMS bilan yuborildi. Telefoningizni qarang")}</span></div>`;
       })()}
 
       ${isReady && !a.review_submitted ? `
@@ -1409,7 +1379,7 @@ const App = {
       ${this.sect("Nima bilan to'laysiz?")}
       <div class="ways">${links.map(l => { const name = PAY_NAMES[l.provider]; return `
         <a class="way" href="${esc(l.link)}" target="_blank" rel="noopener"${name ? ` aria-label="${name} ${tt("orqali to'lash")}"` : ''}>
-          <span>${name ? payLogo(l.provider) : `<b>${tt(l.provider === 'card' ? 'Bank kartasi' : "To'lov havolasi")}</b>`}${l.provider === 'paynet' ? `<small>${tt('2,2% gacha keshbek')}</small>` : ''}</span>
+          <span>${name ? payLogo(l.provider) : `<b>${tt(l.provider === 'card' ? 'Bank kartasi' : "To'lov havolasi")}</b>`}</span>
           <i>${tt("To'lash")}</i>${I.chev}
         </a>`; }).join('')}
       </div>
@@ -1636,7 +1606,7 @@ const App = {
     status('wait', `<span class="spinner"></span><span>${tt("Rasm o'qilmoqda...")}</span>`);
     compressImage(f, 1800, 0.84, async (url) => {
       if (this._own !== p) return;
-      if (!url) return status('bad', `${I.warn}<span>${tt("Rasmni ochib bo'lmadi — boshqasini tanlang")}</span>`);
+      if (!url) return status('bad', `${I.warn}<span>${tt("Rasm ochilmadi. Boshqasini tanlang")}</span>`);
       p[back ? 'back' : 'photo'] = url;
       const el = document.getElementById(box);
       if (el) { el.classList.add('has'); el.querySelector('.shot-pic').innerHTML = `<img src="${url}" alt="">`; }
@@ -1651,8 +1621,8 @@ const App = {
       const full = PASSPORT_RE.test(cleanCode(p.seria)) && JSHSHIR_RE.test(cleanCode(p.jshshir));
       if (!full && !back) { p.needBack = true; const b = document.getElementById('ownBack'); if (b) b.hidden = false; }
       if (full && back) { const x = document.getElementById('ownASt'); if (x) x.innerHTML = ''; }
-      status(full ? 'ok' : 'bad', full ? `${I.check}<span>${tt("O'qildi — quyidagi ma'lumotni tekshiring")}</span>`
-        : `${I.warn}<span>${tt("To'liq o'qilmadi — bo'sh joyni hujjatga qarab yozing yoki qayta suratga oling")}</span>`);
+      status(full ? 'ok' : 'bad', full ? `${I.check}<span>${tt("O'qildi. Pastdagi ma'lumotni tekshirib oling")}</span>`
+        : `${I.warn}<span>${tt("Hammasi o'qilmadi. Bo'sh joyni hujjatga qarab yozing yoki qayta suratga oling")}</span>`);
     });
   },
   // ---------- BAZA BERMAGAN HAYDOVCHILIK GUVOHNOMASI ----------
@@ -1680,7 +1650,7 @@ const App = {
     status('wait', `<span class="spinner"></span><span>${tt("Rasm o'qilmoqda...")}</span>`);
     compressImage(f, 1800, 0.84, async (url) => {
       if (this._lic !== p) return;
-      if (!url) return status('bad', `${I.warn}<span>${tt("Rasmni ochib bo'lmadi — boshqasini tanlang")}</span>`);
+      if (!url) return status('bad', `${I.warn}<span>${tt("Rasm ochilmadi. Boshqasini tanlang")}</span>`);
       x.photo = url;
       const el = document.getElementById(box);
       if (el) { el.classList.add('has'); el.querySelector('.shot-pic').innerHTML = `<img src="${url}" alt="">`; }
@@ -1693,8 +1663,8 @@ const App = {
       if (!x.date) this.put(x, 'date', box + '_date', o.license_date);
       this.needMark(document.getElementById(box + '_date'));
       const full = x.license && x.date;
-      status(full ? 'ok' : 'bad', full ? `${I.check}<span>${tt("O'qildi — quyidagi ma'lumotni tekshiring")}</span>`
-        : `${I.warn}<span>${tt("To'liq o'qilmadi — bo'sh joyni hujjatga qarab yozing yoki qayta suratga oling")}</span>`);
+      status(full ? 'ok' : 'bad', full ? `${I.check}<span>${tt("O'qildi. Pastdagi ma'lumotni tekshirib oling")}</span>`
+        : `${I.warn}<span>${tt("Hammasi o'qilmadi. Bo'sh joyni hujjatga qarab yozing yoki qayta suratga oling")}</span>`);
     });
   },
   // Sana to'g'ri yozilmaguncha maydon qizil va miltillab turadi
@@ -1766,7 +1736,7 @@ const App = {
     const note = (text, bad) => { p.note[side] = { text, bad }; };
     compressImage(f, 2200, 0.88, async (url) => {
       if (this._tex !== p) return;
-      if (!url) { note(tt("Rasmni ochib bo'lmadi — boshqasini tanlang"), true); return this.texDraw(); }
+      if (!url) { note(tt("Rasm ochilmadi. Boshqasini tanlang"), true); return this.texDraw(); }
       p.pic[side] = url;
       try {
         const r = await ClientAPI.texPhoto(p.id, { photo: url, side });
@@ -1824,7 +1794,7 @@ const App = {
     if (!f || !p) return;
     compressImage(f, 1800, 0.82, (url) => {
       if (this._ben !== p) return;
-      if (!url) return this.benefitHint('bad', `${I.warn}<span>${tt("Rasmni ochib bo'lmadi — boshqasini tanlang")}</span>`);
+      if (!url) return this.benefitHint('bad', `${I.warn}<span>${tt("Rasm ochilmadi. Boshqasini tanlang")}</span>`);
       p.photo = url;
       const el = document.getElementById('benA');
       if (el) { el.classList.add('has'); el.querySelector('.shot-pic').innerHTML = `<img src="${url}" alt="">`; }
@@ -1896,7 +1866,7 @@ const App = {
         text: document.getElementById('reviewText').value.trim(),
         name: this.user.name || this.user.full_name || '',
       });
-      toast('Rahmat! Sharhingiz yuborildi', 'ok');
+      toast(tt('Rahmat, bahoingiz yuborildi'), 'ok');
       const card = document.querySelector('.review-card');
       if (card) card.remove();
     } catch (e) {
@@ -1928,7 +1898,7 @@ const App = {
       const box = document.getElementById('chatMsgs');
       if (!box) return;
       if (!list.length) {
-        box.innerHTML = `<div class="chat-empty">${I.chat}<p>Hozircha xabarlar yo'q.<br>Savolingizni yozing.</p></div>`;
+        box.innerHTML = `<div class="chat-empty">${I.chat}<p>${tt("Savolingizni yozing, javobi shu yerga keladi")}</p></div>`;
       } else {
         box.innerHTML = list.map(m => {
           const mine = m.sender === 'client' || m.from === 'client' || m.is_client;
@@ -1969,7 +1939,7 @@ const App = {
       const list = Array.isArray(r) ? r : (r.items || r.notifications || []);
       const box = document.getElementById('notifList');
       if (!list.length) {
-        box.innerHTML = this.emptyBlock(I.bell, 'Bildirishnoma yo\'q', 'Yangiliklar shu yerda ko\'rinadi');
+        box.innerHTML = this.emptyBlock(I.bell, 'Bildirishnoma yo\'q', "Polis va to'lov xabarlari shu yerda turadi");
       } else {
         list.sort((a,b)=> new Date(b.created_at||b.createdAt||0) - new Date(a.created_at||a.createdAt||0));
         box.innerHTML = list.map(n => {
@@ -2023,27 +1993,27 @@ const App = {
 
         <div class="profile-section">
           <div class="ps-item" onclick="App.go('/cars')">
-            <div class="psi-ic" style="background:var(--green-100);color:var(--green-700)">${I.carLine}</div>
+            <div class="psi-ic" style="color:var(--green-700)">${I.carLine}</div>
             <div class="psi-body"><h4>${tt('Avtomobillarim')}</h4><p>${tt('Muddatlar, polis va eslatmalar')}</p></div>
             ${I.chev}
           </div>
           <div class="ps-item" onclick="App.go('/bonus')">
-            <div class="psi-ic" style="background:var(--gold-l);color:#8A6A12">${I.earn}</div>
+            <div class="psi-ic" style="color:#8A6A12">${I.earn}</div>
             <div class="psi-body"><h4>${tt('Bonus balansi')}</h4><p id="profBal">${tt("Do'stlarni taklif qiling")}</p></div>
             ${I.chev}
           </div>
           <div class="ps-item" onclick="App.editProfile()">
-            <div class="psi-ic" style="background:var(--green-100);color:var(--green-700)">${I.edit}</div>
+            <div class="psi-ic" style="color:var(--green-700)">${I.edit}</div>
             <div class="psi-body"><h4>${tt("Ma'lumotlarni tahrirlash")}</h4><p>${tt('Ism va aloqa')}</p></div>
             ${I.chev}
           </div>
           ${this.canInstall() ? `<div class="ps-item" onclick="App.installApp()">
-            <div class="psi-ic" style="background:var(--blue-l);color:var(--blue)">${I.download}</div>
+            <div class="psi-ic" style="color:var(--blue)">${I.download}</div>
             <div class="psi-body"><h4>${tt("Ilovani o'rnatish")}</h4><p>${tt('Telefon ekranidan bir bosishda ochiladi')}</p></div>
             ${I.chev}
           </div>` : ''}
           <div class="ps-item" onclick="App.openSupport()">
-            <div class="psi-ic" style="background:#F3E8FF;color:#6B21A8">${I.help}</div>
+            <div class="psi-ic" style="color:#6B21A8">${I.help}</div>
             <div class="psi-body"><h4>${tt('Yordam')}</h4><p>${tt('Savol va aloqa')}</p></div>
             ${I.chev}
           </div>
@@ -2082,7 +2052,7 @@ const App = {
       const tEl = document.getElementById('profTier'), bEl = document.getElementById('profBal');
       if (tEl && tier.id) {
         tEl.dataset.tier = tier.id;
-        tEl.innerHTML = `${tierGem(tier.id, 15)} ${esc(tier.label || '')}`;
+        tEl.innerHTML = `${tierGem(tier.id, 15)} ${esc(tierLab(tier.label || ''))}`;
         tEl.hidden = false;
       }
       if (bEl) bEl.textContent = fmtSom(ub.balance || 0);
@@ -2096,19 +2066,19 @@ const App = {
     const u = this.user || {};
     const name = u.name || u.full_name || '';
     showModal(`
-      <h3 class="modal-title">Ma'lumotlarni tahrirlash</h3>
-      <div class="field"><label>F.I.Sh</label>
-        <input class="inp" id="pf_name" value="${esc(name)}" placeholder="Familiya Ism"></div>
-      <div class="field"><label>Telefon</label>
+      <h3 class="modal-title">${tt("Ma'lumotlarni tahrirlash")}</h3>
+      <div class="field"><label>${tt('Ism va familiya')}</label>
+        <input class="inp" id="pf_name" value="${esc(name)}"></div>
+      <div class="field"><label>${tt('Telefon')}</label>
         <input class="inp" value="${fmtPhone(u.phone||'')}" disabled></div>
       <div class="modal-actions">
-        <button class="btn btn-ghost" onclick="closeModal()">Bekor</button>
-        <button class="btn btn-primary" id="pfSave" onclick="App.saveProfile()">Saqlash</button>
+        <button class="btn btn-ghost" onclick="closeModal()">${tt('Bekor')}</button>
+        <button class="btn btn-primary" id="pfSave" onclick="App.saveProfile()">${tt('Saqlash')}</button>
       </div>`);
   },
   async saveProfile() {
     const name = document.getElementById('pf_name').value.trim();
-    if (!name) return toast('Ismni kiriting', 'err');
+    if (!name) return toast(tt('Ismni kiriting'), 'err');
     const btn = document.getElementById('pfSave');
     setLoading(btn, true);
     try {
@@ -2116,7 +2086,7 @@ const App = {
       this.user.name = name; this.user.full_name = name;
       localStorage.setItem(LS.CLIENT_USER, JSON.stringify(this.user));
       closeModal();
-      toast('Saqlandi', 'ok');
+      toast(tt('Saqlandi'), 'ok');
       this.viewProfile();
     } catch (e) { setLoading(btn, false); toast(e.message, 'err'); }
   },
@@ -2131,11 +2101,11 @@ const App = {
   },
   confirmLogout() {
     showModal(`
-      <h3 class="modal-title">Chiqish</h3>
-      <p style="color:var(--ink-2);margin-bottom:20px">Hisobingizdan chiqmoqchimisiz?</p>
+      <h3 class="modal-title">${tt('Hisobdan chiqasizmi?')}</h3>
+      <p class="modal-p">${tt('Arizalaringiz joyida qoladi, keyin yana kirsangiz bo\'ladi.')}</p>
       <div class="modal-actions">
-        <button class="btn btn-ghost" onclick="closeModal()">Bekor</button>
-        <button class="btn btn-danger-solid" onclick="closeModal();App.logout()">Chiqish</button>
+        <button class="btn btn-ghost" onclick="closeModal()">${tt('Bekor')}</button>
+        <button class="btn btn-danger-solid" onclick="closeModal();App.logout()">${tt('Chiqish')}</button>
       </div>`);
   },
 
@@ -2213,7 +2183,7 @@ const App = {
       } catch (e) {
         if (my !== turn) return;
         close();
-        toast('Kameraga ruxsat berilmadi — galereyadan tanlang', 'error');
+        toast('Kameraga ruxsat berilmadi. Galereyadan tanlang', 'error');
         return this._legacyCapture(onCapture);
       }
       if (my !== turn) return st.getTracks().forEach(t => t.stop()); // shu orada yopilgan
@@ -2285,15 +2255,15 @@ const App = {
   emptyBlock(icon, title, sub, btnText, btnAction) {
     return `<div class="empty-block">
       <div class="eb-ic">${icon}</div>
-      <h3>${title}</h3><p>${sub}</p>
-      ${btnText?`<button class="btn btn-primary" onclick="${btnAction}">${btnText}</button>`:''}
+      <h3>${tt(title)}</h3><p>${tt(sub)}</p>
+      ${btnText?`<button class="btn btn-primary" onclick="${btnAction}">${tt(btnText)}</button>`:''}
     </div>`;
   },
   errorBlock(msg) {
     return `<div class="empty-block">
       <div class="eb-ic err">${I.x}</div>
-      <h3>Xatolik</h3><p>${esc(msg||'Qaytadan urinib ko\'ring')}</p>
-      <button class="btn btn-ghost" onclick="App.route()">${I.refresh} Qayta yuklash</button>
+      <h3>${tt('Ochilmadi')}</h3><p>${esc(tt(msg||"Qaytadan urinib ko'ring"))}</p>
+      <button class="btn btn-ghost" onclick="App.route()">${I.refresh} ${tt('Qayta yuklash')}</button>
     </div>`;
   },
 };

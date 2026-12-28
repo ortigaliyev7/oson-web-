@@ -87,7 +87,7 @@ Object.assign(App, {
     const wait = list.find(a => this.aiWaits(a));
     const old = !wait && savedPolicies(list).find(a => { const n = daysLeft(policyExpiry(a)); return n >= 0 && n < EARLY_DAYS; });
     if (wait) this.aiSay(this.aiAppText(wait), { acts: [['Arizani ochish', `App.go('/status/${wait.id}')`]] });
-    else if (old) this.aiSay(`${fmtPlate(old.tex_plate)}: ${tt('polisingiz tugashiga qolgan kun')} — ${daysLeft(policyExpiry(old))}. ${tt('Hujjatsiz yangilab beraman.')}`, { acts: [['Polisni yangilash', `App.aiRenew('${old.id}')`]] });
+    else if (old) this.aiSay(`${fmtPlate(old.tex_plate)}: ${tt('polis tugashiga')} ${daysLeft(policyExpiry(old))} ${tt('kun qoldi')}. ${tt('Hujjatsiz yangilab beraman.')}`, { acts: [['Polisni yangilash', `App.aiRenew('${old.id}')`]] });
     else return;
     this.aiPaint();
   },
@@ -132,7 +132,7 @@ Object.assign(App, {
     note.hidden = free; this.aiChips();
     note.innerHTML = S.blocked > Date.now()
       ? `${tt("Mavzudan tashqari xabarlar ko'paygani uchun AI o'chirildi. Yana yoqiladi:")} <b>${fmtDay(S.blocked)}</b>. ${tt("Arizani quyidagi tugmalar bilan o'zingiz davom ettiring.")}`
-      : tt("Hozir tugmalar orqali davom etamiz — savolingiz bo'lsa, operatorga yozing.");
+      : tt("Hozir tugmalar orqali davom etamiz. Savolingiz bo'lsa, operatorga yozing.");
     inp.placeholder = free ? tt('Savol yoki javob yozing...') : tt('Raqamni shu yerga yozing...');
   },
   aiSay(text, opt) { this._ai.msgs.push({ text, ...(opt || {}) }); if (this._ai.msgs.length > 80) this._ai.msgs.shift(); },
@@ -200,7 +200,7 @@ Object.assign(App, {
       if (!parsePlateInput(op.plate)) return type('plate', tt('Mashina raqamini yozing, masalan: 40A123BC'));
       if (this.regionClosed()) return closed();
       if (this.tooEarly()) return { id: 'early', text: `${tt('Polisingiz hali amal qiladi')}. ${tt('Tugash sanasi')}: ${fmtDay(op.end)}. ${tt('Tugashiga 30 kundan kam qolganda yangilaymiz.')}`,
-        html: btns([['Boshqa polis', 'App.aiRestart()', true], ["Sana noto'g'ri — qayta suratga olaman", 'delete App.draft.oldPolicyData;delete App.draft.renewOf;App.draft.oldPolicy={};App.aiStep()']]) };
+        html: btns([['Boshqa polis', 'App.aiRestart()', true], ["Sana noto'g'ri, qayta suratga olaman", 'delete App.draft.oldPolicyData;delete App.draft.renewOf;App.draft.oldPolicy={};App.aiStep()']]) };
     } else {
       const t = d.tex || {};
       if (!d.texPhotoData && !d._prefilled) return { id: 'p-texA', text: tt('Texpasportning old tomonini suratga oling.'), html: shot('texA', 'Texpasport, old tomoni', '', "App.onTexPhoto('front',event)", 'tex') };
@@ -214,7 +214,7 @@ Object.assign(App, {
     if (!renew && d.vehicle === 'boshqa' && d.org === undefined && !d._prefilled) return { id: 'org', text: tt('Kimning nomida?'), html: btns([['Odam nomida', 'App.draft.org=false;App.aiStep()', true], ['Tashkilot nomida', 'App.draft.org=true;App.aiStep()', true]]) };
     if (!d.duration) {
       const p = (c) => fmtSom(getPrice(d.vehicle, d.region, '1 yil ' + c));
-      return { id: 'coverage', text: `${tt('Mashinani kim haydaydi?')} ${tt("Aniq odamlar bo'lsa")} — ${p('cheklovli')}, ${tt("istalgan odam bo'lsa")} — ${p('cheklovsiz')} (${tt('1 yil')}).`,
+      return { id: 'coverage', text: `${tt('Mashinani kim haydaydi?')} ${tt('Polisga yozilgan odamlar haydasa, 1 yilga')} ${p('cheklovli')}. ${tt('Istalgan odam haydasa')}, ${p('cheklovsiz')}.`,
         html: pick('coverage', [['Aniq haydovchilar', 'cheklovli'], ['Istalgan odam', 'cheklovsiz']]) };
     }
     const person = (key, who) => {
@@ -360,7 +360,7 @@ Object.assign(App, {
     if (!d) return a.type === 'set' ? tt('Avval tanlang: eski polisni yangilaymizmi yoki yangi polis olamizmi?') : '';
     if (a.type === 'change_drivers') { if (this.isRenew()) { d.changeDrivers = true; d._drvDone = false; } return ''; }
     if (a.type === 'add_driver') {
-      if (this.isUnlimited()) return tt("Cheklovsiz polisga haydovchi yozilmaydi — istalgan odam haydashi mumkin.");
+      if (this.isUnlimited()) return tt("Cheklovsiz polisga haydovchi yozilmaydi, mashinani istalgan odam hayday oladi.");
       if (this.allDrivers().length >= 5) return tt("Haydovchilar 5 tadan ko'p bo'lmasin");
       if (this.isRenew()) d.changeDrivers = true;
       d.drivers = d.drivers || [];
@@ -504,7 +504,7 @@ Object.assign(App, {
   async aiSend(ready) {
     const S = this._ai, inp = document.getElementById('aiInp'), text = (ready || inp.value).trim();
     if (!text || S.busy) return;
-    if (this._reading > 0) return toast(tt("Rasm o'qilmoqda — bir soniya kuting"), 'err');
+    if (this._reading > 0) return toast(tt("Rasm o'qilyapti, bir soniya kuting"), 'err');
     if (!ready) inp.value = '';
     const m = this.aiMask(text);
     const history = S.msgs.slice(-10).filter(x => x.text).map(x => ({ me: !!x.me, text: x.me ? x.masked || this.aiHide(x.text) : this.aiHide(x.text) }));
@@ -661,7 +661,7 @@ const SAMPLE_TIPS = {
   passport: "Pasportning rasmli beti yoki ID kartaning rasm bor tomoni. Raqami: 2 ta harf va 7 ta raqam.",
   license: "Haydovchilik guvohnomasining old tomoni. Berilgan sanasi 4a-bandda, raqami 5-bandda.",
   attorney: "Notarius bergan ishonchnoma. Hamma yozuvi rasmga tushsin: egasi va haydovchilar shundan o'qiladi.",
-  idback: 'JSHSHIR — 14 ta raqam. ID kartaning orqa tomonida, pasportda esa rasmli betda.',
+  idback: 'JSHSHIR 14 ta raqam bo\'ladi. ID kartada orqa tomonida, pasportda rasmli betida yozilgan.',
 };
 App.showSample = function (kind) {
   const tip = (ok, t) => `<li class="${ok ? '' : 'no'}">${ok ? I.check : I.x}<span>${tt(t)}</span></li>`;
