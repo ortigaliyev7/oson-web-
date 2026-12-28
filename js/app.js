@@ -804,7 +804,7 @@ const App = {
       <div id="trust-banner"></div>
     </main>
     <footer class="land-foot"><div class="wrap">
-      <a href="tel:+998907772477">+998 90 777 24 77</a>
+      <a href="tel:${SUPPORT_TEL}">+998 90 777 24 77</a>
       <a href="${BOT_LINK}" target="_blank" rel="noopener">${tt('Telegram orqali yozish')}</a>
       <a href="privacy-policy.html">${tt('Maxfiylik siyosati')}</a>
       <span>© 2026 «EVAZ» MChJ</span>
@@ -1312,13 +1312,15 @@ const App = {
     const cur = (st === 'paid' || st === 'policy_preparing') ? 3 : (st === 'payment_pending' || (a.payment_links || []).length) ? 2 : 1;
     const steps = isReady || isRejected || waiting ? '' : `<div class="stp"><div class="flow-dots">${STAGES.map((x, i) => `<i class="${i <= cur ? 'on' : ''}"></i>`).join('')}</div><span>${cur + 1}/4 · <b>${tt(STAGES[cur])}</b></span></div>`;
 
-    const can = a.can || {};
+    const can = a.can || {}, pay = this.payLinks(a);
     const box = document.getElementById('statusBox');
     if (!box) return;
     box.dataset.key = this.statusKey(a);
     this._shown = a;
+    const head = this.root.querySelector('.app-title');
+    if (head) head.textContent = tt(pay.length ? "To'lov" : 'Ariza holati');
     box.innerHTML = `
-      ${card}${steps}
+      ${pay.length ? this.payPage(a, pay, num) : card + steps}
 
       ${policyUrl && isReady ? `
         <div class="two"><a class="btn ${daysLeft(expTs) < 30 ? 'btn-ghost' : 'btn-primary'}" href="${policyUrl}" target="_blank" download>${I.pdf} ${tt('Ochish')}</a>
@@ -1344,20 +1346,9 @@ const App = {
       })()}
 
       ${(() => {
-        const links = Array.isArray(a.payment_links) ? a.payment_links : [];
-        const last = links.length ? links[links.length - 1] : null;
-        if (!last || !(st === 'payment_pending' || st === 'approved')) return '';
-        if (last.provider === 'sms') {
-          return `<div class="pay-sms-note">${I.phone}<span>${tt("To'lov uchun SMS orqali havola yuborildi — telefoningizni tekshiring")}</span></div>`;
-        }
-        if (!last.link) return '';
-        // Bir vaqtda berilgan havolalar (ERSP: Click, Payme, Paynet) — har biri o'z tugmasi bilan
-        const batch = links.filter(l => l && l.link && l.sent_at === last.sent_at);
-        const group = batch.length > 1 ? batch : [last];
-        return group.map(l => `
-        <a class="pay-link-btn ${PAY_NAMES[l.provider] ? 'p-' + l.provider : ''}" href="${esc(l.link)}" target="_blank" rel="noopener">
-          ${I.card}<span>${PAY_NAMES[l.provider] ? `${PAY_NAMES[l.provider]} ${tt("orqali to'lash")}` : tt("To'lovni amalga oshirish")}${l.provider === 'paynet' ? `<small>${tt('2,2% gacha keshbek')}</small>` : ''}</span><b>${fmtSom(l.amount||a.price||0)}</b>
-        </a>`).join('');
+        const last = (Array.isArray(a.payment_links) ? a.payment_links : []).slice(-1)[0];
+        if (!last || last.provider !== 'sms' || !(st === 'payment_pending' || st === 'approved')) return '';
+        return `<div class="pay-sms-note">${I.phone}<span>${tt("To'lov uchun SMS orqali havola yuborildi — telefoningizni tekshiring")}</span></div>`;
       })()}
 
       ${isReady && !a.review_submitted ? `
@@ -1382,6 +1373,43 @@ const App = {
     // To'lov tugmasi chiqishini mijoz sahifani yangilamasdan ko'rsin (socket uzilgan bo'lsa ham)
     clearTimeout(this._stT);
     if (!isReady && !isRejected) this.pollStatus(appId, 20);
+  },
+  // Oxirgi marta birga yuborilgan havolalar (sug'urta tizimidan Click, Payme va Paynet uchalasi birga keladi)
+  payLinks(a) {
+    const links = Array.isArray(a.payment_links) ? a.payment_links : [], last = links[links.length - 1];
+    if (!last || !last.link || last.provider === 'sms' || !['payment_pending', 'approved'].includes(a.status)) return [];
+    return links.filter(l => l && l.link && l.sent_at === last.sent_at);
+  },
+  // To'lov sahifasi: summa va nima uchun to'lanayotgani, keyin to'lov tizimlari o'z logosi bilan
+  payPage(a, links, num) {
+    const row = (k, v) => `<div><dt>${tt(k)}</dt><dd>${v}</dd></div>`;
+    const sum = links[0].amount || a.price || 0, [term, cover] = String(a.duration || '').split(/ (?=cheklov)/);
+    // Robot havolani My Insurance tizimidan oladi. Xodim qo'lda qo'ygan havola boshqa kompaniyaniki bo'lishi mumkin
+    const payee = /^ERSP/.test(links[0].note || '') ? '<span data-raw>My Insurance</span>' : tt("Sug'urta kompaniyasi");
+    return `
+      <section class="bill">
+        <p>${tt("To'lanadigan summa")}</p>
+        <strong>${fmtSom(sum)}</strong>
+        <dl>
+          ${row('Mashina', a.tex_plate ? plateTag(a.tex_plate, true) : esc(a.tex_model || tt(vehShort(a.vehicle, a.sub))))}
+          ${term ? row('Polis muddati', tt(term)) : ''}
+          ${cover ? row('Kim haydaydi?', tt(cover === 'cheklovsiz' ? 'Istalgan odam' : 'Aniq haydovchilar')) : ''}
+          ${row('Pul oluvchi', payee)}
+          ${row('Ariza raqami', `<span data-raw>${esc(String(num))}</span>`)}
+        </dl>
+      </section>
+      ${this.sect("Nima bilan to'laysiz?")}
+      <div class="ways">${links.map(l => { const name = PAY_NAMES[l.provider]; return `
+        <a class="way" href="${esc(l.link)}" target="_blank" rel="noopener"${name ? ` aria-label="${name} ${tt("orqali to'lash")}"` : ''}>
+          <span>${name ? payLogo(l.provider) : `<b>${tt(l.provider === 'card' ? 'Bank kartasi' : "To'lov havolasi")}</b>`}${l.provider === 'paynet' ? `<small>${tt('2,2% gacha keshbek')}</small>` : ''}</span>
+          <i>${tt("To'lash")}</i>${I.chev}
+        </a>`; }).join('')}
+      </div>
+      <div class="pay-info">
+        <p>${tt("To'lov tizimining o'z sahifasi ochiladi, karta ma'lumotingiz bizga kelmaydi.")}</p>
+        <p>${tt("To'laganingizdan keyin polis odatda 5–10 daqiqada shu yerda chiqadi. Haqiqiyligini polisdagi QR-koddan tekshirsangiz bo'ladi.")}</p>
+        <p>${tt("Savol bo'lsa, qo'ng'iroq qiling")}: <a href="tel:${SUPPORT_TEL}" data-raw>+998 90 777 24 77</a><br>${tt('«EVAZ» MChJ')}</p>
+      </div>`;
   },
   pollStatus(id, left) {
     clearTimeout(this._stT);

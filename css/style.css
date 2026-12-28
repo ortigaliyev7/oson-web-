@@ -574,9 +574,6 @@ img, svg { display:block; max-width:100%; }
 .rv-star{font-size:30px;line-height:1;color:var(--line-2);cursor:pointer;transition:color .12s,transform .12s}
 .rv-star.on{color:var(--gold);transform:scale(1.1)}
 
-.pay-link-btn{display:flex;align-items:center;gap:14px;padding:18px;border-radius:var(--r-lg);margin-bottom:16px;text-decoration:none;transition:.16s}
-.pay-link-btn{background:var(--green-600);color:#fff;font-size:16px;font-weight:700;justify-content:center}
-.pay-link-btn svg{width:24px;height:24px}
 
 .section-h{font-family:'Sora','Inter',sans-serif;font-size:17px;font-weight:700;color:var(--ink);margin:8px 0 16px}
 
@@ -1387,8 +1384,6 @@ button.switch-row:focus-visible, .seg button:focus-visible { outline:3px solid v
 .shot { gap:14px; }
 .shot-pic, .person .shot-pic { width:78px; height:78px; }
 .shot .uz-act-btn { padding:8px 11px; }
-.pay-link-btn b { margin-left:auto; white-space:nowrap; font-variant-numeric:tabular-nums; }
-.pay-link-btn { gap:10px; justify-content:flex-start; }
 
 /* ── AI operator ── */
 .flow-alt.ai-help { margin-top:4px; }
@@ -1442,16 +1437,10 @@ button.switch-row:focus-visible, .seg button:focus-visible { outline:3px solid v
 .hint-row.info { background:var(--blue-l); color:var(--blue-d); }
 .price-box { background:var(--blue-d); }
 .flow .sum-edit { background:var(--blue-l); color:var(--blue); }
-.pay-link-btn { min-height:64px; font-size:17px; }
-/* To'lov tizimlarining o'z ranglari (click.uz, payme.uz, paynet.uz). Feruza va yashilda oq yozuv o'qilmaydi, shuning uchun to'q */
+/* Admin paneldagi to'lov havolalari: tizimlarning o'z ranglari. Mijozga logolar ko'rinadi (.ways) */
 .p-click { background:#0264FF; color:#fff; }
 .p-payme { background:#00C0C9; color:#06282B; }
 .p-paynet { background:#1EB863; color:#082E12; }
-.pay-link-btn svg { flex-shrink:0; }
-.pay-link-btn small { display:block; font-size:14px; font-weight:600; }
-.pay-brands { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:10px 0 14px; }
-.pay-brands span { padding:6px 11px; border-radius:10px; font-size:15px; font-weight:700; }
-.pay-brands small { flex-basis:100%; font-size:14px; color:var(--ink-2, inherit); }
 .ch-mature .m-term { font-size:15px; }
 .ch-mature .m-state { font-size:16px; }
 .flow .sum-row { font-size:16.5px; }
@@ -1501,7 +1490,6 @@ button.switch-row:focus-visible, .seg button:focus-visible { outline:3px solid v
 #tsbCars .l { fill:#FFE9A8; }
 @media (prefers-reduced-motion:reduce) {   .live-row.on .live-l i::after { animation:none; } .live-row.on .live-l i::after { transform:scaleX(.5); } }
 .shot .uz-act-btn { font-size:14px; padding:8px 10px; }
-.pay-link-btn { font-size:16px; }
 .seg svg { width:54px; height:36px; color:var(--blue); }
 .seg button.v-yuk svg { color:#C9561F; }
 .live-ic svg { width:26px; height:24px; }
@@ -1981,3 +1969,29 @@ button:focus-visible, a:focus-visible, [role=button]:focus-visible { outline:3px
   .pg-z, .pg-f, .pg-no, .pg-m, .pg-t, .pg-w { animation:none!important; }
   .pg-z { transform:translate(-87.5px,-80px) scale(2.25); } .pg-z.tx { transform:translate(-200px,-125px) scale(2.25); } .pg-f { stroke:#1D9E75; } .pg-t { opacity:1; }
 }
+
+/* ---------- To'lov sahifasi ---------- */
+.bill { padding:18px 16px 6px; border:1px solid var(--line); border-radius:18px; background:var(--card); }
+.bill > p { font-size:15px; color:var(--ink-2); }
+.bill > strong { display:block; margin-top:2px; font-size:32px; font-weight:700; line-height:1.2; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+.bill dl { margin-top:14px; }
+.bill dl > div { display:flex; align-items:center; justify-content:space-between; gap:14px; min-height:46px; border-top:1px solid var(--line); font-size:15px; }
+.bill dt { color:var(--ink-2); }
+.bill dd { min-width:0; font-weight:600; text-align:right; overflow-wrap:anywhere; }
+.ways { overflow:hidden; border:1px solid var(--line-2); border-radius:18px; background:var(--card); }
+.way { display:flex; align-items:center; gap:6px; min-height:74px; padding:10px 12px 10px 18px; }
+.way + .way { border-top:1px solid var(--line); }
+.way:active { background:var(--green-50); }
+.way > span { flex:1; min-width:0; }
+.way img { width:112px; height:auto; }
+.way b { font-size:16px; font-weight:600; }
+.way small { display:block; margin-top:6px; font-size:14px; line-height:1.2; color:var(--ink-2); }
+.way i { font-style:normal; font-size:16px; font-weight:600; color:var(--green-700); }
+.way svg { width:20px; height:20px; flex:none; color:var(--green-700); }
+.pay-info { display:grid; gap:8px; margin:16px 2px 6px; font-size:14.5px; line-height:1.5; color:var(--ink-2); }
+.pay-info a { font-weight:600; color:var(--green-700); white-space:nowrap; }
+.pay-brands { margin:14px 0; }
+.pay-brands > div { display:grid; grid-template-columns:repeat(3,1fr); align-items:center; gap:18px; max-width:300px; }
+.pay-brands img { width:100%; height:auto; }
+.pay-brands small { display:block; margin-top:9px; font-size:14px; color:var(--ink-2); }
+@media (max-width:350px) { .bill > strong { font-size:28px; } .way { padding-left:14px; } }

@@ -484,8 +484,12 @@ function compressImage(file, maxDim, quality, cb) {
   reader.readAsDataURL(file);
 }
 
-// To'lov tizimlari o'z rangida: "nima bilan to'lanadi" degan har joyda bir xil ko'rinadi
+// To'lov tizimining o'z logosi
+function payLogo(k) {
+  return `<img src="img/pay/${k}.webp" alt="${PAY_NAMES[k]}" width="${PAY_SIZE[k][0]}" height="${PAY_SIZE[k][1]}">`;
+}
+// "Nima bilan to'lanadi": ariza yuborishdan oldin ko'rinadigan qator
 function payBrands() {
-  return `<div class="pay-brands">${Object.keys(PAY_NAMES).map((k) => `<span class="p-${k}">${PAY_NAMES[k]}</span>`).join('')}
+  return `<div class="pay-brands"><div>${Object.keys(PAY_NAMES).map(payLogo).join('')}</div>
     <small>${tt('Paynet ilovasida 2,2% gacha keshbek')}</small></div>`;
 }

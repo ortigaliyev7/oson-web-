@@ -6,6 +6,19 @@
    ============================================================ */
 
 const UZ_RU = {
+  // To'lov sahifasi
+  "To'lanadigan summa": "К оплате",
+  "Polis muddati": "Срок полиса",
+  "Pul oluvchi": "Получатель",
+  "Sug'urta kompaniyasi": "Страховая компания",
+  "Nima bilan to'laysiz?": "Чем оплатить?",
+  "To'lash": "Оплатить",
+  "Bank kartasi": "Банковская карта",
+  "To'lov havolasi": "Ссылка на оплату",
+  "To'lov tizimining o'z sahifasi ochiladi, karta ma'lumotingiz bizga kelmaydi.": "Откроется страница самой платёжной системы, данные карты к нам не попадают.",
+  "To'laganingizdan keyin polis odatda 5–10 daqiqada shu yerda chiqadi. Haqiqiyligini polisdagi QR-koddan tekshirsangiz bo'ladi.": "После оплаты полис обычно появляется здесь за 5–10 минут. Подлинность можно проверить по QR-коду на полисе.",
+  "«EVAZ» MChJ": "ООО «EVAZ»",
+  "Savol bo'lsa, qo'ng'iroq qiling": "Есть вопрос? Позвоните",
   // AI operator (kirish sahifasi) va bonusni kartaga olish
   "Savolingizni yozing...": "Напишите вопрос...",
   "Sug'urta olish": "Оформить полис",
@@ -313,7 +326,6 @@ const UZ_RU = {
   "Iltimos, qaytadan ariza yuboring": 'Пожалуйста, отправьте заявку заново',
   "Arizangiz ko'rib chiqilmoqda": 'Ваша заявка рассматривается',
   "To'lov uchun SMS orqali havola yuborildi — telefoningizni tekshiring": 'Ссылка для оплаты отправлена по SMS — проверьте телефон',
-  "To'lovni amalga oshirish": 'Оплатить',
   'Narxni tasdiqlang': 'Подтвердите цену',
 
   // Ariza oqimi va bosh sahifa (js/flow.js)
@@ -1061,7 +1073,7 @@ function tt(uzText) {
    o'giriladi (yangi qo'shilgani ham), shuning uchun alohida tarjima yuritilmaydi.
    Raqam aralash kodlar (40A123BC), havolalar va [data-raw] ichidagilar tegilmaydi.
    ============================================================ */
-const CYR_KEEP = /^(?:AI|Click|Payme|Paynet|Telegram|Instagram|PDF|QR|SMS|Excel|GPS|VIN|ID|EMIL|UZ|osugurta|uz|com|https?|www)$/i;
+const CYR_KEEP = /^(?:AI|EVAZ|Click|Payme|Paynet|Telegram|Instagram|PDF|QR|SMS|Excel|GPS|VIN|ID|EMIL|UZ|osugurta|uz|com|https?|www)$/i;
 const CYR_WORDS = { jshshir: 'ЖШШИР', stir: 'СТИР', osago: 'ОСАГО', mchj: 'МЧЖ', sentabr: 'сентябр', oktabr: 'октябр' };
 const CYR_ONE = { a:'а',b:'б',d:'д',e:'е',f:'ф',g:'г',h:'ҳ',i:'и',j:'ж',k:'к',l:'л',m:'м',n:'н',o:'о',p:'п',q:'қ',r:'р',s:'с',t:'т',u:'у',v:'в',x:'х',y:'й',z:'з',c:'с',w:'в',
   "o'":'ў',"g'":'ғ',sh:'ш',ch:'ч',yo:'ё',yu:'ю',ya:'я',ye:'е' };

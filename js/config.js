@@ -161,8 +161,10 @@ function getPrice(vehicle, region, duration) {
 const META_PIXEL = '';
 
 // === TO'LOV USULLARI ===
-// Ranglar css/style.css da: .p-click, .p-payme, .p-paynet (kompaniyalarning o'z saytidan olingan)
+// Mijozga logolar ko'rinadi (img/pay). Admin paneldagi ranglar css/style.css da: .p-click, .p-payme, .p-paynet
 const PAY_NAMES = { click: 'Click', payme: 'Payme', paynet: 'Paynet' };
+const PAY_SIZE = { click: [447, 112], payme: [453, 132], paynet: [442, 96] };
+const SUPPORT_TEL = '+998907772477';
 
 // === HUJJAT TURLARI (egasi) ===
 const OWNER_DOCS = [
@@ -203,7 +205,8 @@ const STATUS_COLOR = {
 const DONE_STATUSES = ['policy_ready','completed','rejected'];
 
 function fmtSom(n) {
-  return (n || 0).toLocaleString('ru-RU').replace(/,/g, ' ') + " so'm";
+  const ru = typeof getLang === 'function' && getLang() === 'ru'; // admin panelda til yo'q
+  return (n || 0).toLocaleString('ru-RU').replace(/,/g, ' ') + (ru ? ' сум' : " so'm");
 }
 function fmtDate(ts) {
   if (!ts) return '';
