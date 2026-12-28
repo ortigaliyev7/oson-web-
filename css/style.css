@@ -1433,6 +1433,26 @@ button.switch-row:focus-visible, .seg button:focus-visible { outline:3px solid v
 .po-btns .btn { flex:1 1 auto; }
 .po-go { margin-bottom:14px; }
 .po-num { font-size:20px; letter-spacing:.04em; font-variant-numeric:tabular-nums; }
+/* ── Bonus g'ildiragi ── */
+.spin { margin:12px 0; padding:20px 16px 16px; border:1px solid #EBD9A0; border-radius:var(--r-lg); background:linear-gradient(180deg,#FFFBEF,var(--card)); }
+.spin h3 { font-size:21px; line-height:1.2; }
+.spin > p { margin-top:6px; font-size:16px; line-height:1.45; color:var(--ink-2); }
+.spin-w { max-width:320px; margin:20px auto 16px; }
+.wh { position:relative; }
+.wh svg { display:block; width:100%; height:auto; }
+.wh .wh-top { position:absolute; left:0; top:0; overflow:visible; }
+.spin .spin-n { margin:12px 0 0; font-size:14.5px; line-height:1.45; color:var(--ink-2); text-align:center; }
+.spin-n a { font-weight:600; color:var(--green-700); text-decoration:underline; text-underline-offset:3px; }
+#whTurn text { font-family:'Sora','Inter',sans-serif; }
+#whTurn.go { transition:transform 5s cubic-bezier(.12,.72,.08,1); }
+.spin-r { display:flex; align-items:center; gap:14px; }
+.spin-r > b { flex:none; min-width:76px; height:76px; padding:0 8px; display:flex; align-items:center; justify-content:center; border-radius:22px; background:#F2BE3C; color:#3A2C00; font:800 27px/1 'Sora','Inter',sans-serif; }
+.spin-r strong { display:block; font-size:25px; font-weight:700; line-height:1.2; font-variant-numeric:tabular-nums; }
+.spin-r span { display:block; margin-top:3px; font-size:15px; line-height:1.35; color:var(--ink-2); }
+#spinPay > div { margin:16px 0 0; }
+.rules h3 { margin-top:18px; font-size:17px; } .rules h3:first-child { margin-top:0; }
+.rules p { margin-top:5px; font-size:16px; line-height:1.5; color:var(--ink-2); }
+.rules a { font-weight:600; color:var(--green-700); }
 .err-text { min-height:22px; margin:8px 0; font-size:15px; font-weight:600; color:#B42318; }
 
 /* ════════════════════════════════════════════════

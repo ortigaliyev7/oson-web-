@@ -47,6 +47,9 @@ const App = {
     });
     await this.initTelegramWebApp();
     this.initTheme();
+    // Botdagi tugma aniq arizani ochadi (?ariza=...)
+    const one = new URLSearchParams(location.search).get('ariza');
+    if (/^[A-Za-z0-9]{10,24}$/.test(one || '')) history.replaceState(null, '', `${location.pathname}#/status/${one}`);
 
     this.route();
     this.loadSettings();
@@ -446,6 +449,7 @@ const App = {
       case 'ai':       return this.viewAI();
       case 'notifications': return this.viewNotifications();
       case 'bonus':    return this.viewBonusClient();
+      case 'aksiya':   return this.viewAksiya();
       case 'cars':     return this.viewCars(rest[0]);
       case 'accident': return this.viewAccident();
       case 'other':    return this.viewOther();
@@ -508,9 +512,9 @@ const App = {
   // ---------- BONUSNI KARTAGA OLISH ----------
   // Mijoz karta yuboradi → biz o'tkazamiz → cheki shu yerda → balans 0 bo'ladi
   payoutCard(cfg, ub) {
-    const p = ub.payout, days = +cfg.payout_days || 7, date = (t) => fmtDay(+t);
+    const p = ub.payout, days = +cfg.payout_days || 7, date = (t) => fmtDay(+t), take = ub.take === undefined ? ub.balance : ub.take; // hozir so'rash mumkin bo'lgan summa
     const ask = (lab) => `<button class="btn btn-primary btn-block" onclick="App.payoutForm()">${I.card} ${tt(lab)}</button>`;
-    this._payout = { amount: ub.balance, days };
+    this._payout = { amount: take, days };
     let html = '';
     if (p && p.status === 'open') return `
       <div class="po-card">
@@ -533,9 +537,9 @@ const App = {
     }
     if (p && p.status === 'rejected') html += `<div class="hint-row bad">${I.warn}<span><b>${tt("Bonus so'rovi qaytarildi")}.</b> ${esc(p.reason)}</span></div>`;
     if (!(ub.balance > 0)) return html;
-    if (ub.payout_locked) return html + `<div class="bxn-wait">${I.clock} ${tt("Bonusni kartaga olishgacha qolgan kun")}: ${ub.payout_available_in_days}</div>`;
-    if (ub.balance < (+cfg.payout_min || 0)) return html + `<div class="bxn-wait">${I.clock} ${tt('Kartaga olish uchun eng kam bonus')}: ${fmtSom(cfg.payout_min)}</div>`;
-    return html + `<div class="po-go">${ask('Bonusni kartaga olish')}<p>${tt("Karta raqamini yuborasiz, pulni o'tkazib, chekini beramiz. Muddati, kun")}: ${days}</p></div>`;
+    if (ub.payout_locked && !(take > 0)) return html + `<div class="bxn-wait">${I.clock} ${tt("Bonusni kartaga olishgacha qolgan kun")}: ${ub.payout_available_in_days}</div>`;
+    if (!(take > 0) || ub.take === undefined && ub.balance < (+cfg.payout_min || 0)) return html + `<div class="bxn-wait">${I.clock} ${tt('Kartaga olish uchun eng kam bonus')}: ${fmtSom(cfg.payout_min)}</div>`;
+    return html + `<div class="po-go">${ask('Bonusni kartaga olish')}<p>${payPlan(days)}</p></div>`;
   },
   payoutForm(change) {
     const o = this._payout || {};
@@ -570,7 +574,7 @@ const App = {
       await ClientAPI.payoutRequest(card, holder, this._poSure === card);
       closeModal();
       toast(tt("So'rov qabul qilindi"), 'success');
-      this.viewBonusClient();
+      this.payoutShow();
     } catch (e) {
       setLoading(btn, false);
       const check = e.data && e.data.code === 'check';
@@ -578,6 +582,8 @@ const App = {
       err.textContent = tt(e.message) + (check ? '. ' + tt("Raqam to'g'ri bo'lsa, yana bir marta yuboring.") : '');
     }
   },
+  // So'rov Bonus bo'limidan ham, arizadagi g'ildirak ostidan ham yuboriladi
+  payoutShow() { const m = location.hash.match(/^#\/status\/([^/]+)/); return m ? this.viewStatus(m[1]) : this.viewBonusClient(); },
   payoutCancel() {
     showModal(`<h3 class="modal-title">${tt("So'rovni bekor qilasizmi?")}</h3><p class="modal-p">${tt('Bonusingiz joyida qoladi, keyin qayta yuborsangiz bo\'ladi.')}</p>
       <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">${tt("Yo'q")}</button><button class="btn btn-primary" onclick="App.payoutCancelYes()">${tt('Ha, bekor qilaman')}</button></div>`);
@@ -585,10 +591,10 @@ const App = {
   async payoutCancelYes() {
     closeModal();
     try { await ClientAPI.payoutCancel(); toast(tt("So'rov bekor qilindi"), 'success'); } catch (e) { toast(tt(e.message), 'err'); }
-    this.viewBonusClient();
+    this.payoutShow();
   },
   async payoutConfirm(id, ok) {
-    try { await ClientAPI.payoutConfirm(id, ok); toast(tt(ok ? 'Rahmat!' : 'Operatorga xabar berdik'), 'success'); this.viewBonusClient(); }
+    try { await ClientAPI.payoutConfirm(id, ok); toast(tt(ok ? 'Rahmat!' : 'Operatorga xabar berdik'), 'success'); this.payoutShow(); }
     catch (e) { toast(tt(e.message), 'err'); }
   },
   async viewBonusClient() {
@@ -1295,6 +1301,7 @@ const App = {
       ${policyUrl && isReady ? `
         <div class="two"><a class="btn ${daysLeft(expTs) < 30 ? 'btn-ghost' : 'btn-primary'}" href="${policyUrl}" target="_blank" download>${I.pdf} ${tt('Ochish')}</a>
           <button class="btn btn-ghost pol-share" onclick="App.sharePolicy(this,'${policyUrl}','${esc(cleanPlateText(a.tex_plate))}')">${I.upload} ${tt('Yuborish')}</button></div>` : ''}
+      ${isReady ? this.wheelCard(a) : ''}
       ${isReady && daysLeft(expTs) < 30 && savedPolicies([a]).length ? `<button class="btn btn-primary btn-block" onclick="App._mine=[App._shown];App.renewSaved('${esc(appId)}')">${I.refresh} ${tt('Polisni yangilash')}</button>` : ''}
 
       ${(() => {
@@ -1340,6 +1347,7 @@ const App = {
       ${can.cancel ? `<button class="flow-alt danger" onclick="App.cancelAsk('${esc(appId)}',${!!(a.payment_links || []).length})">${tt('Arizani bekor qilish')}</button>` : ''}
       ${can.remove ? `<button class="flow-alt danger" onclick="App.removeAsk('${esc(appId)}')">${tt("Arizani o'chirish")}</button>` : ''}`;
     this._reviewRating = 0;
+    this.wheelPay(a.wheel);
     // To'lov tugmasi chiqishini mijoz sahifani yangilamasdan ko'rsin (socket uzilgan bo'lsa ham)
     clearTimeout(this._stT);
     if (!isReady && !isRejected) this.pollStatus(appId, 20);
