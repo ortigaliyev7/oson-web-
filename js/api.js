@@ -105,6 +105,13 @@ const ClientAPI = {
     list.forEach(x => { if (x.photo) fd.append(`photo_license_${x.n}`, dataURLtoBlob(x.photo), 'guvohnoma.jpg'); });
     return req(`/apps/${id}/driver-license`, { method:'POST', body: fd, isForm: true, token: clientToken(), timeout: 90000 });
   },
+  // Robot qayta so'ragan texpasport: bitta tomonining rasmi (photo, side) yoki yozilgan ma'lumot (values)
+  texPhoto: (id, { photo, side, values }) => {
+    const fd = new FormData();
+    if (photo) { fd.append('side', side); fd.append('photo_tex', dataURLtoBlob(photo), 'texpasport.jpg'); }
+    if (values) fd.append('values', JSON.stringify(values));
+    return req(`/apps/${id}/tex-photo`, { method:'POST', body: fd, isForm: true, token: clientToken(), timeout: 90000 });
+  },
   benefit: (id, photo) => {
     const fd = new FormData();
     fd.append('use', photo ? '1' : '0');
