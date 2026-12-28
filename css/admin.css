@@ -426,7 +426,7 @@ button.kv.ok b{color:var(--green-600)}
 .owed{color:#B42318;white-space:nowrap;font-variant-numeric:tabular-nums}
 #pgBox>[data-g]{display:none}
 #pgBox[data-tab=work]>[data-g=work],#pgBox[data-tab=cli]>[data-g=cli],#pgBox[data-tab=sec]>[data-g=sec],
-#pgBox[data-tab=pay]>[data-g=pay],#pgBox[data-tab=rates]>[data-g=rates],#pgBox[data-tab=tier]>[data-g=tier]{display:block}
+#pgBox[data-tab=pay]>[data-g=pay],#pgBox[data-tab=wheel]>[data-g=wheel],#pgBox[data-tab=rates]>[data-g=rates],#pgBox[data-tab=tier]>[data-g=tier]{display:block}
 .mini{margin-top:12px}
 .mini summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--green-700)}
 .mini .inp{margin-top:8px}
@@ -475,6 +475,12 @@ button.kv.ok b{color:var(--green-600)}
 .po-sum{flex:none;font-weight:800;color:var(--green-700)}
 .po-due{margin:4px 0 8px;font-size:14px;color:var(--ink-2)}
 .po-row.late .po-due b,.po-bad{color:#B42318}
+.bonus-user-row>div:first-child>span{display:block}
+.wh-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:4px 0 8px}
+.wh-sum>div{padding:10px 12px;border:1px solid var(--line);border-radius:12px}
+.wh-sum span{display:block;font-size:12.5px;color:var(--ink-2)}.wh-sum b{display:block;margin-top:3px;font-size:15px}.wh-sum .due{color:#B45309}
+.wh-r{text-align:right;flex:none}.bonus-user-row .wh-st{display:inline-block;margin-top:4px;padding:3px 9px;border-radius:99px;background:var(--line);font-size:12px;font-weight:600}
+.bonus-user-row .wh-st.wait{background:#FEF3E2;color:#92400E}.bonus-user-row .wh-st.open{background:#E3EDFD;color:#1B4FAE}.bonus-user-row .wh-st.ok{background:var(--green-100);color:var(--green-800)}
 .po-act,.bur-act{display:flex;flex-wrap:wrap;gap:8px}
 .po-act{margin-top:10px}
 .po-set{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:14px}
