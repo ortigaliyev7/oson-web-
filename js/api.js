@@ -148,6 +148,9 @@ const ClientAPI = {
   payoutCancel:  () => req('/referral/payout', { method:'DELETE', token: clientToken() }),
   payoutConfirm: (id, ok) => req(`/referral/payout/${id}/confirm`, { method:'POST', body:{ ok }, token: clientToken() }),
 
+  // Bonus g'ildiragi: natija serverdan keladi, takror so'rov ham o'shani qaytaradi
+  wheelSpin: (id) => req(`/referral/wheel/${encodeURIComponent(id)}`, { method:'POST', body:{}, token: clientToken() }),
+
   // Web Push (brauzer bildirishnomasi)
   vapidPublic: () => req('/client/vapid-public'),
   webPushSubscribe: (phone, sub) => req(`/client/${encodeURIComponent(phone)}/web-push-subscribe`, { method:'POST', body:{ subscription: sub }, token: clientToken() }),
@@ -225,6 +228,7 @@ const AdminAPI = {
     return req(`/referral/admin/payouts/${id}/pay`, { method:'POST', body: fd, isForm:true, token: adminToken(), timeout: 60000 });
   },
   payoutReject:  (id, reason) => req(`/referral/admin/payouts/${id}/reject`, { method:'POST', body:{ reason }, token: adminToken() }),
+  wheelList:     () => req('/referral/admin/wheel', { token: adminToken() }),
   askCard:       (phone) => req(`/referral/admin/ask-card/${encodeURIComponent(phone)}`, { method:'POST', token: adminToken() }),
   refPayout:     (phone) => req(`/referral/admin/payout/${encodeURIComponent(phone)}`, { method:'POST', token: adminToken() }),
 

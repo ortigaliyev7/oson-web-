@@ -2012,8 +2012,8 @@ const Admin = {
     this.root.innerHTML = this.shell('bonus', this.loadingBlock());
     this._bonusSearch = '';
     try {
-      const [cfg, ov, rt, po] = await Promise.all([
-        AdminAPI.refConfig(), AdminAPI.refOverview(), AdminAPI.refRating(), AdminAPI.payouts().catch(() => null),
+      const [cfg, ov, rt, po, wh] = await Promise.all([
+        AdminAPI.refConfig(), AdminAPI.refOverview(), AdminAPI.refRating(), AdminAPI.payouts().catch(() => null), AdminAPI.wheelList().catch(() => null),
       ]);
       this._refCfg = cfg;
       this._po = po || { open: [], done: [] };
@@ -2067,7 +2067,7 @@ const Admin = {
         </div>`;
       };
 
-      const content = `<h1 class="adm-h1">Mijoz bonuslari</h1>` + this.tabs('bonus', [['pay', "To'lash"], ['rates', 'Stavkalar'], ['tier', 'Darajalar']], `
+      const content = `<h1 class="adm-h1">Mijoz bonuslari</h1>` + this.tabs('bonus', [['pay', "To'lash"], ...(wh ? [['wheel', "G'ildirak"]] : []), ['rates', 'Stavkalar'], ['tier', 'Darajalar']], `
 
         <div class="adm-card setting-card" data-g="rates" style="max-width:640px">
           <div class="setting-row">
@@ -2144,6 +2144,7 @@ const Admin = {
         </div>
 
         </div>
+        ${wh ? this.wheelTab(cfg, wh) : ''}
         ${po ? `<div class="adm-card" data-g="pay">
           <h3 class="adm-card-title">Karta yuborgan mijozlar (${po.open.length})</h3>
           ${po.open.length ? po.open.map(p => this.payoutRow(p)).join('') : `<p class="muted-text" style="padding:6px 0">Hozircha so'rov yo'q. Mijoz karta yuborsa, sizga Telegramda ham xabar keladi.</p>`}
@@ -2223,11 +2224,60 @@ const Admin = {
       <div class="po-due">${fmtPhone(p.phone)} · ${p.late ? `<b>Muddati o'tdi (${fmtDay(p.due_at)})</b>` : `${fmtDay(p.due_at)} gacha, ${left} kun qoldi`}</div>
       ${this.kv('Karta raqami', p.card.replace(/(\d{4})(?=\d)/g, '$1 '), true)}
       ${this.kv('Karta egasi', p.holder, true)}
+      ${(p.wheel || []).map(w => this.kv(`G'ildirak${w.plate ? ` · ${esc(w.plate)}` : ''}`, `${fmtSom(w.base)}dan ${w.percent}%: ${fmtSom(w.amount)}`)).join('')}
       <div class="po-act">
         <button class="btn btn-primary btn-sm" onclick="Admin.payoutPay('${esc(p.id)}')">${I.upload || I.doc} Chekni yuklash</button>
         <button class="btn btn-ghost btn-sm" onclick="Admin.payoutReject('${esc(p.id)}')">Qaytarish</button>
       </div>
     </div>`;
+  },
+  // ---------- BONUS G'ILDIRAGI ----------
+  wheelTab(cfg, wh) {
+    const STATE = { wait: ['Karta yubormagan', 'wait'], open: ['Karta yuborgan', 'open'], paid: ["To'langan", 'ok'], used: ['Chegirmaga ishlatgan', ''] };
+    const day = cfg.wheel_until ? new Date(+cfg.wheel_until + 5 * 36e5).toISOString().slice(0, 10) : '';
+    return `<div class="adm-card setting-card" data-g="wheel" style="max-width:640px">
+        <div class="setting-row">
+          <div class="setting-txt"><h3>Bonus g'ildiragi</h3><p>Puli to'lanib, polisi tayyor bo'lgan mijoz bir marta aylantiradi. Yoqilishidan oldin tayyor bo'lgan polislarga chiqmaydi.</p></div>
+          <button class="toggle ${cfg.wheel_enabled ? 'on' : ''}" id="tgWheel" aria-label="Bonus g'ildiragi" onclick="Admin.wheelToggle(${!cfg.wheel_enabled})"><span class="toggle-knob"></span></button>
+        </div>
+        <div class="po-set">
+          <div class="field"><label for="whMin">Eng kam foiz</label><input class="inp" id="whMin" inputmode="numeric" value="${+cfg.wheel_min}" oninput="Admin.wheelHint()"></div>
+          <div class="field"><label for="whMax">Eng ko'p foiz</label><input class="inp" id="whMax" inputmode="numeric" value="${+cfg.wheel_max}" oninput="Admin.wheelHint()"></div>
+          <div class="field"><label for="whUntil">Aksiya tugaydigan kun</label><input class="inp" id="whUntil" type="date" value="${day}"></div>
+        </div>
+        <p class="hint" id="whHint">${this.wheelCost(+cfg.wheel_min, +cfg.wheel_max)}</p>
+        <p class="hint">G'ildirak yoqiq paytda "O'ziga sug'urta uchun bonus (cashback)" berilmaydi: bitta polisga ikki marta to'lanmaydi. Do'stini taklif qilgan mijozning bonusi eskicha qoladi.</p>
+        <button class="btn btn-primary btn-sm" style="margin-top:12px" onclick="Admin.wheelSave()">Saqlash</button>
+      </div>
+      <div class="adm-card" data-g="wheel">
+        <h3 class="adm-card-title">Yutuqlar (${wh.count})</h3>
+        <div class="wh-sum"><div><span>Jami</span><b>${fmtSom(wh.total)}</b></div><div><span>To'lanishi kerak</span><b class="due">${fmtSom(wh.wait + wh.open)}</b></div><div><span>To'langan</span><b>${fmtSom(wh.paid)}</b></div></div>
+        ${wh.items.length ? wh.items.map(x => `<div class="bonus-user-row"><div><b>${esc(x.name)}</b><span>${fmtPhone(x.phone)}${x.plate ? ` · ${esc(x.plate)}` : ''}</span><span>${fmtSom(x.base)}dan ${+x.percent}% · ${fmtDay(x.at)}</span></div>
+          <div class="wh-r"><b class="bur-bal">${fmtSom(x.amount)}</b><span class="wh-st ${STATE[x.state][1]}">${STATE[x.state][0]}</span></div></div>`).join('') : `<p class="muted-text" style="padding:6px 0">Hali hech kim aylantirmagan.</p>`}
+      </div>`;
+  },
+  wheelCost(a, b) {
+    if (!(a > 0 && b > 0)) return 'Foizlarni butun son bilan yozing.';
+    const avg = (a + b) / 2, top = Math.max(a, b);
+    return `Hamma foiz teng tushadi, o'rtacha ${String(avg).replace('.', ',')}%. 160 000 so'mlik polisdan o'rtacha ${fmtSom(Math.round(1600 * avg))}, eng ko'pi ${fmtSom(1600 * top)} qaytarasiz.`;
+  },
+  wheelHint() {
+    const v = (id) => Math.min(25, +document.getElementById(id).value.replace(/\D/g, '') || 0);
+    document.getElementById('whHint').textContent = this.wheelCost(v('whMin'), v('whMax'));
+  },
+  async wheelToggle(on) {
+    if (on && !confirm("Yoqsangiz, shu daqiqadan keyin tayyor bo'lgan har bir polis egasi g'ildirak aylantiradi va yutug'ini sizdan oladi. Yoqilsinmi?")) return;
+    if (await this.wheelSave({ wheel_enabled: on })) this.viewBonus();
+  },
+  async wheelSave(more) {
+    const num = (id) => +document.getElementById(id).value.replace(/\D/g, ''), day = document.getElementById('whUntil').value;
+    if (!(num('whMin') > 0 && num('whMax') > 0)) { toast('Foizlarni butun son bilan yozing', 'err'); return false; }
+    try {
+      const { config: c } = await AdminAPI.refSaveConfig({ wheel_min: num('whMin'), wheel_max: num('whMax'), wheel_until: day ? Date.parse(`${day}T23:59:59+05:00`) : 0, ...more });
+      document.getElementById('whMin').value = c.wheel_min; document.getElementById('whMax').value = c.wheel_max; this.wheelHint();
+      toast('Saqlandi', 'ok');
+      return true;
+    } catch (e) { toast(e.message, 'err'); return false; }
   },
   payoutDone(p) {
     const mark = p.status === 'rejected' ? `Qaytarilgan: ${esc(p.reason)}` : p.confirmed === 'yes' ? 'Mijoz oldi' : p.confirmed === 'no' ? `<b class="po-bad">Mijoz pul tushmadi dedi</b>` : "To'langan";
