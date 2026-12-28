@@ -105,7 +105,7 @@ Object.assign(App, {
   },
   // Mijozdan javob yoki to'lov kutilayotgan ariza
   aiWaits(a) {
-    return { price: 'Narxni tasdiqlashingiz kerak.', owner: 'Mashina egasining pasporti kerak.', benefit: "Imtiyoz bo'yicha guvohnoma rasmi kerak.", license: 'Haydovchilik guvohnomasi rasmi kerak.',
+    return { price: 'Narxni tasdiqlashingiz kerak.', owner: 'Mashina egasining pasporti kerak.', benefit: "Imtiyoz bo'yicha guvohnoma rasmi kerak.", license: 'Haydovchilik guvohnomasi rasmi kerak.', tex: 'Texpasportning tiniq rasmi kerak.',
       info: "Hujjat yetishmayapti, arizani ochib ko'ring.", pay: "Polis yozildi, to'lovingiz kutilmoqda." }[a.wait] || '';
   },
   aiAppText(a) {
@@ -605,6 +605,8 @@ function docSample(kind) {
   const body = {
     policy: `<rect x="3" y="3" width="154" height="98" rx="5" fill="#fff" stroke="#7BC6AF" stroke-width="2"/>${L(14, 14, 62, .5)}${L(14, 25, 48)}${L(14, 46, 56)}${L(14, 57, 62)}${L(14, 79, 118)}${L(14, 90, 96)}${qr(107, 11)}${mark(86, 50, 66, 17, 'EMIL 1234567', 8.5)}`,
     tex: `${card}${L(48, 13, 64, .5)}${mark(16, 27, 84, 20, '40 A 123 BC', 11)}${L(16, 58, 100)}${L(16, 70, 82)}${L(16, 82, 110)}`,
+    texnum: `${card}${L(16, 14, 104)}${L(16, 26, 62, .5)}${mark(16, 34, 128, 18, 'ABC12345678901234', 10.5)}${L(16, 59, 70, .5)}${mark(16, 67, 88, 18, 'ABCD123456', 10.5)}${L(16, 91, 96)}`,
+    texname: `${card}${L(48, 13, 64, .5)}${L(16, 26, 92)}${mark(16, 36, 78, 18, 'COBALT', 11)}${L(16, 61, 110)}${mark(16, 71, 84, 18, '15.03.2020', 10.5)}${L(16, 95, 60)}`,
     texback: `${card}${L(16, 15, 110)}${L(16, 27, 92)}${L(16, 39, 118)}${L(16, 51, 70)}${mark(42, 70, 78, 20, 'AAF1234567', 11)}`,
     passport: `${card}${L(48, 12, 64, .5)}${face(13, 25)}${L(58, 28, 60)}${L(58, 40, 44)}${mark(58, 52, 76, 18, 'AA1234567', 11)}${L(13, 80, 130)}${L(13, 90, 130)}`,
     license: `${card}${L(13, 11, 90, .5)}${face(13, 22)}${mark(58, 24, 88, 18, '4a. 15.03.2020', 10)}${L(58, 50, 60)}${mark(58, 62, 88, 18, '5. AF1234567', 10)}${L(13, 88, 120)}`,
@@ -634,10 +636,28 @@ function policyGuide() {
     </svg>
     <p><b>${tt('Faqat birinchi betini, yaqinroqdan oling')}</b><span>${tt("Ikki joy aniq ko'rinsa yetadi: QR-kod tagidagi polis raqami va mashina raqami")}</span></p></div>`;
 }
+// Texpasportni qanday suratga olish: uzoqdan karta kichik va yozuvi xira, yaqindan esa kadrni to'ldiradi. Harakati policyGuide niki bilan bir xil
+function texGuide() {
+  const L = (x, y, w, o) => `<rect x="${x}" y="${y}" width="${w}" height="2.4" rx="1.2" fill="#0F6E56" opacity="${o || .2}"/>`;
+  const row = (y, label, w, t) => `<text x="107" y="${y}" font-family="Inter,sans-serif" font-weight="600" font-size="4.6" fill="#0F6E56">${tt(label)}</text><rect x="106" y="${y + 2.4}" width="${w}" height="10" rx="2.5" fill="#FFF3C4" stroke="#E0A106" stroke-width="1.3"/><text x="${106 + w / 2}" y="${y + 9.7}" text-anchor="middle" font-family="Inter,sans-serif" font-weight="700" font-size="6.2" fill="#0E1A16" data-raw>${t}</text>`;
+  const tick = (c, x, y) => `<g class="pg-t ${c}"><circle cx="${x}" cy="${y}" r="4.6" fill="#1D9E75"/><path d="M${x - 2} ${y}l1.5 1.6 2.7-3" fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+  const corner = (x, y, a, b) => `M${x + 22 * a} ${y}H${x}V${y + 22 * b}`;
+  return `<div class="pol-guide"><svg viewBox="0 0 320 200" role="img" aria-label="${tt("Yaqinroqdan, yorug' joyda oling")}">
+      <rect width="320" height="200" fill="#DDF1EA"/>
+      <g class="pg-z tx"><rect x="100" y="62" width="120" height="76" rx="5" fill="#fff" stroke="#7BC6AF" stroke-width="1.2"/>${L(107, 69, 66, .4)}${L(107, 74, 88)}
+        ${row(84, 'Kuzov raqami', 78, 'ABC12345678901234')}${row(104, 'Dvigatel raqami', 52, 'ABCD123456')}${L(107, 123, 96)}${L(107, 129, 74)}${tick('t1', 184, 87)}${tick('t2', 158, 107)}</g>
+      <path class="pg-f" d="${corner(14, 12, 1, 1)}${corner(306, 12, -1, 1)}${corner(14, 188, 1, -1)}${corner(306, 188, -1, -1)}" fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+      <g class="pg-no"><circle cx="160" cy="100" r="22" fill="#D92D20"/><path d="M152 92l16 16M168 92l-16 16" stroke="#fff" stroke-width="5" stroke-linecap="round"/></g>
+      <rect class="pg-w" width="320" height="200" fill="#fff"/>
+    </svg>
+    <p><b>${tt("Yaqinroqdan, yorug' joyda oling")}</b><span>${tt("Karta ramkani to'ldirsin, yozuvi aniq ko'rinsin, yaltiramasin")}</span></p></div>`;
+}
 const SAMPLE_TIPS = {
   policy: "Polis raqami QR-kod tagida yozilgan. Faqat birinchi beti kerak, uni yaqinroqdan oling.",
   tex: 'Old tomonida mashina raqami yozilgan.',
   texback: 'Texpasport raqami: 3 ta harf va raqamlar.',
+  texnum: 'Orqa tomonida kuzov raqami va dvigatel raqami yozilgan. Kartani yaqinroqdan oling.',
+  texname: 'Old tomonida mashina rusumi va berilgan sanasi yozilgan. Kartani yaqinroqdan oling.',
   passport: "Pasportning rasmli beti yoki ID kartaning rasm bor tomoni. Raqami: 2 ta harf va 7 ta raqam.",
   license: "Haydovchilik guvohnomasining old tomoni. Berilgan sanasi 4a-bandda, raqami 5-bandda.",
   attorney: "Notarius bergan ishonchnoma. Hamma yozuvi rasmga tushsin: egasi va haydovchilar shundan o'qiladi.",

@@ -171,6 +171,17 @@ const OWNER_DOCS = [
   { id: 'license',  label: 'Haydovchilik guvohnomasi' },
 ];
 
+// === ROBOT QAYTA SO'RAYDIGAN TEXPASPORT YOZUVLARI (kalitlari backend bilan bir xil: services/texRead.js) ===
+const TEX_FIELD = {
+  vin: { label: 'Kuzov raqami', side: 'back', ph: 'ABC12345678901234', extra: 'maxlength="20"' },
+  engine: { label: 'Dvigatel raqami', side: 'back', ph: 'ABCD123456', extra: 'maxlength="20"' },
+  year: { label: 'Ishlab chiqarilgan yili', side: 'back', ph: '2019', extra: 'inputmode="numeric" maxlength="4"' },
+  model: { label: 'Rusumi', side: 'front', ph: 'COBALT', extra: 'maxlength="40"' },
+  given: { label: 'Berilgan sanasi', side: 'front', ph: '15.03.2020', extra: 'inputmode="numeric" maxlength="10"' },
+};
+// Ilova kamerasi tepasidagi yo'riq: hujjatni yaqindan olish muhim bo'lgan joylarda
+const CAM_HINT = { policy: 'Faqat birinchi betini, yaqinroqdan oling', texnum: "Yaqinroqdan, ramkani to'ldirib oling", texname: "Yaqinroqdan, ramkani to'ldirib oling" };
+
 // === STATUS MATNLARI VA RANGLARI ===
 const STATUS_LABEL = {
   new: 'Yangi', in_review: "Ko'rib chiqilmoqda", assigned: 'Biriktirildi',

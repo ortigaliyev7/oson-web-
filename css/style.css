@@ -1962,6 +1962,15 @@ button:focus-visible, a:focus-visible, [role=button]:focus-visible { outline:3px
 .pg-t { opacity:0; transform-box:fill-box; transform-origin:center; animation-name:pgTick1; }
 .pg-t.t2 { animation-name:pgTick2; }
 .pg-w { opacity:0; animation-name:pgShot; }
+.pg-z.tx { animation-name:pgZoomTex; }
+.own-ask .pol-guide { margin:0 0 14px; }
+.own-ask .pol-guide b { display:block; font-size:17px; font-weight:700; line-height:1.3; }
+.tex-need { display:grid; gap:7px; margin:0 0 14px; padding:0; list-style:none; }
+.tex-need li { display:flex; align-items:center; gap:9px; font-size:16px; line-height:1.3; color:#92400E; }
+.tex-need li.ok { color:var(--green-800); }
+.tex-need li svg { width:18px; height:18px; flex:none; }
+.tex-need li b { margin-left:auto; min-width:0; overflow-wrap:anywhere; text-align:right; color:var(--ink); }
+@keyframes pgZoomTex { 0%,24% { transform:none } 42%,95% { transform:translate(-200px,-125px) scale(2.25) } 100% { transform:none } }
 @keyframes pgZoom { 0%,24% { transform:none } 42%,95% { transform:translate(-87.5px,-80px) scale(2.25) } 100% { transform:none } }
 @keyframes pgFrame { 0%,28% { stroke:#D92D20 } 42%,95% { stroke:#1D9E75 } 100% { stroke:#D92D20 } }
 @keyframes pgNo { 0%,7% { opacity:0; transform:scale(.6) } 11%,22% { opacity:1; transform:scale(1) } 26%,100% { opacity:0; transform:scale(1) } }
@@ -1970,5 +1979,5 @@ button:focus-visible, a:focus-visible, [role=button]:focus-visible { outline:3px
 @keyframes pgShot { 0%,68% { opacity:0 } 69.500% { opacity:.85 } 73%,100% { opacity:0 } }
 @media (prefers-reduced-motion: reduce) {
   .pg-z, .pg-f, .pg-no, .pg-m, .pg-t, .pg-w { animation:none!important; }
-  .pg-z { transform:translate(-87.5px,-80px) scale(2.25); } .pg-f { stroke:#1D9E75; } .pg-t { opacity:1; }
+  .pg-z { transform:translate(-87.5px,-80px) scale(2.25); } .pg-z.tx { transform:translate(-200px,-125px) scale(2.25); } .pg-f { stroke:#1D9E75; } .pg-t { opacity:1; }
 }

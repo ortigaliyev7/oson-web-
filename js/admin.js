@@ -549,6 +549,7 @@ const Admin = {
     if (es === 'price_confirm') return q('wait', 'Mijoz yangi narxni tasdiqlashi kerak');
     if (es === 'owner_needed') return q('wait', (a.owner_ask || {}).why === 'holder' ? "Mijozdan mashina egasi kimligi so'raldi" : 'Mijozdan egasining pasporti kutilmoqda');
     if (es === 'license_needed') return q('wait', 'Mijozdan haydovchilik guvohnomasi kutilmoqda');
+    if (es === 'tex_needed') return q('wait', 'Mijozdan texpasportning tiniq rasmi kutilmoqda');
     if (st === 'need_more_info') return q('wait', 'Mijozdan hujjat kutilmoqda');
     if (es === 'price_declined') return q('act', 'Mijoz yangi narxga rozi emas', 'bad');
     if (st === 'approved') return q('act', "To'lov havolasini yuboring");
@@ -560,7 +561,7 @@ const Admin = {
     if (!this.robotTerm(a)) return q('act', `${a.duration || 'Muddat noma\'lum'} — qo'lda yoziladi`);
     if (es === 'dry_run_ok') return q('act', "Sinovdan o'tdi — polisni yozing");
     if (es === 'dry_run_price_mismatch') return q('act', 'Sinovda narx mos kelmadi');
-    const since = es === 'benefit_given' ? a.benefit_given_at : es === 'owner_given' ? a.owner_given_at : es === 'license_given' ? a.license_given_at : es === 'price_accepted' ? a.price_consent_at : (a.created_at || a.createdAt);
+    const since = es === 'benefit_given' ? a.benefit_given_at : es === 'owner_given' ? a.owner_given_at : es === 'license_given' ? a.license_given_at : es === 'tex_given' ? a.tex_given_at : es === 'price_accepted' ? a.price_consent_at : (a.created_at || a.createdAt);
     const fresh = Date.now() - new Date(since || 0).getTime() < 10 * 60000;
     if ((fresh || a.robot_ok) && this._erspSt && this._erspSt.auto && this.robotOn()) return q('wait', 'Robot polisni yozmoqda');
     return q('act', 'Yangi ariza');
@@ -859,6 +860,8 @@ const Admin = {
       text = "Robot egasini topa olmadi. Mijoz ilovada egasining hozirgi pasportini yuborsa, robot o'zi davom etadi.";
     } else if (es === 'license_needed') {
       text = `Portal bazasi ${((a.license_ask || {}).drivers || []).map(d => d.n + '-haydovchi').join(', ')} guvohnomasini bermadi. Mijoz ilovada yoki botda rasmini yuborsa, robot o'zi yozib davom etadi.`;
+    } else if (es === 'tex_needed') {
+      text = `Mashina portal bazasidan chiqmadi, texpasport rasmida esa bular o'qilmadi: ${((a.tex_ask || {}).miss || []).map(k => (TEX_FIELD[k] || {}).label || k).join(', ').toLowerCase()}. Mijoz ilovada yoki botda tiniq rasm yuborsa, robot o'zi yozib davom etadi.${a.ersp_retry_at ? ` Robot o'zi ham ${new Date(a.ersp_retry_at).toTimeString().slice(0, 5)} da yana urinadi.` : ''}`;
     } else if (st === 'need_more_info') {
       text = "Mijoz hujjatni yuborgach, davom etasiz. Pastdagi yozishuvdan eslatishingiz mumkin.";
     } else if (es === 'price_declined') {

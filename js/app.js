@@ -213,6 +213,11 @@ const App = {
         if (location.hash === `#/status/${d.app_id}`) this.viewStatus(d.app_id);
         this.refreshNotifCount();
       });
+      socket.on('tex_needed', (d) => {
+        if (!d.again) { playNotifSound(); toast(tt('Texpasportning tiniq rasmi kerak'), ''); }
+        if (location.hash === `#/status/${d.app_id}`) this.viewStatus(d.app_id);
+        this.refreshNotifCount();
+      });
       socket.on('benefit_needed', (d) => {
         playNotifSound();
         toast("Polis arzonroq bo'lishi mumkin", 'success');
@@ -1234,7 +1239,7 @@ const App = {
   },
   // Mijozga tushunarli holat: [matn, rang]. Ichki bosqichlar (biriktirildi, tasdiqlandi...) ko'rsatilmaydi
   appState(a) {
-    const w = { price: 'Narxni tasdiqlang', owner: 'Egasining pasporti kerak', benefit: 'Hujjat rasmi kerak', license: 'Guvohnoma rasmi kerak', info: 'Hujjat kerak', pay: "To'lovingiz kutilmoqda" }[a.wait];
+    const w = { price: 'Narxni tasdiqlang', owner: 'Egasining pasporti kerak', benefit: 'Hujjat rasmi kerak', license: 'Guvohnoma rasmi kerak', tex: 'Texpasport rasmi kerak', info: 'Hujjat kerak', pay: "To'lovingiz kutilmoqda" }[a.wait];
     if (w) return [w, 'late'];
     const s = a.status || 'new';
     return s === 'rejected' ? (a.cancelled_by === 'client' ? ['Bekor qilindi', ''] : ['Rad etildi', 'late']) : s === 'need_more_info' ? ['Hujjat kerak', 'late'] : s === 'payment_pending' ? ["To'lovingiz kutilmoqda", 'late']
@@ -1286,7 +1291,7 @@ const App = {
       : isReady ? 4
       : (st === 'paid' || st === 'policy_preparing') ? 3
       : (st === 'approved' || st === 'payment_pending') ? 2 : 1;
-    const waiting = ['new', 'in_review', 'assigned', 'approved'].includes(st) && !a.price_offer && !['owner_needed', 'benefit_needed', 'license_needed'].includes(a.ersp_status) && !(a.payment_links || []).length;
+    const waiting = ['new', 'in_review', 'assigned', 'approved'].includes(st) && !a.price_offer && !['owner_needed', 'benefit_needed', 'license_needed', 'tex_needed'].includes(a.ersp_status) && !(a.payment_links || []).length;
     const expTs = policyExpiry(a);
     const term = [this.termText(a.duration), isReady && expTs ? till(fmtDay(expTs)) : ''].filter(Boolean).join(' · ');
     const card = `
@@ -1325,6 +1330,7 @@ const App = {
         if (waiting) return this.liveCard(a);
         if (a.ersp_status === 'owner_needed') return this.ownerAskCard(a, appId);
         if (a.ersp_status === 'license_needed' && a.license_ask) return this.licenseAskCard(a, appId);
+        if (a.ersp_status === 'tex_needed' && a.tex_ask) return this.texAskCard(a, appId);
         if (a.ersp_status === 'benefit_needed' && a.benefit_offer) return this.benefitCard(a, appId);
         const o = a.price_offer;
         if (a.ersp_status !== 'price_confirm' || !o || !(+o.amount > 0)) return '';
@@ -1400,7 +1406,7 @@ const App = {
   // Qadamlar robotdan keladi (ersp_step), taxminiy foiz ko'rsatilmaydi
   liveCard(a) {
     const es = a.ersp_status, run = es === 'running', retry = es === 'error' && a.ersp_retry_at, again = a.can && a.can.retry != null ? a.can.retry : -1;
-    const queued = retry || es === 'price_accepted' || es === 'owner_given' || es === 'benefit_given' || es === 'license_given' || es === 'queued' || !es;
+    const queued = retry || es === 'price_accepted' || es === 'owner_given' || es === 'benefit_given' || es === 'license_given' || es === 'tex_given' || es === 'queued' || !es;
     const step = run ? Math.max(1, +a.ersp_step || 1) : 0;
     const [title, sub] = run ? [tt('Polisingiz yozilmoqda'), tt("Odatda bir necha daqiqa oladi")]
       : queued ? [tt('Navbatda turibsiz'), a.queue_ahead > 0 ? `${tt('Sizdan oldingi arizalar')}: ${+a.queue_ahead}` : retry ? this.retryText(a) : tt('Hozir polisingizni yozishni boshlaymiz')]
@@ -1676,6 +1682,91 @@ const App = {
       toast(tt('Rahmat! Polis yozilmoqda'), 'success');
     } catch (e) { setLoading(btn, false); toast(String(e.message).replace(/^(\d)-haydovchi: (.+)$/, (m, n, t) => `${n}-${tt('haydovchi')}: ${tt(t)}`).replace(/^\D.*$/, t => tt(t)), 'err'); if (e.status !== 409) return; }
     if (location.hash === `#/status/${p.id}`) this.viewStatus(p.id);
+  },
+  // ---------- ROBOT O'QIY OLMAGAN TEXPASPORT ----------
+  // Rasm serverda o'qiladi: hammasi aniq chiqsa, robot darhol davom etadi. Chiqmagani qizil maydonda qo'lda yoziladi
+  texAskCard(a, id) {
+    const q = a.tex_ask, p = this._tex = this._tex && this._tex.id === id && this._tex.at === q.at ? this._tex
+      : { id, at: q.at, pic: {}, note: {}, typed: {}, tried: q.tries ? { front: true, back: true } : {} };
+    Object.assign(p, { all: q.all, miss: q.miss, doubt: q.doubt, got: q.got });
+    return `<section class="own-ask" id="texAsk">${this.texAskBody(p)}</section>`;
+  },
+  texAskBody(p) {
+    const sides = ['back', 'front'].filter(s => p.miss.some(k => TEX_FIELD[k].side === s)), check = !p.miss.length;
+    const fields = check ? p.doubt : p.miss.filter(k => p.tried[TEX_FIELD[k].side]), bad = Object.values(p.note).some(n => n.bad);
+    const TITLE = { back: 'Texpasport, orqa tomoni', front: 'Texpasport, old tomoni' };
+    return `<h3>${tt(check ? "Shu ma'lumot to'g'rimi?" : 'Texpasportning tiniq rasmi kerak')}</h3>
+      <p>${tt(check ? "O'qidik. Texpasportga qarang, xato bo'lsa, to'g'rilang" : "Mashina sug'urta bazasidan chiqmadi, ma'lumotini texpasportdan yozamiz. Rasmda bular o'qilmadi:")}</p>
+      ${check ? '' : `<ul class="tex-need">${p.all.map(k => `<li class="${!p.got[k] ? '' : p.doubt.includes(k) ? 'dbt' : 'ok'}">${!p.got[k] ? I.x : p.doubt.includes(k) ? I.warn : I.check}<span>${tt(TEX_FIELD[k].label)}</span>${p.got[k] ? `<b data-raw>${esc(p.got[k])}</b>` : ''}</li>`).join('')}</ul>`}
+      ${sides.length && (bad || !Object.keys(p.pic).length) ? texGuide() : ''}
+      ${sides.map(s => `${this.photoBox('tex_' + s, TITLE[s], p.pic[s], `App.onTexAskPhoto('${s}',event)`, s === 'back' ? 'texnum' : 'texname')}
+        <div id="tex_${s}St" class="hint-row ${p.note[s] ? (p.note[s].bad ? 'bad' : 'ok') : ''}" role="status">${p.note[s] ? `${p.note[s].bad ? I.warn : I.check}<span>${esc(p.note[s].text)}</span>` : ''}</div>`).join('')}
+      ${fields.map(k => this.inputRow('tx_' + k, TEX_FIELD[k].label, p.typed[k] || p.got[k], TEX_FIELD[k].ph, `App.texTyped('${k}',this)`, TEX_FIELD[k].extra, p.got[k] || p.typed[k] ? '' : 'need')).join('')}
+      ${fields.length && (check || fields.length === p.miss.length) ? `<button class="btn btn-primary btn-block" onclick="App.sendTexTyped(this)">${tt(check ? "To'g'ri, davom etish" : 'Yuborish va davom etish')}</button>` : ''}`;
+  },
+  texDraw() { const el = document.getElementById('texAsk'); if (el && this._tex) el.innerHTML = this.texAskBody(this._tex); },
+  texTyped(k, el) {
+    if (k === 'given') el.value = fmtBirth(el.value);
+    this._tex.typed[k] = el.value;
+    el.classList.toggle('need', !el.value.trim());
+  },
+  // Server javobi: hammasi bo'lsa sahifa yangilanadi, aks holda faqat qolgani ko'rinadi
+  texGot(p, r) {
+    if (r.done) {
+      this._tex = null;
+      toast(tt("O'qildi, rahmat! Polis yozilmoqda"), 'success');
+      if (location.hash === `#/status/${p.id}`) this.viewStatus(p.id);
+      return;
+    }
+    Object.assign(p, { miss: r.miss, doubt: r.doubt, got: r.got });
+    Object.keys(r.got).forEach(k => { delete p.typed[k]; });
+    this.texDraw();
+  },
+  onTexAskPhoto(side, e) {
+    const f = e.target.files && e.target.files[0], p = this._tex, st = () => document.getElementById(`tex_${side}St`);
+    if (!f || !p) return;
+    const busy = st();
+    if (busy) { busy.className = 'hint-row wait'; busy.innerHTML = `<span class="spinner"></span><span>${tt("Rasm o'qilmoqda...")}</span>`; }
+    const note = (text, bad) => { p.note[side] = { text, bad }; };
+    compressImage(f, 2200, 0.88, async (url) => {
+      if (this._tex !== p) return;
+      if (!url) { note(tt("Rasmni ochib bo'lmadi — boshqasini tanlang"), true); return this.texDraw(); }
+      p.pic[side] = url;
+      try {
+        const r = await ClientAPI.texPhoto(p.id, { photo: url, side });
+        if (this._tex !== p) return;
+        const left = (r.miss || []).filter(k => TEX_FIELD[k].side === side);
+        p.tried[side] = true;
+        if (left.length) note(`${tt("O'qilmadi")}: ${left.map(k => tt(TEX_FIELD[k].label).toLowerCase()).join(', ')}. ${tt("Yaqinroqdan qayta oling yoki qizil joyni o'zingiz yozing")}`, true);
+        else delete p.note[side];
+        this.texGot(p, r);
+      } catch (err) {
+        if (this._tex !== p) return;
+        if (err.status === 409) { toast(tt(err.message), 'err'); if (location.hash === `#/status/${p.id}`) this.viewStatus(p.id); return; }
+        if (err.status === 429) p.tried = { front: true, back: true };
+        note(tt(err.message), true);
+        this.texDraw();
+      }
+    });
+  },
+  async sendTexTyped(btn) {
+    const p = this._tex;
+    if (!p) return;
+    const keys = p.miss.length ? p.miss : p.doubt, values = {};
+    for (const k of keys) {
+      const el = document.getElementById('tx_' + k);
+      values[k] = String((el && el.value) || '').trim();
+      if (!values[k]) { if (el) el.focus(); return toast(`${tt(TEX_FIELD[k].label)}: ${tt('texpasportga qarab yozing')}`, 'err'); }
+    }
+    setLoading(btn, true);
+    try { this.texGot(p, await ClientAPI.texPhoto(p.id, { values })); }
+    catch (e) {
+      setLoading(btn, false);
+      const k = keys.find(x => String(e.message).startsWith(TEX_FIELD[x].label)), el = k && document.getElementById('tx_' + k);
+      if (el) { el.classList.add('need'); el.focus(); }
+      toast(k ? `${tt(TEX_FIELD[k].label)}: ${tt("texpasportdagidek yozing, masalan")} ${TEX_FIELD[k].ph}` : tt(e.message), 'err');
+      if (e.status === 409 && location.hash === `#/status/${p.id}`) this.viewStatus(p.id);
+    }
   },
   // ---------- IMTIYOZ GUVOHNOMASI (pensiya, nogironlik) ----------
   benefitCard(a, id) {
@@ -2023,7 +2114,7 @@ const App = {
   // camId endi ishlatilmaydi (moslik uchun parametr qoldirildi).
   uzCamButton(camId, onchangeExpr, galId, kind) {
     return `<div class="uz-actions">
-        <button type="button" class="uz-act-btn cam" onclick="event.stopPropagation();App.openCamera(function(event){ ${onchangeExpr} }${kind === 'policy' ? ",'policy'" : ''})">${I.camera}<span>${tt("Kamera")}</span></button>
+        <button type="button" class="uz-act-btn cam" onclick="event.stopPropagation();App.openCamera(function(event){ ${onchangeExpr} }${CAM_HINT[kind] ? `,'${kind}'` : ''})">${I.camera}<span>${tt("Kamera")}</span></button>
         <button type="button" class="uz-act-btn gal" onclick="event.stopPropagation();document.getElementById('${galId}').click()">${I.upload}<span>${tt("Galereya")}</span></button>
       </div>`;
   },
@@ -2049,7 +2140,7 @@ const App = {
         .cam-btn svg{width:24px;height:24px}
       </style>
       <div class="cam-overlay">
-        <div class="cam-hint">${tt(kind === 'policy' ? 'Faqat birinchi betini, yaqinroqdan oling' : "Hujjatni ramkaga to'liq joylang")}</div>
+        <div class="cam-hint">${tt(CAM_HINT[kind] || "Hujjatni ramkaga to'liq joylang")}</div>
         <video class="cam-video" autoplay playsinline muted></video>
         <div class="cam-bar">
           <button class="cam-btn cam-cancel" type="button" aria-label="Bekor">${I.x}</button>
