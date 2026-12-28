@@ -291,8 +291,8 @@ Object.assign(App, {
       ${this.photoBox('oldShot', 'Eski polis rasmi', d.oldPolicyData, 'App.onOldPolicy(event)', 'policy')}
       <div id="oldShotSt" class="hint-row ${this.policyDoubt() ? 'bad' : ''}">${this.policyDoubt() ? `${I.warn}<span>${tt(this.policyRetake())}</span>` : ''}</div>
       <div class="card-form">
-        ${this.inputRow('op_num', 'Polis raqami (QR-kod tagida)', op.num, 'EMIL 1234567', "App.oldField('num',this.value)", '', this.policyDoubt('num') ? 'need' : '')}
-        ${this.inputRow('op_plate', 'Mashina raqami', op.plate, '40A123BC', "App.oldField('plate',this.value)", '', this.policyDoubt('plate') ? 'need' : '')}
+        ${this.inputRow('op_num', 'Polis raqami (QR-kod tagida)', op.num, 'EMIL 1234567', "App.oldField('num',this.value)", 'onblur="App.policyMarks()"', this.policyDoubt('num') ? 'need' : '')}
+        ${this.inputRow('op_plate', 'Mashina raqami', op.plate, '40A123BC', "App.oldField('plate',this.value)", 'onblur="App.policyMarks()"', this.policyDoubt('plate') ? 'need' : '')}
         <div id="plateInfo">${this.plateInfo()}</div>
       </div>` + this.nextBtn('oldpolicy');
     this.renderSaved();
@@ -353,35 +353,39 @@ Object.assign(App, {
     if (k === 'seria') this.showSeriaInfo();
     this.saveDraftSoon();
   },
-  // Rasm xira: o'qilmagan yoki shubhali joylar ('num', 'plate'). Shu maydonlar qizil turadi va mijozdan qayta suratga olish so'raladi
+  // Rasmdan topilmagan joylar ('num', 'plate'): faqat shular qizil turadi va qayta suratga olish so'raladi.
+  // To'g'ri raqam turgan maydon qizarmaydi
+  policyOk(k) { const op = (this.draft || {}).oldPolicy || {}; return !!(k === 'num' ? parsePolicyInput(op.num) : parsePlateInput(op.plate)); },
   policyDoubt(k) {
-    const op = (this.draft || {}).oldPolicy || {}, l = this.draft && this.draft.oldPolicyData ? op.doubt || [] : [];
+    const d = this.draft || {}, l = (d.oldPolicyData && (d.oldPolicy || {}).doubt || []).filter(x => !this.policyOk(x));
     return k ? l.includes(k) : l.length > 0;
   },
-  policyRetake() {
-    const op = this.draft.oldPolicy || {};
-    return op.num && op.plate ? "Rasm xira chiqdi. Birinchi betini yaqinroqdan qayta oling yoki qizil joyni polisga qarab tekshiring"
-      : "Rasm xira chiqdi. Birinchi betini yaqinroqdan qayta oling yoki qizil joyni o'zingiz yozing";
+  // Topilgan, lekin rasm xiraroq bo'lgan holat: yordamchi bir marta "to'g'rimi?" deb so'raydi
+  policyAsk() {
+    const d = this.draft || {};
+    return !!(d.oldPolicyData && ((d.oldPolicy || {}).check || []).length && this.policyOk('num') && this.policyOk('plate'));
   },
+  policyRetake() { return "Rasm xira chiqdi. Birinchi betini yaqinroqdan qayta oling yoki qizil joyni o'zingiz yozing"; },
   // Maydon to'g'rilandi (k) yoki hammasi tasdiqlandi (k yo'q)
   policyClear(k) {
     const op = (this.draft || {}).oldPolicy;
-    if (!op || !op.doubt) return;
-    const ok = !k || (k === 'num' ? parsePolicyInput(op.num) : parsePlateInput(op.plate));
-    if (ok) op.doubt = k ? op.doubt.filter(x => x !== k) : [];
-    this.policyMarks();
+    if (!op) return;
+    if (!k) op.doubt = op.check = [];
+    else if (this.policyOk(k)) ['doubt', 'check'].forEach(n => { op[n] = (op[n] || []).filter(x => x !== k); });
+    this.policyMarks(k);
   },
-  policyMarks() {
+  // typing: hozir yozilayotgan maydon. U qizarmaydi, chala qoldirilsa (onblur) yana qizaradi
+  policyMarks(typing) {
     const on = this.policyDoubt(), box = document.getElementById('oldShot'), st = document.getElementById('oldShotSt');
     if (box) box.classList.toggle('again', on);
-    ['num', 'plate'].forEach(k => { const el = document.getElementById('op_' + k); if (el) el.classList.toggle('need', this.policyDoubt(k)); });
+    ['num', 'plate'].forEach(k => { const el = document.getElementById('op_' + k); if (el) el.classList.toggle('need', this.policyDoubt(k) && !(k === typing && el.value)); });
     if (!on && st && st.classList.contains('bad')) { st.className = 'hint-row'; st.innerHTML = ''; }
   },
   onOldPolicy(e) {
     const d = this.draft;
     this.takePhoto(e, {
       box: 'oldShot', max: 2000, type: 'policy', doc: 'old_policy',
-      save: (u) => { d.oldPolicyData = u; },
+      save: (u) => { d.oldPolicyData = u; this.policyClear(); }, // yangi rasm o'qilguncha eski qizil belgi turmaydi
       read: (f) => {
         // Yangi rasm — eski rasmdan qolgan ma'lumot aralashib ketmasin
         d.oldPolicy = { num: '', plate: '' };
@@ -395,8 +399,8 @@ Object.assign(App, {
           d.duration = `1 yil ${f.policy_unlimited ? 'cheklovsiz' : 'cheklovli'}`;
         }
         this.applyPlate(f.policy_plate);
-        const weak = String(f.policy_doubt || '').split(',');
-        d.oldPolicy.doubt = [(!f.policy_seria || weak.includes('num')) && 'num', (!f.policy_plate || weak.includes('plate')) && 'plate'].filter(Boolean);
+        d.oldPolicy.check = String(f.policy_doubt || '').split(',').filter(Boolean);
+        d.oldPolicy.doubt = ['num', 'plate'].filter(k => !this.policyOk(k));
         this.policyMarks();
         return d.oldPolicy.doubt.length ? { bad: this.policyRetake() } : true;
       },
