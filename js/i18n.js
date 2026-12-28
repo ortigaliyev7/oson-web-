@@ -430,6 +430,8 @@ const UZ_RU = {
   'Eski polisdagidek': 'Как в старом полисе',
   'kishi': 'чел.',
   'Hozir to\'lamaysiz. Polis yozilgach to\'lov tugmalari chiqadi': 'Сейчас платить не нужно. Кнопки оплаты появятся после оформления',
+  'Paynet ilovasida 2,2% gacha keshbek': 'В приложении Paynet кешбэк до 2,2%',
+  '2,2% gacha keshbek': 'Кешбэк до 2,2%',
   'Sizga bonus': 'Ваш бонус',
   'Bonusdan foydalanish': 'Использовать бонус',
   'Balans': 'Баланс',
