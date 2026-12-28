@@ -89,7 +89,7 @@ img, svg { display:block; max-width:100%; }
 }
 .btn:active { transform:translateY(1px) scale(.99); }
 .btn-primary { background:var(--green-700); color:#fff; }
-.btn-primary:hover { background:var(--green-600); box-shadow:0 10px 32px rgba(15,110,86,.34); }
+.btn-primary:hover { background:var(--green-600); }
 .btn-ghost { background:var(--green-50); color:var(--green-800); }
 .btn-ghost:hover { background:var(--green-100); }
 .btn-outline { background:transparent; color:var(--green-800); border:1.5px solid var(--line-2); }
@@ -1317,8 +1317,10 @@ button.switch-row:focus-visible, .seg button:focus-visible { outline:3px solid v
 .smp-tips li { display:flex; gap:10px; font-size:15px; }
 .smp-tips svg { width:20px; height:20px; flex:none; color:var(--green-600); }
 .smp-tips .no svg { color:#B42318; }
-@media (max-width:420px) { .nav .logo { font-size:15px; white-space:nowrap; } .nav-lang-switch { margin-right:4px; } .nav-lang-switch button { padding:5px 7px; } .nav .btn-sm { padding-left:10px; padding-right:10px; } .nav .logo-mark { width:34px; height:34px; } .nav .logo { gap:8px; } }
-@media (max-width:380px) { .nav .logo { font-size:14px; gap:6px; } .nav-lang-switch button { padding:5px; } }
+.nav-inner { gap:8px; } .nav .logo { flex:none; white-space:nowrap; } .nav-lang-switch { margin-left:auto; }
+/* Telefon: logo, til va "Kirish" bir qatorga sig'adi, oralarida joy qoladi */
+@media (max-width:480px) { .nav .logo { font-size:15px; gap:7px; } .nav .logo-mark { width:32px; height:32px; } .nav-lang-switch { margin-right:0; } .nav-lang-switch button { padding:5px 6px; } .nav .btn-sm { padding-left:10px; padding-right:10px; } }
+@media (max-width:380px) { .nav .logo { font-size:14px; gap:6px; } .nav .logo-mark { width:30px; height:30px; } .nav-lang-switch button { padding:5px; } .nav .btn-sm { padding-left:8px; padding-right:8px; } }
 
 .ai-chips { display:flex; gap:8px; overflow-x:auto; padding:10px 16px 0; scrollbar-width:none; flex:none; }
 .ai-chips::-webkit-scrollbar { display:none; }
@@ -1398,7 +1400,7 @@ button.switch-row:focus-visible, .seg button:focus-visible { outline:3px solid v
 .doc-note{display:flex;align-items:flex-start;gap:8px;margin:0 0 14px;font-size:14.5px;line-height:1.45;color:var(--ink-2)}
 .doc-note svg{width:18px;height:18px;flex:none;margin-top:1px;color:var(--green-700)}
 .doc-note a{color:var(--green-700);text-decoration:underline;text-underline-offset:2px}
-@media (max-width:359px){.nav .logo{font-size:0;gap:0}.nav-lang-switch{margin-left:auto}}
+@media (max-width:359px){.nav .logo{font-size:0;gap:0}}
 .person-h b i{display:block;font-style:normal;font-weight:500;font-size:14px;color:var(--ink-2);margin-top:2px}.att-open svg{width:20px;height:20px;flex:none;color:var(--green-700)}
 
 /* ── AI operator oynasi: kirish sahifasi va bosh sahifa ── */
