@@ -764,6 +764,7 @@ const App = {
     <main class="land wrap">
       <h1>${tt("Avto sug'urta")} <span>${tt('uydan chiqmasdan')}</span></h1>
       <p class="land-sub">${tt("Narxini davlat belgilagan, polisni sug'urta kompaniyasi yozadi. Sizdan faqat hujjat rasmi kerak.")}</p>
+      <a class="wh-note" id="wheelNote" href="#/aksiya" hidden></a>
       ${this.bigChoice()}
       ${this.motoLine()}
       ${this.aiLine()}
@@ -790,6 +791,7 @@ const App = {
       <span>© 2026 «EVAZ» MChJ</span>
     </div></footer>`;
     this.renderTrustBanner();
+    this.wheelNote();
   },
 
   // ============================================================
@@ -817,6 +819,7 @@ const App = {
       </div>
     </div>`;
     this.prepTelegramLogin();
+    this.wheelNote();
   },
 
   // YAGONA kirish usuli — Telegram orqali bir tugma bilan. Mijoz "Raqamni ulash"
@@ -827,6 +830,7 @@ const App = {
       return `
       <h1>${tt('Kirish')}</h1>
       <p class="sub">${tt("Telegram raqamingizni bir marta ulaysiz, keyingi safar o'zi kiradi.")}</p>
+      <a class="wh-note" id="wheelNote" href="#/aksiya" hidden></a>
       <div class="tg-login-hero">
         <div class="tg-login-logo">${telegramLogoSVG()}</div>
         <h3>${tt('Raqamni ulash')}</h3>
@@ -840,6 +844,7 @@ const App = {
       <div class="app-back" onclick="App.go('/')" style="margin-bottom:20px">${I.arrowLeft}<span>${tt('Bosh sahifa')}</span></div>
       <h1>${tt('Kirish')}</h1>
       <p class="sub">${tt("Telegram orqali kirasiz. Parol ham, SMS kod ham kerak emas.")}</p>
+      <a class="wh-note" id="wheelNote" href="#/aksiya" hidden></a>
 
       <ol class="nlist">
         <li>${tt('Pastdagi tugmani bosing, Telegram ochiladi')}</li>
