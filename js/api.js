@@ -122,9 +122,8 @@ const ClientAPI = {
   // tokenni ishlatadi (telefonni e'tiborsiz qoldiradi). Ikkalasi bilan ham ishlashi uchun hammasini yuboramiz.
   sendMessage: (id, message, phone) => req(`/apps/${id}/client-message`, { method:'POST', body:{ text: message, message, client_phone: phone }, token: clientToken() }),
 
-  // Referral bonus (mijoz) — bonus stavkasi muddat turiga (cheklovli/cheklovsiz) ham bog'liq
+  // Taklif bonusi (mijoz)
   refConfig:   () => req('/referral/config'),
-  refEstimate: (region, vehicle, price, via, duration) => req(`/referral/estimate?region=${encodeURIComponent(region||'')}&vehicle=${encodeURIComponent(vehicle||'')}&price=${encodeURIComponent(price||0)}&via=${encodeURIComponent(via||'link')}&duration=${encodeURIComponent(duration||'')}`),
   refUser:     (phone) => req(`/referral/user/${encodeURIComponent(phone)}`, { token: clientToken() }),
 
   // Mashinalarim: muddatlar, yangilash
@@ -229,6 +228,8 @@ const AdminAPI = {
   },
   payoutReject:  (id, reason) => req(`/referral/admin/payouts/${id}/reject`, { method:'POST', body:{ reason }, token: adminToken() }),
   wheelList:     () => req('/referral/admin/wheel', { token: adminToken() }),
+  lostDiscounts: () => req('/referral/admin/discounts', { token: adminToken() }),
+  discountReturn: (id) => req(`/referral/admin/discounts/${encodeURIComponent(id)}/return`, { method:'POST', token: adminToken() }),
   askCard:       (phone) => req(`/referral/admin/ask-card/${encodeURIComponent(phone)}`, { method:'POST', token: adminToken() }),
   refPayout:     (phone) => req(`/referral/admin/payout/${encodeURIComponent(phone)}`, { method:'POST', token: adminToken() }),
 

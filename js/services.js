@@ -41,7 +41,7 @@ Object.assign(App, {
         { ic: I.doc, cls: 'blue', t: 'Jarimalarni tekshirish', x: 'Rasmiy my.gov.uz portalida ochiladi', href: 'https://my.gov.uz/' },
       ]],
       ['Boshqa', [
-        { ic: I.gift, cls: 'gold', t: 'Bonus', x: "Do'stingiz polis olsa, sizga bonus", go: "App.go('/bonus')" },
+        { ic: I.gift, cls: 'gold', t: 'Bonus', x: "Do'stingiz 1 yillik polis olsa, sizga bonus", go: "App.go('/bonus')" },
         { ic: `<span class="op-face">${opFace()}</span>`, cls: 'violet', t: 'AI operator', x: 'Savolga darhol javob beradi', go: 'App.openAI()' },
         { ic: I.help, cls: 'violet', t: 'Yordam', x: 'Telefon va Telegram', go: 'App.openSupport()' },
       ]],
