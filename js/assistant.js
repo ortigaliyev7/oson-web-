@@ -106,7 +106,7 @@ Object.assign(App, {
   // Mijozdan javob yoki to'lov kutilayotgan ariza
   aiWaits(a) {
     return { price: 'Narxni tasdiqlashingiz kerak.', owner: 'Mashina egasining pasporti kerak.', benefit: "Imtiyoz bo'yicha guvohnoma rasmi kerak.", license: 'Haydovchilik guvohnomasi rasmi kerak.', tex: 'Texpasportning tiniq rasmi kerak.',
-      info: "Hujjat yetishmayapti, arizani ochib ko'ring.", pay: "Polis yozildi, to'lovingiz kutilmoqda." }[a.wait] || '';
+      info: "Hujjat yetishmayapti, arizani ochib ko'ring.", pay: "Polis yozildi, to'lovingiz kutilmoqda.", paid_check: "To'lovingiz tekshirilmoqda, polis shu yerga keladi." }[a.wait] || '';
   },
   aiAppText(a) {
     const name = a.tex_plate ? fmtPlate(a.tex_plate) : String(a.app_number || tt('Arizangiz')), exp = policyExpiry(a);
