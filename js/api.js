@@ -105,6 +105,8 @@ const ClientAPI = {
     list.forEach(x => { if (x.photo) fd.append(`photo_license_${x.n}`, dataURLtoBlob(x.photo), 'guvohnoma.jpg'); });
     return req(`/apps/${id}/driver-license`, { method:'POST', body: fd, isForm: true, token: clientToken(), timeout: 90000 });
   },
+  // Bazada topilmagan haydovchi, mashina yoki eski polis: hujjatga qarab tekshirilgan qiymatlar
+  check: (id, values) => req(`/apps/${id}/check`, { method:'POST', body:{ values }, token: clientToken(), timeout: 30000 }),
   // Robot qayta so'ragan texpasport: bitta tomonining rasmi (photo, side) yoki yozilgan ma'lumot (values)
   texPhoto: (id, { photo, side, values }) => {
     const fd = new FormData();
