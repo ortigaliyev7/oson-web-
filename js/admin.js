@@ -536,12 +536,16 @@ const Admin = {
   contractNo(a) { return /^\d{4,12}$/.test(a.ersp_contract_id || '') ? String(a.ersp_contract_id) : ''; },
   contractGone(a) { return !!this.contractNo(a) && a.status === 'payment_pending' && a.ersp_miss >= 3; },
 
+  // To'lov portalda ko'rinib, 30 daqiqada ham polis kelmagan: endi xodim qarashi kerak
+  policyLate(a) { return Date.now() - (a.portal_paid_at || 0) > 30 * 60e3; },
+
   // Ariza qaysi navbatda: act — operator ishi, wait — mijoz yoki robot navbati, done — tugagan
   queueOf(a) {
     const st = a.status || 'new', es = a.ersp_status;
     const q = (g, t, c) => ({ g, t, c: c || (g === 'act' ? 'act' : g) });
     if (st === 'completed' || st === 'policy_ready') return q('done', 'Polis tayyor');
     if (st === 'rejected' || st === 'cancelled') return q('done', a.client_deleted ? "Mijoz o'chirdi" : a.cancelled_by === 'client' ? 'Mijoz bekor qildi' : 'Rad etilgan', 'off');
+    if (st === 'policy_preparing' && a.portal_paid_at && !this.policyLate(a)) return q('wait', "To'landi, robot polisni olyapti");
     if (st === 'paid' || st === 'policy_preparing') return q('act', "To'landi — polis faylini yuklang");
     if (st === 'payment_pending') {
       const no = this.contractNo(a);
@@ -839,6 +843,9 @@ const Admin = {
       ic = I.checkCircle; text = `Mijozga yuborilgan${a.policy_number ? `. Polis raqami: ${esc(a.policy_number)}` : ''}.`;
     } else if (q.g === 'done') {
       ic = I.x; text = a.reject_reason || a.reason ? `Sabab: ${esc(a.reject_reason || a.reason)}` : '';
+    } else if (st === 'policy_preparing' && a.portal_paid_at && !this.policyLate(a)) {
+      title = "To'landi, robot polisni olyapti"; text = "To'lov portalda ko'rindi. Polis fayli tayyor bo'lishi bilan mijozga o'zi yuboriladi.";
+      btns = B('btn-ghost', 'openFinalize()', I.upload, "Qo'lda yuklash");
     } else if (st === 'paid' || st === 'policy_preparing') {
       ic = I.upload; title = 'Polis faylini yuklang'; text = "To'lov qabul qilindi. Tayyor polisni yuklasangiz, mijozga o'zi yuboriladi.";
       btns = B('btn-primary', 'openFinalize()', I.upload, 'Polisni yuklash');
