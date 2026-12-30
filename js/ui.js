@@ -144,43 +144,6 @@ function logoMarkSVG() {
   return `<svg class="logo-svg" viewBox="0 0 100 100" role="img" aria-label="Oson Sug'urtam"><mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><path fill="#fff" d="M0 0h100v100H0z"/><path d="M35.5 48.5 48.5 61.5 100.500 1.300" fill="none" stroke="#000" stroke-width="20.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M54.11 16.25A34 34 0 0 1 62.38 18.33M35.77 19.12A34 34 0 0 1 43.89 16.55M21.66 31.21A34 34 0 0 1 27.23 24.75M16.02 48.90A34 34 0 0 1 17.36 40.49M20.51 66.92A34 34 0 0 1 17.23 59.06M33.80 79.89A34 34 0 0 1 26.88 74.93M51.93 83.95A34 34 0 0 1 43.43 83.36M69.48 77.87A34 34 0 0 1 61.93 81.84M81.22 63.48A34 34 0 0 1 76.88 70.82M83.64 45.06A34 34 0 0 1 83.81 53.58" fill="none" stroke="#000" stroke-width="3"/></mask><circle cx="50" cy="50" r="34" fill="none" class="lm-road" stroke-width="17" mask="url(#${id})"/><path d="M35.5 48.5 L48.5 61.5 L86.5 17.5" fill="none" class="lm-check" stroke-width="12.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 }
 
-// === DARAJA TOSHI ===
-// Bitta siluet, har darajada yangi qirra qo'shiladi — o'sish ko'zga ko'rinadi.
-// Backend daraja emojisini (🥈 va h.k.) Telegram/push matnlari uchun saqlaydi;
-// sayt esa shu SVG'ni chizadi. Gradient ataylab ishlatilmagan: bir sahifada
-// bir nechta bir xil id paydo bo'lishi va yashirin konteynerdagi <defs> ba'zi
-// brauzerlarda gradientni yo'qotishi mumkin — tekis rang bunday xatoga uchramaydi.
-const TIER_GEM = {
-  yangi:  { fill:'#E7EFEB', line:'#7F988E', facets:0 },
-  bronza: { fill:'#C08447', line:'#5C3616', facets:1 },
-  kumush: { fill:'#CDD5DA', line:'#56616A', facets:3 },
-  oltin:  { fill:'#E6C255', line:'#6B4F0A', facets:5 },
-  olmos:  { fill:'#CFEFE7', line:'#456B62', facets:8 },
-};
-const GEM_FACETS = [
-  'M8 20 40 20',        // kamar (girdle)
-  'M16 10 20 20',       // toj chap
-  'M32 10 28 20',       // toj o'ng
-  'M20 20 24 40',       // pastki chap
-  'M28 20 24 40',       // pastki o'ng
-  'M24 10 24 20',       // markaz
-  'M12 20 16 10',       // tashqi chap
-  'M36 20 32 10',       // tashqi o'ng
-];
-// onCard=true — material kartaning ustida: oq yarim shaffof to'ldirish va
-// kartaning matn rangidagi chiziq, shunda bronza kartada bronza tosh yo'qolmaydi.
-function tierGem(id, size, onCard) {
-  const g = TIER_GEM[id] || TIER_GEM.yangi;
-  const sz = size || 20;
-  const fill = onCard ? 'rgba(255,255,255,.62)' : g.fill;
-  const line = onCard ? 'currentColor' : g.line;
-  const facets = GEM_FACETS.slice(0, g.facets).map(d => `<path d="${d}"/>`).join('');
-  return `<svg class="tier-gem" width="${sz}" height="${sz}" viewBox="0 0 48 48" aria-hidden="true">`
-    + `<path d="M16 10 32 10 40 20 24 40 8 20Z" fill="${fill}" stroke="${line}" stroke-width="2.4" stroke-linejoin="round"/>`
-    + (facets ? `<g stroke="${line}" stroke-width="2" opacity=".62" fill="none">${facets}</g>` : '')
-    + `</svg>`;
-}
-
 // Baho yulduzlari (0-5) — emoji ★☆ har qurilmada boshqacha chiziladi
 function starRow(n, size) {
   const k = Math.max(0, Math.min(5, Math.round(+n || 0)));

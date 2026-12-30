@@ -271,7 +271,7 @@ Object.assign(App, {
         ${row('Mashina turi', tt(vehShort(d.vehicle, d.sub)))}
         ${row('Muddat', tt(d.duration.replace(/ \S+$/, '')))}
         ${row('Kim haydaydi?', who)}
-        ${row("To'lov", fmtSom(Math.max(0, d.price - (d.bonus_used || 0))))}
+        ${row("To'lov", fmtSom(d.price))}
         <p>${tt("Hozir to'lamaysiz. Polis yozilgach to'lov tugmalari chiqadi")}</p>
         ${payBrands()}
         ${this.isAuthed() ? '' : `<p>${tt("Yuborish uchun Telegram orqali bitta tugma bilan kirasiz. To'ldirganlaringiz saqlanib turadi.")}</p>`}

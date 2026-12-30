@@ -316,7 +316,7 @@ const Admin = {
     if (head || this.can('view_payroll') || this.can('manage_payroll')) old.push({ k: 'payroll', old: 1, ic: I.wallet, lab: 'Ish haqi', sub: "Hisoblangan va to'lanmagan" });
     if (!this.robotMode()) it.push(...old);
     if (head) it.push(
-      { k: 'bonus', ic: I.gift, lab: 'Mijoz bonuslari', sub: "To'lash, stavkalar, darajalar" },
+      { k: 'bonus', ic: I.gift, lab: 'Mijoz bonuslari', sub: "To'lash, g'ildirak, do'st taklifi" },
       { k: 'broadcast', ic: I.bell, lab: 'Ommaviy xabar', sub: 'Barcha mijozlarga yuborish' },
       { k: 'settings', ic: I.settings, lab: 'Sozlamalar', sub: 'Ish tartibi, xavfsizlik, sharhlar' },
       { k: 'errors', ic: I.warn, lab: 'Texnik xatolar', sub: 'Mijoz ilovasidagi xatolar' });
@@ -2012,8 +2012,9 @@ const Admin = {
     this.root.innerHTML = this.shell('bonus', this.loadingBlock());
     this._bonusSearch = '';
     try {
-      const [cfg, ov, rt, po, wh] = await Promise.all([
+      const [cfg, ov, rt, po, wh, lost] = await Promise.all([
         AdminAPI.refConfig(), AdminAPI.refOverview(), AdminAPI.refRating(), AdminAPI.payouts().catch(() => null), AdminAPI.wheelList().catch(() => null),
+        AdminAPI.lostDiscounts().catch(() => null),
       ]);
       this._refCfg = cfg;
       this._po = po || { open: [], done: [] };
@@ -2043,7 +2044,7 @@ const Admin = {
       };
       const isBsh = key => key.startsWith('bsh_');
       // Viloyat stavkalari Toshkentnikiga teng bo'lsa (hamma jadvalda) — bitta ro'yxat ko'rsatiladi
-      const tables = [cfg.rates, cfg.direct_rates, cfg.first_insurance_rates, cfg.direct_first_insurance_rates, cfg.self_rates];
+      const tables = [cfg.rates, cfg.first_insurance_rates];
       const eq = (x, y) => { x = x || { mode:'percent', value:0 }; y = y || { mode:'percent', value:0 }; return x.mode === y.mode && +x.value === +y.value; };
       const sameRates = tables.every(t => RATES.filter(([k]) => !isBsh(k)).every(([k]) => eq(t && t[k], t && t['bsh' + k.slice(3)])))
         && LIMITS.filter(([k]) => !isBsh(k)).every(([k]) => +((cfg.link_limits||{})[k]||0) === +((cfg.link_limits||{})['bsh' + k.slice(3)]||0));
@@ -2067,20 +2068,16 @@ const Admin = {
         </div>`;
       };
 
-      const content = `<h1 class="adm-h1">Mijoz bonuslari</h1>` + this.tabs('bonus', [['pay', "To'lash"], ...(wh ? [['wheel', "G'ildirak"]] : []), ['rates', 'Stavkalar'], ['tier', 'Darajalar']], `
+      const content = `<h1 class="adm-h1">Mijoz bonuslari</h1>` + this.tabs('bonus', [['pay', "To'lash"], ...(wh ? [['wheel', "G'ildirak"]] : []), ['rates', "Do'st taklifi"], ['rating', 'Reyting']], `
 
         <div class="adm-card setting-card" data-g="rates" style="max-width:640px">
           <div class="setting-row">
-            <div class="setting-txt"><h3>Bonus tizimi</h3><p>Mijoz do'stiga sug'urta qildirsa bonus oladi</p></div>
+            <div class="setting-txt"><h3>Do'st taklifi bonusi</h3><p>Do'sti mijozning havolasidan kirib 1 yillik polis olsa va to'lasa, bonus yoziladi. 6 oylik va 20 kunlik polisga bonus yo'q.</p></div>
             <button class="toggle ${cfg.enabled?'on':''}" id="tgBonus" onclick="Admin.bonusToggle('enabled',${!cfg.enabled})"><span class="toggle-knob"></span></button>
           </div>
           <div class="setting-row" style="margin-top:10px">
-            <div class="setting-txt"><h3>Birinchi sug'urta uchun ham bonus</h3><p>Do'stning birinchi sug'urtasi uchun ham bonus berilsinmi</p></div>
+            <div class="setting-txt"><h3>Birinchi polis uchun alohida stavka</h3><p>O'chiq bo'lsa, do'stning birinchi polisiga ham oddiy stavka ishlaydi</p></div>
             <button class="toggle ${cfg.first_insurance?'on':''}" id="tgFirst" onclick="Admin.bonusToggle('first_insurance',${!cfg.first_insurance})"><span class="toggle-knob"></span></button>
-          </div>
-          <div class="setting-row" style="margin-top:10px">
-            <div class="setting-txt"><h3>Bonusni chegirma sifatida ishlatish</h3><p>Mijoz bonusini keyingi sug'urtaga chegirma qiladi (faqat karta to'lovda)</p></div>
-            <button class="toggle ${cfg.allow_discount?'on':''}" id="tgDisc" onclick="Admin.bonusToggle('allow_discount',${!cfg.allow_discount})"><span class="toggle-knob"></span></button>
           </div>
         </div>
 
@@ -2092,17 +2089,17 @@ const Admin = {
           </div>
         </div>
         <div class="adm-card setting-card" style="max-width:640px">
-          <h3 class="adm-card-title">Taklif havolasi — bonus stavkalari (hudud × avto × muddat)</h3>
-          <p style="color:var(--ink-2);font-size:13px;margin-bottom:12px">Mijoz o'z havolasini ulashib do'stini taklif qilsa. Har biri foiz (%) yoki qat'iy so'm summa</p>
+          <h3 class="adm-card-title">Do'stning 1 yillik polisi uchun bonus</h3>
+          <p style="color:var(--ink-2);font-size:13px;margin-bottom:12px">Har biri polis narxidan foiz (%) yoki qat'iy so'm summa</p>
           ${RATES.map(rateRow(cfg.rates, 'r')).join('')}
 
           ${cfg.first_insurance ? `
-          <h4 class="bonus-limit-title">Do'stning birinchi sug'urtasi uchun stavka (hudud × avto × muddat)</h4>
+          <h4 class="bonus-limit-title">Do'stning birinchi 1 yillik polisi uchun</h4>
           ${RATES.map(rateRow(cfg.first_insurance_rates, 'fi')).join('')}
           ` : ''}
 
-          <h4 class="bonus-limit-title">Bitta do'st raqami uchun necha marta bonus berilsin (hudud × avto)</h4>
-          <p style="color:var(--ink-2);font-size:12.5px;margin-bottom:10px">0 = cheklovsiz. Shu limitdan keyin o'sha do'st raqamidan kelgan yangi arizalar uchun havola orqali bonus berilmaydi</p>
+          <h4 class="bonus-limit-title">Bitta do'st uchun necha marta bonus berilsin</h4>
+          <p style="color:var(--ink-2);font-size:12.5px;margin-bottom:10px">0 = cheklovsiz. Shu sondan keyin o'sha do'stning yangi polislariga bonus berilmaydi</p>
           ${LIMITS.map(limitRow).join('')}
 
           <div class="field" style="margin-top:14px">
@@ -2117,34 +2114,9 @@ const Admin = {
           <button class="btn btn-primary" style="margin-top:14px" onclick="Admin.bonusSaveConfig()">Saqlash</button>
         </div>
 
-        <div class="adm-card setting-card" style="max-width:640px">
-          <div class="setting-row">
-            <div class="setting-txt"><h3>Boshqa odam uchun — alohida bonus</h3><p>Mijoz ilova ichida "Boshqa odam uchun" bo'limidan to'g'ridan-to'g'ri do'stiga sug'urta qilib bersa</p></div>
-            <button class="toggle ${cfg.direct_enabled?'on':''}" id="tgDirect" onclick="Admin.bonusToggle('direct_enabled',${!cfg.direct_enabled})"><span class="toggle-knob"></span></button>
-          </div>
-          <div style="margin-top:12px">${RATES.map(rateRow(cfg.direct_rates, 'dr')).join('')}</div>
-          ${cfg.first_insurance ? `
-          <h4 class="bonus-limit-title">Do'stning birinchi sug'urtasi uchun stavka (hudud × avto × muddat)</h4>
-          ${RATES.map(rateRow(cfg.direct_first_insurance_rates, 'dfi')).join('')}
-          ` : ''}
-          <button class="btn btn-primary" style="margin-top:14px" onclick="Admin.bonusSaveConfig()">Saqlash</button>
-        </div>
-
-        <div class="adm-card setting-card" style="max-width:640px">
-          <div class="setting-row">
-            <div class="setting-txt"><h3>O'ziga sug'urta uchun bonus (cashback)</h3><p>Mijoz o'zi uchun polis rasmiylashtirganda ham bonus oladi — har bir polis uchun</p></div>
-            <button class="toggle ${cfg.self_enabled?'on':''}" id="tgSelf" onclick="Admin.bonusToggle('self_enabled',${!cfg.self_enabled})"><span class="toggle-knob"></span></button>
-          </div>
-          ${cfg.self_enabled ? `
-          <h4 class="bonus-limit-title">Cashback stavkasi (hudud × avto × muddat)</h4>
-          <p style="color:var(--ink-2);font-size:12.5px;margin-bottom:10px">Har bir yakunlangan polis uchun mijoz o'z balansiga shu miqdorda bonus oladi. Foiz (%) yoki qat'iy so'm.</p>
-          ${RATES.map(rateRow(cfg.self_rates, 'sf')).join('')}
-          <button class="btn btn-primary" style="margin-top:14px" onclick="Admin.bonusSaveConfig()">Saqlash</button>
-          ` : ''}
-        </div>
-
         </div>
         ${wh ? this.wheelTab(cfg, wh) : ''}
+        ${lost && lost.items.length ? this.lostCard(lost.items) : ''}
         ${po ? `<div class="adm-card" data-g="pay">
           <h3 class="adm-card-title">Karta yuborgan mijozlar (${po.open.length})</h3>
           ${po.open.length ? po.open.map(p => this.payoutRow(p)).join('') : `<p class="muted-text" style="padding:6px 0">Hozircha so'rov yo'q. Mijoz karta yuborsa, sizga Telegramda ham xabar keladi.</p>`}
@@ -2176,21 +2148,9 @@ const Admin = {
           <div class="bonus-list" id="bonusOvList">${this.renderBonusOvRows(ov.items)}</div>
         </div>
 
-        <div class="adm-card setting-card" data-g="tier">
-          <h3 class="adm-card-title"><span class="ic-i">${I.levels}</span> Darajalar tizimi (viloyat oboroti bo'yicha)</h3>
-          <p style="color:var(--ink-2);font-size:13px;margin-bottom:12px">Mijoz darajasi u keltirgan <b>viloyat</b> oboroti bo'yicha ko'tariladi (Toshkent hisobga <b>olinmaydi</b>; taklif havolasi + do'stiga to'g'ridan-to'g'ri qilingan sug'urta <b>birga</b>). Har bir daraja uchun kerakli oborot va shu darajaga birinchi marta erishilganda beriladigan bonusni belgilang (so'm).</p>
-          <div class="tier-cfg-head"><span>Daraja</span><span>Kerakli oborot</span><span>Daraja bonusi</span></div>
-          ${(cfg.tiers||[]).map(t => `
-            <div class="tier-cfg-row">
-              <span class="tcr-lab">${tierGem(t.id, 20)} ${esc(t.label||t.id)}</span>
-              <input class="inp tcr-min" data-id="${esc(t.id)}" inputmode="numeric" value="${+t.min||0}" ${t.id==='yangi'?'disabled':''}>
-              <input class="inp tcr-bonus" data-id="${esc(t.id)}" inputmode="numeric" value="${+t.bonus||0}" ${t.id==='yangi'?'disabled':''}>
-            </div>`).join('')}
-          <button class="btn btn-primary" style="margin-top:12px" onclick="Admin.saveTiers()">Saqlash</button>
-        </div>
-
-        <div class="adm-card" data-g="tier">
-          <h3 class="adm-card-title"><span class="ic-i">${I.trophy}</span> Reyting (viloyat oboroti bo'yicha)</h3>
+        <div class="adm-card" data-g="rating">
+          <h3 class="adm-card-title"><span class="ic-i">${I.trophy}</span> Eng ko'p mijoz keltirganlar</h3>
+          <p style="color:var(--ink-2);font-size:13px;margin-bottom:12px">Oborot: ular olib kelgan mijozlar polisining umumiy summasi. Bunga alohida mukofot yo'q.</p>
           <div class="bonus-list" id="bonusRtList">${this.renderBonusRtRows(rt.items)}</div>
         </div>`);
       this.root.innerHTML = this.shell('bonus', content);
@@ -2198,16 +2158,12 @@ const Admin = {
       this.root.innerHTML = this.shell('bonus', this.errorBlock(e.message));
     }
   },
-  tierBadge(tier) {
-    if (!tier || !tier.id) return '';
-    return `<span class="tier-badge tier-${esc(tier.id)}">${tierGem(tier.id, 14)} ${esc(tier.label||'')}</span>`;
-  },
   renderBonusOvRows(items) {
     if (!items.length) return `<p class="muted-text" style="padding:14px">Hozircha to'lanadigan bonus yo'q</p>`;
     return items.map(u => `
       <div class="bonus-user-row">
         <div onclick="Admin.bonusHistory('${u.phone}','${esc(u.name)}')" style="cursor:pointer">
-          <b>${esc(u.name)} ${this.tierBadge(u.tier)} ${u.flagged?`<span class="flag-badge" title="Shubhali faoliyat — to'lashdan oldin tarixni tekshiring"><span class="ic-i">${I.warn}</span> Tekshiring</span>`:''}</b>
+          <b>${esc(u.name)} ${u.flagged?`<span class="flag-badge" title="Shubhali faoliyat — to'lashdan oldin tarixni tekshiring"><span class="ic-i">${I.warn}</span> Tekshiring</span>`:''}</b>
           <span>${fmtPhone(u.phone)}</span>
         </div>
         <div class="bur-bal">${fmtSom(u.balance)}</div>
@@ -2231,6 +2187,22 @@ const Admin = {
       </div>
     </div>`;
   },
+  // ---------- QAYTARILMAGAN CHEGIRMALAR ----------
+  // Oldin bonus narxdan ayirilardi: balansdan yechilgan, to'lov esa to'liq so'ralgan. Shundaylar bo'lsagina chiqadi
+  lostCard(items) {
+    const ST = { paid: "To'liq narx to'lagan", open: "Hali to'lamagan", closed: 'Arizasi rad etilgan' };
+    return `<div class="adm-card" data-g="pay">
+      <h3 class="adm-card-title">Bonusi yechilib, chegirma olmaganlar (${items.length})</h3>
+      <p style="color:var(--ink-2);font-size:13px;margin-bottom:8px">Bu mijozlar bonusini chegirmaga ishlatgan, lekin to'lovda to'liq narx so'ralgan. Jami ${fmtSom(items.reduce((s, x) => s + x.amount, 0))}. Qaytarsangiz, bonus mijozning balansiga tushadi va unga xabar boradi.</p>
+      ${items.map(x => `<div class="bonus-user-row"><div><b>${esc(x.name)}</b><span>${fmtPhone(x.phone)}${x.plate ? ` · ${esc(x.plate)}` : ''} · ${fmtDay(x.at)}</span><span>${ST[x.state]}: ${fmtSom(x.price)}</span></div>
+        <div class="bur-bal">${fmtSom(x.amount)}</div><div class="bur-act"><button class="btn btn-primary btn-sm" onclick="Admin.discountReturn('${esc(x.id)}',this)">Bonusni qaytarish</button></div></div>`).join('')}
+    </div>`;
+  },
+  async discountReturn(id, btn) {
+    setLoading(btn, true);
+    try { const r = await AdminAPI.discountReturn(id); toast(`${fmtSom(r.returned)} mijozga qaytarildi`, 'ok'); this.viewBonus(); }
+    catch (e) { setLoading(btn, false); toast(e.message, 'err'); }
+  },
   // ---------- BONUS G'ILDIRAGI ----------
   wheelTab(cfg, wh) {
     const STATE = { wait: ['Karta yubormagan', 'wait'], open: ['Karta yuborgan', 'open'], paid: ["To'langan", 'ok'], used: ['Chegirmaga ishlatgan', ''] };
@@ -2246,7 +2218,7 @@ const Admin = {
           <div class="field"><label for="whUntil">Aksiya tugaydigan kun</label><input class="inp" id="whUntil" type="date" value="${day}"></div>
         </div>
         <p class="hint" id="whHint">${this.wheelCost(+cfg.wheel_min, +cfg.wheel_max)}</p>
-        <p class="hint">G'ildirak yoqiq paytda "O'ziga sug'urta uchun bonus (cashback)" berilmaydi: bitta polisga ikki marta to'lanmaydi. Do'stini taklif qilgan mijozning bonusi eskicha qoladi.</p>
+        <p class="hint">Do'stini taklif qilgan mijozning bonusi alohida beriladi. Boshqa odam uchun yozilgan polisga g'ildirak chiqmaydi.</p>
         <button class="btn btn-primary btn-sm" style="margin-top:12px" onclick="Admin.wheelSave()">Saqlash</button>
       </div>
       <div class="adm-card" data-g="wheel">
@@ -2341,24 +2313,9 @@ const Admin = {
     return items.map(u => `
       <div class="bonus-rank-row" onclick="Admin.bonusHistory('${u.phone}','${esc(u.name)}')" style="cursor:pointer">
         <span class="brk-n">#${u.rank}</span>
-        <div><b>${esc(u.name)} ${this.tierBadge(u.tier)}</b><span>${fmtPhone(u.phone)}</span></div>
+        <div><b>${esc(u.name)}</b><span>${fmtPhone(u.phone)}</span></div>
         <div class="brk-c">${fmtSom(u.turnover||0)} oborot</div>
       </div>`).join('');
-  },
-  async saveTiers() {
-    const tiers = [];
-    document.querySelectorAll('.tier-cfg-row').forEach(row => {
-      const minEl = row.querySelector('.tcr-min');
-      const bonusEl = row.querySelector('.tcr-bonus');
-      if (!minEl || !bonusEl) return;
-      tiers.push({
-        id: minEl.getAttribute('data-id'),
-        min: Math.max(0, Math.round(Number(minEl.value) || 0)),
-        bonus: Math.max(0, Math.round(Number(bonusEl.value) || 0)),
-      });
-    });
-    try { await AdminAPI.refSaveConfig({ tiers }); toast('Darajalar saqlandi', 'ok'); }
-    catch (e) { toast(e.message, 'err'); }
   },
   onBonusSearch(v) {
     this._bonusSearch = v;
@@ -2384,8 +2341,8 @@ const Admin = {
       await AdminAPI.refSaveConfig(patch);
       toast('Saqlandi', 'ok');
       // first_insurance yoqilsa/o'chirilsa stavka qatori ko'rinishi o'zgaradi — qayta chizamiz
-      if (key === 'first_insurance' || key === 'self_enabled') { this.viewBonus(); return; }
-      const id = { payout_card:'tgPayCard', enabled:'tgBonus', allow_discount:'tgDisc', direct_enabled:'tgDirect' }[key];
+      if (key === 'first_insurance') { this.viewBonus(); return; }
+      const id = { payout_card:'tgPayCard', enabled:'tgBonus' }[key];
       const el = document.getElementById(id);
       el.className = 'toggle ' + (val?'on':'');
       el.setAttribute('onclick', `Admin.bonusToggle('${key}',${!val})`);
@@ -2419,10 +2376,7 @@ const Admin = {
       return rates;
     };
     const rates = readRates('r');
-    const direct_rates = readRates('dr');
     const first_insurance_rates = readRates('fi');
-    const direct_first_insurance_rates = readRates('dfi');
-    const self_rates = readRates('sf');
     const link_limits = {};
     limitKeys.forEach(k => {
       const el = document.getElementById('rlimit_' + src(k));
@@ -2431,10 +2385,8 @@ const Admin = {
     const payout_contact = document.getElementById('refContact').value.trim();
     if (payout_contact && !/^https?:\/\//i.test(payout_contact)) return toast('Havola https:// bilan boshlanishi kerak', 'err');
     const payout_wait_days = Math.max(0, Number(document.getElementById('refWaitDays').value) || 0);
-    const body = { rates, direct_rates, link_limits, payout_contact, payout_wait_days };
+    const body = { rates, link_limits, payout_contact, payout_wait_days };
     if (Object.keys(first_insurance_rates).length) body.first_insurance_rates = first_insurance_rates;
-    if (Object.keys(direct_first_insurance_rates).length) body.direct_first_insurance_rates = direct_first_insurance_rates;
-    if (Object.keys(self_rates).length) body.self_rates = self_rates;
     try {
       await AdminAPI.refSaveConfig(body);
       toast('Bonus sozlamalari saqlandi', 'ok');
