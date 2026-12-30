@@ -814,7 +814,9 @@ body.no-scroll{overflow:hidden}
 .chk-row p{display:flex;gap:10px;margin:0 0 12px;font-size:16px;line-height:1.4;color:#5F430A}
 .chk-row p svg{width:20px;height:20px;flex-shrink:0;margin-top:2px;color:#C78A06}
 .chk-row .btn{background:#fff}
-.chk-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chk-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.chk-two .btn{padding-left:6px;padding-right:6px}
+.field-row + .chk-row{margin-top:14px}
 @keyframes needBlink{0%,100%{border-color:var(--danger);box-shadow:0 0 0 0 rgba(220,38,38,0)}50%{border-color:#F87171;box-shadow:0 0 0 5px rgba(220,38,38,.22)}}
 @media (prefers-reduced-motion: reduce){.inp.need{animation:none!important;box-shadow:0 0 0 3px rgba(220,38,38,.22)}}
 

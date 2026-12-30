@@ -51,7 +51,7 @@ Object.assign(App, {
   docSoft(f) { return String(f.doubt || '').split(',').map(k => ({ pasport: 'seria', birth_date: 'birth', license_date: 'date', tex_plate: 'plate', tex_seria: 'tech' })[k] || k); },
   docStatus(status, r) {
     if (r && r.bad) return status('bad', `${I.warn}<span>${esc(r.bad)}</span>`);
-    if (r && r.ask) return status('ask', `${I.warn}<span>${esc(r.ask)}</span>`);
+    if (r && r.ask) return r.row ? status('', '') : status('ask', `${I.warn}<span>${esc(r.ask)}</span>`); // row: savol maydon tagida turibdi
     status(r ? 'ok' : 'bad', r ? `${I.check}<span>${tt(typeof r === 'string' ? r : "O'qildi. Pastdagi ma'lumotni tekshirib oling")}</span>`
       : `${I.warn}<span>${tt("Hammasi o'qilmadi. Bo'sh joyni hujjatga qarab yozing yoki qayta suratga oling")}</span>`);
   },
@@ -138,7 +138,7 @@ Object.assign(App, {
     const { o } = this.docPart(s);
     if (this.docNeed(s).length) { o.bad = (o.bad || 0) + 1; return { bad: this.docBad(s), short: `${tt("O'qilmadi")}: ${this.docNeed(s).map(x => this.docLabel(x)).join(', ')}.` }; }
     o.bad = 0;
-    return this.docChk(s).length ? { ask: tt("Rasm xiraroq chiqdi. Sariq joyni hujjatga qarab tekshiring") } : good === undefined ? true : good;
+    return this.docChk(s).length ? { ask: tt("Rasm xiraroq chiqdi. Sariq joyni hujjatga qarab tekshiring"), row: this.docTwo(s) } : good === undefined ? true : good;
   },
   // Sahifa qayta ochilganda ham o'sha gap turadi
   docHint(s, id, note) {

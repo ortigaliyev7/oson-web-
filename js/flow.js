@@ -270,7 +270,7 @@ Object.assign(App, {
       this.saveDraft();
       if (document.getElementById('aiMsgs')) return this.aiPhotoDone(box, ok, dataUrl);
       if (ok && ok.bad) return status('bad', `${I.warn}<span>${esc(tt(ok.bad))}</span>`);
-      if (ok && ok.ask) return status('ask', `${I.warn}<span>${esc(tt(ok.ask))}</span>`);
+      if (ok && ok.ask) return ok.row ? status('', '') : status('ask', `${I.warn}<span>${esc(tt(ok.ask))}</span>`);
       if (typeof ok === 'string') return status('ok', `${I.check}<span>${tt(ok)}</span>`);
       status(ok ? 'ok' : 'bad', ok
         ? `${I.check}<span>${tt("O'qildi. Pastdagi ma'lumotni tekshirib oling")}</span>`
@@ -416,7 +416,7 @@ Object.assign(App, {
   // Rasmda G harfi ko'pincha H bo'lib o'qiladi: ikkalasidan biri bo'lsa, mijoz guvohnomaga qarab tasdiqlaydi
   seriaInfo() {
     const c = cleanCode((this.draft.tex || {}).seria);
-    if (!texOk(c) || !/[GH]/.test(c.slice(0, 3))) return '';
+    if (!texOk(c) || !/[GH]/.test(c.slice(0, 3)) || ((this.draft.tex || {}).alt || {}).seria) return '';
     return `<div class="hint-row">${I.info || I.card}<span>${tt("G va H harflari o'xshash. Guvohnomaga qarab, harflarni tekshiring")}: <b>${esc(c.slice(0, 3))}</b></span></div>`;
   },
   showSeriaInfo() { const el = document.getElementById('seriaInfo'); if (el) el.innerHTML = this.seriaInfo(); },
