@@ -2,6 +2,9 @@
    ADMIN PANEL (SPA)
    ============================================================ */
 
+// Robot portalda topmagan narsa (mijoz hujjatga qarab tekshiradi)
+const CHECK_WHAT = (a) => { const c = a.check_ask || {}; return { driver: `${c.n}-haydovchi`, car: 'Mashina', policy: 'Eski polis' }[c.kind] || "Ma'lumot"; };
+
 const Admin = {
   root: null,
   admin: null,
@@ -533,12 +536,16 @@ const Admin = {
   contractNo(a) { return /^\d{4,12}$/.test(a.ersp_contract_id || '') ? String(a.ersp_contract_id) : ''; },
   contractGone(a) { return !!this.contractNo(a) && a.status === 'payment_pending' && a.ersp_miss >= 3; },
 
+  // To'lov portalda ko'rinib, 30 daqiqada ham polis kelmagan: endi xodim qarashi kerak
+  policyLate(a) { return Date.now() - (a.portal_paid_at || 0) > 30 * 60e3; },
+
   // Ariza qaysi navbatda: act — operator ishi, wait — mijoz yoki robot navbati, done — tugagan
   queueOf(a) {
     const st = a.status || 'new', es = a.ersp_status;
     const q = (g, t, c) => ({ g, t, c: c || (g === 'act' ? 'act' : g) });
     if (st === 'completed' || st === 'policy_ready') return q('done', 'Polis tayyor');
     if (st === 'rejected' || st === 'cancelled') return q('done', a.client_deleted ? "Mijoz o'chirdi" : a.cancelled_by === 'client' ? 'Mijoz bekor qildi' : 'Rad etilgan', 'off');
+    if (st === 'policy_preparing' && a.portal_paid_at && !this.policyLate(a)) return q('wait', "To'landi, robot polisni olyapti");
     if (st === 'paid' || st === 'policy_preparing') return q('act', "To'landi — polis faylini yuklang");
     if (st === 'payment_pending') {
       const no = this.contractNo(a);
@@ -550,6 +557,7 @@ const Admin = {
     if (es === 'owner_needed') return q('wait', (a.owner_ask || {}).why === 'holder' ? "Mijozdan mashina egasi kimligi so'raldi" : 'Mijozdan egasining pasporti kutilmoqda');
     if (es === 'license_needed') return q('wait', 'Mijozdan haydovchilik guvohnomasi kutilmoqda');
     if (es === 'tex_needed') return q('wait', 'Mijozdan texpasportning tiniq rasmi kutilmoqda');
+    if (es === 'check_needed') return q('wait', `${CHECK_WHAT(a)} topilmadi, mijoz tekshiryapti`);
     if (st === 'need_more_info') return q('wait', 'Mijozdan hujjat kutilmoqda');
     if (es === 'price_declined') return q('act', 'Mijoz yangi narxga rozi emas', 'bad');
     if (st === 'approved') return q('act', "To'lov havolasini yuboring");
@@ -561,7 +569,7 @@ const Admin = {
     if (!this.robotTerm(a)) return q('act', `${a.duration || 'Muddat noma\'lum'} — qo'lda yoziladi`);
     if (es === 'dry_run_ok') return q('act', "Sinovdan o'tdi — polisni yozing");
     if (es === 'dry_run_price_mismatch') return q('act', 'Sinovda narx mos kelmadi');
-    const since = es === 'benefit_given' ? a.benefit_given_at : es === 'owner_given' ? a.owner_given_at : es === 'license_given' ? a.license_given_at : es === 'tex_given' ? a.tex_given_at : es === 'price_accepted' ? a.price_consent_at : (a.created_at || a.createdAt);
+    const since = es === 'benefit_given' ? a.benefit_given_at : es === 'owner_given' ? a.owner_given_at : es === 'license_given' ? a.license_given_at : es === 'tex_given' ? a.tex_given_at : es === 'check_given' ? a.check_given_at : es === 'price_accepted' ? a.price_consent_at : (a.created_at || a.createdAt);
     const fresh = Date.now() - new Date(since || 0).getTime() < 10 * 60000;
     if ((fresh || a.robot_ok) && this._erspSt && this._erspSt.auto && this.robotOn()) return q('wait', 'Robot polisni yozmoqda');
     return q('act', 'Yangi ariza');
@@ -835,6 +843,9 @@ const Admin = {
       ic = I.checkCircle; text = `Mijozga yuborilgan${a.policy_number ? `. Polis raqami: ${esc(a.policy_number)}` : ''}.`;
     } else if (q.g === 'done') {
       ic = I.x; text = a.reject_reason || a.reason ? `Sabab: ${esc(a.reject_reason || a.reason)}` : '';
+    } else if (st === 'policy_preparing' && a.portal_paid_at && !this.policyLate(a)) {
+      title = "To'landi, robot polisni olyapti"; text = "To'lov portalda ko'rindi. Polis fayli tayyor bo'lishi bilan mijozga o'zi yuboriladi.";
+      btns = B('btn-ghost', 'openFinalize()', I.upload, "Qo'lda yuklash");
     } else if (st === 'paid' || st === 'policy_preparing') {
       ic = I.upload; title = 'Polis faylini yuklang'; text = "To'lov qabul qilindi. Tayyor polisni yuklasangiz, mijozga o'zi yuboriladi.";
       btns = B('btn-primary', 'openFinalize()', I.upload, 'Polisni yuklash');
@@ -860,6 +871,8 @@ const Admin = {
       text = "Robot egasini topa olmadi. Mijoz ilovada egasining hozirgi pasportini yuborsa, robot o'zi davom etadi.";
     } else if (es === 'license_needed') {
       text = `Portal bazasi ${((a.license_ask || {}).drivers || []).map(d => d.n + '-haydovchi').join(', ')} guvohnomasini bermadi. Mijoz ilovada yoki botda rasmini yuborsa, robot o'zi yozib davom etadi.`;
+    } else if (es === 'check_needed') {
+      text = `${CHECK_WHAT(a)} portalda topilmadi. Mijoz ilovada yoki botda ma'lumotini hujjatga qarab tekshirsa, robot o'zi davom etadi. Yana topilmasa, sizga xabar beriladi.`;
     } else if (es === 'tex_needed') {
       text = `Mashina portal bazasidan chiqmadi, texpasport rasmida esa bular o'qilmadi: ${((a.tex_ask || {}).miss || []).map(k => (TEX_FIELD[k] || {}).label || k).join(', ').toLowerCase()}. Mijoz ilovada yoki botda tiniq rasm yuborsa, robot o'zi yozib davom etadi.${a.ersp_retry_at ? ` Robot o'zi ham ${new Date(a.ersp_retry_at).toTimeString().slice(0, 5)} da yana urinadi.` : ''}`;
     } else if (st === 'need_more_info') {

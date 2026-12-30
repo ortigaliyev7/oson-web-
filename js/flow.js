@@ -141,6 +141,7 @@ Object.assign(App, {
     if (step === 'oldpolicy') {
       if (!d.oldPolicyData && !d.renewOf) return tt('Eski polis rasmini yuklang');
       if (!parsePolicyInput((d.oldPolicy || {}).num)) return tt("Polis seriyasi va raqamini to'g'ri kiriting, masalan EMIL 1234567");
+      if (this.docStop('old')) return this.docStop('old');
     }
     if (step === 'tex') {
       if (!d.texPhotoData && !d._prefilled) return tt('Texpasport old tomoni rasmini yuklang');
@@ -150,6 +151,7 @@ Object.assign(App, {
       if (this.regionClosed()) return tt("Toshkent shahri va viloyati avtomobillariga hozircha xizmat ko'rsatmaymiz");
     }
     if (step === 'tex' && !texOk((d.tex || {}).seria, parsePlateInput(this.plate()))) return tt("Texpasport seriyasi va raqamini to'g'ri kiriting, masalan AAF1234567");
+    if (step === 'tex' && this.docStop('tex')) return this.docStop('tex');
     if (step === 'duration' && (!d.vehicle || !d.duration)) return tt('Muddatni tanlang');
     if (step === 'duration' && !vehicleFits(d.vehicle, parsePlateInput(this.plate()))) return tt('Mashina turi raqamiga mos emas');
     if (step === 'drivers') {
@@ -160,7 +162,7 @@ Object.assign(App, {
         return '';
       };
       if (!x && !this.isCompany() && !this.ownerNoPass()) {
-        const e = need(d.owner || {}, tt('Avtomobil egasi'));
+        const e = need(d.owner || {}, tt('Avtomobil egasi')) || this.docStop('owner', tt('Avtomobil egasi'));
         if (e) return e;
       }
       if (!x && this.isCompany() && !/^\d{9}$/.test(cleanCode((d.tex || {}).stir))) return tt("Tashkilot STIR raqamini kiriting (9 ta raqam)");
@@ -169,7 +171,7 @@ Object.assign(App, {
         if (!list.length) return tt("Kamida bitta haydovchi qo'shing");
         if (list.length > 5) return tt("Haydovchilar 5 tadan ko'p bo'lmasin");
         for (let i = 0; i < d.drivers.length; i++) {
-          const e = need(d.drivers[i], `${tt('Haydovchi')} ${i + 1}`, true);
+          const e = need(d.drivers[i], `${tt('Haydovchi')} ${i + 1}`, true) || this.docStop(i, `${tt('Haydovchi')} ${i + 1}`);
           if (e) return e;
         }
         if (this.needLicense() && list.some(p => !String(p.license || '').trim())) return tt('Har bir haydovchi uchun guvohnoma seriyasini kiriting');
@@ -180,7 +182,11 @@ Object.assign(App, {
   tryNext(step) {
     if (this._reading > 0) return toast(tt("Rasm o'qilyapti, bir soniya kuting"), 'err');
     const e = this.stepProblem(step);
-    if (e) return toast(e, 'err');
+    if (e) {
+      const el = document.querySelector('.inp.need, .chk-row:not([hidden])');
+      if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      return toast(e, 'err');
+    }
     if (step === 'oldpolicy' && this.tooEarly()) return this.warnEarly();
     this.saveDraft();
     this.flowNext(step);
@@ -224,7 +230,7 @@ Object.assign(App, {
   // ---------- RASM + OCR (hamma hujjat uchun bitta yo'l) ----------
   photoBox(id, title, dataUrl, handler, kind) {
     return `
-      <div class="shot ${dataUrl ? 'has' : ''} ${kind === 'policy' ? 'pol' : ''} ${kind === 'policy' && this.policyDoubt() ? 'again' : ''}" id="${id}">
+      <div class="shot ${dataUrl ? 'has' : ''} ${kind === 'policy' ? 'pol' : ''} ${kind === 'policy' && this.docNeed('old').length ? 'again' : ''}" id="${id}">
         <input type="file" id="${id}File" accept="image/*" hidden onchange="${handler}">
         ${kind === 'policy' ? policyGuide() : ''}
         <div class="shot-pic">${dataUrl ? `<img src="${dataUrl}" alt="">` : kind ? docSample(kind) : I.camera}</div>
@@ -263,7 +269,8 @@ Object.assign(App, {
       const ok = read((r && r.fields) || {});
       this.saveDraft();
       if (document.getElementById('aiMsgs')) return this.aiPhotoDone(box, ok, dataUrl);
-      if (ok && ok.bad) return status('bad', `${I.warn}<span>${tt(ok.bad)}</span>`);
+      if (ok && ok.bad) return status('bad', `${I.warn}<span>${esc(tt(ok.bad))}</span>`);
+      if (ok && ok.ask) return ok.row ? status('', '') : status('ask', `${I.warn}<span>${esc(tt(ok.ask))}</span>`);
       if (typeof ok === 'string') return status('ok', `${I.check}<span>${tt(ok)}</span>`);
       status(ok ? 'ok' : 'bad', ok
         ? `${I.check}<span>${tt("O'qildi. Pastdagi ma'lumotni tekshirib oling")}</span>`
@@ -289,11 +296,12 @@ Object.assign(App, {
     this.root.innerHTML = this.flowHeader('oldpolicy', 'Eski polisni suratga oling') + `
       <div id="prefillSlot"></div>
       ${this.photoBox('oldShot', 'Eski polis rasmi', d.oldPolicyData, 'App.onOldPolicy(event)', 'policy')}
-      <div id="oldShotSt" class="hint-row ${this.policyDoubt() ? 'bad' : ''}">${this.policyDoubt() ? `${I.warn}<span>${tt(this.policyRetake())}</span>` : ''}</div>
+      ${this.docHint('old', 'oldShotSt')}
       <div class="card-form">
-        ${this.inputRow('op_num', 'Polis raqami (QR-kod tagida)', op.num, 'EMIL 1234567', "App.oldField('num',this.value)", 'onblur="App.policyMarks()"', this.policyDoubt('num') ? 'need' : '')}
-        ${this.inputRow('op_plate', 'Mashina raqami', op.plate, '40A123BC', "App.oldField('plate',this.value)", 'onblur="App.policyMarks()"', this.policyDoubt('plate') ? 'need' : '')}
+        ${this.inputRow('op_num', 'Polis raqami (QR-kod tagida)', op.num, 'EMIL 1234567', "App.oldField('num',this.value)", `onblur="App.docMarks('old')"`, this.docCls('old', 'num'))}
+        ${this.inputRow('op_plate', 'Mashina raqami', op.plate, '40A123BC', "App.oldField('plate',this.value)", `onblur="App.docMarks('old')"`, this.docCls('old', 'plate'))}
         <div id="plateInfo">${this.plateInfo()}</div>
+        ${this.docRow('old')}
       </div>` + this.nextBtn('oldpolicy');
     this.renderSaved();
   },
@@ -348,64 +356,34 @@ Object.assign(App, {
     this.draft.oldPolicy[k] = v;
     delete this.draft.renewOf; // qo'lda o'zgartirilgan polis bizdagi yozuvga mos kelmaydi
     if (k === 'num') delete this.draft.oldPolicy.end; // boshqa polis — sanasi noma'lum
-    this.policyClear(k);
+    this.docTyped('old', k); this.shotAgain();
     if (k === 'plate') this.applyPlate(v);
     if (k === 'seria') this.showSeriaInfo();
     this.saveDraftSoon();
-  },
-  // Rasmdan topilmagan joylar ('num', 'plate'): faqat shular qizil turadi va qayta suratga olish so'raladi.
-  // To'g'ri raqam turgan maydon qizarmaydi
-  policyOk(k) { const op = (this.draft || {}).oldPolicy || {}; return !!(k === 'num' ? parsePolicyInput(op.num) : parsePlateInput(op.plate)); },
-  policyDoubt(k) {
-    const d = this.draft || {}, l = (d.oldPolicyData && (d.oldPolicy || {}).doubt || []).filter(x => !this.policyOk(x));
-    return k ? l.includes(k) : l.length > 0;
-  },
-  // Topilgan, lekin rasm xiraroq bo'lgan holat: yordamchi bir marta "to'g'rimi?" deb so'raydi
-  policyAsk() {
-    const d = this.draft || {};
-    return !!(d.oldPolicyData && ((d.oldPolicy || {}).check || []).length && this.policyOk('num') && this.policyOk('plate'));
-  },
-  policyRetake() { return "Rasm xira chiqdi. Birinchi betini yaqinroqdan qayta oling yoki qizil joyni o'zingiz yozing"; },
-  // Maydon to'g'rilandi (k) yoki hammasi tasdiqlandi (k yo'q)
-  policyClear(k) {
-    const op = (this.draft || {}).oldPolicy;
-    if (!op) return;
-    if (!k) op.doubt = op.check = [];
-    else if (this.policyOk(k)) ['doubt', 'check'].forEach(n => { op[n] = (op[n] || []).filter(x => x !== k); });
-    this.policyMarks(k);
-  },
-  // typing: hozir yozilayotgan maydon. U qizarmaydi, chala qoldirilsa (onblur) yana qizaradi
-  policyMarks(typing) {
-    const on = this.policyDoubt(), box = document.getElementById('oldShot'), st = document.getElementById('oldShotSt');
-    if (box) box.classList.toggle('again', on);
-    ['num', 'plate'].forEach(k => { const el = document.getElementById('op_' + k); if (el) el.classList.toggle('need', this.policyDoubt(k) && !(k === typing && el.value)); });
-    if (!on && st && st.classList.contains('bad')) { st.className = 'hint-row'; st.innerHTML = ''; }
   },
   onOldPolicy(e) {
     const d = this.draft;
     this.takePhoto(e, {
       box: 'oldShot', max: 2000, type: 'policy', doc: 'old_policy',
-      save: (u) => { d.oldPolicyData = u; this.policyClear(); }, // yangi rasm o'qilguncha eski qizil belgi turmaydi
+      save: (u) => { d.oldPolicyData = u; },
       read: (f) => {
-        // Yangi rasm — eski rasmdan qolgan ma'lumot aralashib ketmasin
-        d.oldPolicy = { num: '', plate: '' };
+        const o = d.oldPolicy = d.oldPolicy || {}, soft = String(f.policy_doubt || '').split(',');
         delete d.renewOf;
-        ['op_num', 'op_plate'].forEach(id => { const i = document.getElementById(id); if (i) i.value = ''; });
-        this.put(d.oldPolicy, 'num', 'op_num', f.policy_seria);
-        this.put(d.oldPolicy, 'plate', 'op_plate', f.policy_plate);
-        if (f.policy_end) d.oldPolicy.end = f.policy_end;
+        this.docFill('old', { num: f.policy_seria, plate: f.policy_plate }, soft, 'old', true);
+        if (parsePolicyInput(f.policy_seria)) ['end', 'unlimited'].forEach(k => delete o[k]); // boshqa polis bo'lishi mumkin
+        if (f.policy_end) o.end = f.policy_end;
         if (typeof f.policy_unlimited === 'boolean') {
-          d.oldPolicy.unlimited = f.policy_unlimited;
+          o.unlimited = f.policy_unlimited;
           d.duration = `1 yil ${f.policy_unlimited ? 'cheklovsiz' : 'cheklovli'}`;
         }
-        this.applyPlate(f.policy_plate);
-        d.oldPolicy.check = String(f.policy_doubt || '').split(',').filter(Boolean);
-        d.oldPolicy.doubt = ['num', 'plate'].filter(k => !this.policyOk(k));
-        this.policyMarks();
-        return d.oldPolicy.doubt.length ? { bad: this.policyRetake() } : true;
+        this.applyPlate(o.plate);
+        this.shotAgain();
+        return this.docSay('old');
       },
     });
   },
+  // Polis raqami chiqmagan bo'lsa, qanday olish ko'rsatmasi yana ko'rinadi
+  shotAgain() { const box = document.getElementById('oldShot'); if (box) box.classList.toggle('again', this.docNeed('old').length > 0); },
   tooEarly() {
     const end = (this.draft.oldPolicy || {}).end;
     return !!end && end - Date.now() > EARLY_DAYS * 86400e3;
@@ -423,27 +401,29 @@ Object.assign(App, {
     this.root.innerHTML = this.flowHeader('tex', 'Texpasportni suratga oling') + `
       <div id="prefillSlot"></div>
       ${this.photoBox('texA', 'Old tomoni', d.texPhotoData, "App.onTexPhoto('front',event)", 'tex')}
-      <div id="texASt" class="hint-row"></div>
+      ${d.texBackPhotoData ? '<div id="texASt" class="hint-row"></div>' : this.docHint('tex', 'texASt')}
       ${this.photoBox('texB', 'Orqa tomoni', d.texBackPhotoData, "App.onTexPhoto('back',event)", 'texback')}
-      <div id="texBSt" class="hint-row"></div>
+      ${d.texBackPhotoData ? this.docHint('tex', 'texBSt') : '<div id="texBSt" class="hint-row"></div>'}
       <div class="card-form">
-        ${this.inputRow('t_plate', 'Mashina raqami', t.plate, '40A123BC', "App.texField('plate',this.value)")}
+        ${this.inputRow('t_plate', 'Mashina raqami', t.plate, '40A123BC', "App.texField('plate',this.value)", `onblur="App.docMarks('tex')"`, this.docCls('tex', 'plate'))}
         <div id="plateInfo">${this.plateInfo()}</div>
-        ${this.inputRow('t_seria', 'Texpasport seriyasi va raqami', t.seria, 'AAF1234567', "App.texField('seria',this.value)")}
+        ${this.inputRow('t_seria', 'Texpasport seriyasi va raqami', t.seria, 'AAF1234567', "App.texField('seria',this.value)", `onblur="App.docMarks('tex')"`, this.docCls('tex', 'seria'))}
         <div id="seriaInfo">${this.seriaInfo()}</div>
+        ${this.docRow('tex')}
       </div>` + this.nextBtn('tex');
     this.renderPrefillOffer();
   },
   // Rasmda G harfi ko'pincha H bo'lib o'qiladi: ikkalasidan biri bo'lsa, mijoz guvohnomaga qarab tasdiqlaydi
   seriaInfo() {
     const c = cleanCode((this.draft.tex || {}).seria);
-    if (!texOk(c) || !/[GH]/.test(c.slice(0, 3))) return '';
+    if (!texOk(c) || !/[GH]/.test(c.slice(0, 3)) || ((this.draft.tex || {}).alt || {}).seria) return '';
     return `<div class="hint-row">${I.info || I.card}<span>${tt("G va H harflari o'xshash. Guvohnomaga qarab, harflarni tekshiring")}: <b>${esc(c.slice(0, 3))}</b></span></div>`;
   },
   showSeriaInfo() { const el = document.getElementById('seriaInfo'); if (el) el.innerHTML = this.seriaInfo(); },
   texField(k, v) {
     this.draft.tex = this.draft.tex || {};
     this.draft.tex[k] = v;
+    if (k !== 'stir') this.docTyped('tex', k);
     if (k === 'plate') this.applyPlate(v);
     if (k === 'seria') this.showSeriaInfo();
     this.saveDraftSoon();
@@ -455,17 +435,16 @@ Object.assign(App, {
       save: (u) => { if (back) d.texBackPhotoData = u; else d.texPhotoData = u; },
       read: (f) => {
         const t = d.tex = d.tex || {};
-        // Ikkinchi rasm birinchisidan o'qilganini buzmaydi — faqat bo'sh joyni to'ldiradi
-        if (!parsePlateInput(t.plate)) this.put(t, 'plate', 't_plate', f.tex_plate);
-        if (!texOk(t.seria, parsePlateInput(t.plate))) this.put(t, 'seria', 't_seria', f.tex_seria);
+        const soft = String(f.doubt || '').split(',').map(k => k.slice(4)); // tex_plate -> plate
+        this.docFill('tex', { plate: f.tex_plate, seria: f.tex_seria }, soft, side);
         this.showSeriaInfo();
         ['year', 'vin', 'stir'].forEach(k => { if (!t[k] && f['tex_' + k]) t[k] = f['tex_' + k]; });
         if (f.tex_vehicle && !d._vehicleByHand) { d.vehicle = f.tex_vehicle; if (f.tex_sub) d.sub = f.tex_sub; }
         this.applyPlate(t.plate);
         const plate = parsePlateInput(t.plate), full = plate && texOk(t.seria, plate);
         if (full && back) { const a = document.getElementById('texASt'); if (a) a.innerHTML = ''; }
-        if (!full && plate && !back && !d.texBackPhotoData) return "Mashina raqami o'qildi. Endi orqa tomonini oling";
-        return !!full;
+        const soFar = plate && !full && !back && !d.texBackPhotoData;
+        return this.docSay('tex', soFar ? "Mashina raqami o'qildi. Endi orqa tomonini oling" : undefined);
       },
     });
   },
@@ -596,7 +575,11 @@ Object.assign(App, {
     d.attOk = true;
     if (!this.isRenew() && !this.isCompany() && a.owner && a.owner.jshshir) {
       const o = d.owner = d.owner || {};
-      if (!cleanCode(o.seria) || cleanCode(o.jshshir) === a.owner.jshshir) Object.assign(o, { jshshir: a.owner.jshshir, seria: o.seria || a.owner.seria || '', _att: true });
+      if (!cleanCode(o.seria) || cleanCode(o.jshshir) === a.owner.jshshir) {
+        const own = !o.seria && a.owner.seria;
+        Object.assign(o, { jshshir: a.owner.jshshir, seria: o.seria || a.owner.seria || '', _att: true, src: { ...(o.src || {}), jshshir: 'hand' } });
+        if (own) o.chk = a.owner.doubt ? ['seria'] : [];
+      }
     }
     if (!this.isUnlimited()) {
       d.drivers = (d.drivers || []).filter(x => x.seria || x.jshshir || x._frontData);
@@ -605,37 +588,40 @@ Object.assign(App, {
         const all = this.allDrivers();
         if (all.length >= 5) break;
         if (all.some(x => (p.jshshir && cleanCode(x.jshshir) === p.jshshir) || (p.seria && cleanCode(x.seria) === p.seria))) continue;
-        d.drivers.push({ seria: p.seria, jshshir: p.jshshir, birth: birthOfPin(p.jshshir), name: p.name, _att: true });
+        d.drivers.push({ seria: p.seria, jshshir: p.jshshir, birth: birthOfPin(p.jshshir), name: p.name, _att: true, chk: p.doubt ? ['seria'] : [], src: { jshshir: 'hand', birth: 'hand' } });
       }
     }
     if (!document.getElementById('aiMsgs')) this.redrawDrivers();
     if (a.expired) return { bad: "Ishonchnoma o'qildi, lekin uning muddati tugagan" };
+    if ([d.owner || {}, ...(d.drivers || [])].some(x => x._att && (x.chk || []).length)) return { ask: "O'qildi, lekin sariq joylar aniq chiqmadi. Hujjatga qarab tekshiring" };
     return "O'qildi. Egasi va haydovchilarni tekshiring";
   },
   personCard(key, title) {
     const p = this.person(key), own = key === 'owner', k = own ? `'owner'` : key;
     const front = own ? p.photo : p._frontData, back = own ? p.photoBack : p._backData;
     // Ishonchnomadan to'liq o'qilgan odamning rasmi kerak emas
-    const done = p._att && !front && PASSPORT_RE.test(cleanCode(p.seria)) && JSHSHIR_RE.test(cleanCode(p.jshshir));
+    const done = p._att && !front && PASSPORT_RE.test(cleanCode(p.seria)) && JSHSHIR_RE.test(cleanCode(p.jshshir)) && !(p.chk || []).length;
+    const marks = (f) => [`onblur="App.docMarks(${k})"`, this.docCls(key, f)];
     const note = done || front || !p._att || cleanCode(p.seria) ? '' : own ? "Pasporti bo'lsa, suratga oling. Bo'lmasa, shunday davom eting" : '';
     return `
       <div class="person">
         <div class="person-h"><b>${esc(title)}${p.name ? `<i data-raw>${esc(p.name)}</i>` : ''}</b>${own ? '' : `<button class="driver-del" onclick="App.delDriver(${key})" aria-label="${tt("O'chirish")}">${I.x}</button>`}</div>
         ${done ? '' : this.photoBox(`p${key}A`, 'Pasport yoki ID karta (rasmli tomoni)', front, `App.onPersonPhoto(${k},'front',event)`, 'passport')}
-        <div id="p${key}ASt" class="hint-row">${note ? `<span>${tt(note)}</span>` : ''}</div>
+        ${this.docHint(key, `p${key}ASt`, note && `<span>${tt(note)}</span>`)}
         <div id="p${key}Back" ${p._needBack || back ? '' : 'hidden'}>
           ${this.photoBox(`p${key}B`, 'ID kartaning orqa tomoni', back, `App.onPersonPhoto(${k},'back',event)`, 'idback')}
           <div id="p${key}BSt" class="hint-row"></div>
         </div>
         <div class="field-row">
-          ${this.inputRow(`p${key}_seria`, 'Pasport seriyasi', p.seria, 'AA1234567', `App.personField(${k},'seria',this.value)`)}
-          ${own ? '' : this.inputRow(`p${key}_birth`, "Tug'ilgan sanasi", p.birth, '25.03.1990', `this.value=fmtBirth(this.value);App.personField(${k},'birth',this.value)`, 'inputmode="numeric" maxlength="10"')}
-          ${!own ? '' : this.inputRow(`p${key}_jshshir`, 'JSHSHIR', p.jshshir, '14 raqam', `App.personField(${k},'jshshir',this.value)`, 'inputmode="numeric" maxlength="14"')}
+          ${this.inputRow(`p${key}_seria`, 'Pasport seriyasi', p.seria, 'AA1234567', `App.personField(${k},'seria',this.value)`, ...marks('seria'))}
+          ${own ? '' : this.inputRow(`p${key}_birth`, "Tug'ilgan sanasi", p.birth, '25.03.1990', `this.value=fmtBirth(this.value);App.personField(${k},'birth',this.value)`, `inputmode="numeric" maxlength="10" ${marks('birth')[0]}`, marks('birth')[1])}
+          ${!own ? '' : this.inputRow(`p${key}_jshshir`, 'JSHSHIR', p.jshshir, '14 raqam', `App.personField(${k},'jshshir',this.value)`, `inputmode="numeric" maxlength="14" ${marks('jshshir')[0]}`, marks('jshshir')[1])}
         </div>
-        ${this.needLicense() && (!own || this.ownerDrives()) ? this.inputRow(`p${key}_license`, 'Haydovchilik guvohnomasi seriyasi', p.license, 'AF1234567', `App.personField(${k},'license',this.value)`) : ''}
+        ${this.needLicense() && (!own || this.ownerDrives()) ? this.inputRow(`p${key}_license`, 'Haydovchilik guvohnomasi seriyasi', p.license, 'AF1234567', `App.personField(${k},'license',this.value)`, ...marks('license')) : ''}
+        ${this.docRow(key)}
       </div>`;
   },
-  personField(key, k, v) { this.person(key)[k] = v; this.saveDraftSoon(); },
+  personField(key, k, v) { this.person(key)[k] = v; this.docTyped(key, k); this.saveDraftSoon(); },
   onPersonPhoto(key, side, e) {
     const p = this.person(key), own = key === 'owner', back = side === 'back';
     this.takePhoto(e, {
@@ -649,24 +635,25 @@ Object.assign(App, {
           if (r.bad && !document.getElementById('aiMsgs')) this.redrawDrivers();
           return r;
         }
-        if (!back) {
-          // Old tomon almashtirildi — boshqa odamning hujjati bo'lishi mumkin. Ishonchnomadagi JSHSHIR qoladi: ID kartaning old tomonida u yo'q
-          const keep = p._att && JSHSHIR_RE.test(cleanCode(p.jshshir)) && (!f.jshshir || f.jshshir === cleanCode(p.jshshir));
-          if (!keep) { p._att = false; p.name = ''; }
-          p.seria = ''; if (!keep) p.jshshir = p.birth = '';
-          ['seria', ...(keep ? [] : ['jshshir', 'birth'])].forEach(x => { const i = document.getElementById(`p${key}_${x}`); if (i) i.value = ''; });
-        }
-        if (!PASSPORT_RE.test(cleanCode(p.seria)) && PASSPORT_RE.test(f.pasport || '')) this.put(p, 'seria', `p${key}_seria`, f.pasport);
-        if (!JSHSHIR_RE.test(cleanCode(p.jshshir)) && JSHSHIR_RE.test(f.jshshir || '')) this.put(p, 'jshshir', `p${key}_jshshir`, f.jshshir);
-        if (!own && !birthOk(p.birth)) this.put(p, 'birth', `p${key}_birth`, birthOfPin(p.jshshir) || (birthOk(f.birth_date) ? f.birth_date : ''));
-        if (f.license && !p.license) this.put(p, 'license', `p${key}_license`, f.license);
+        const was = { seria: cleanCode(p.seria), jshshir: cleanCode(p.jshshir) }, soft = String(f.doubt || '').split(',').map(k => ({ pasport: 'seria', birth_date: 'birth' })[k] || k);
+        const pin = JSHSHIR_RE.test(f.jshshir || '') ? f.jshshir : '', hard = pin && !soft.includes('jshshir') ? pin : '';
+        // Ishonchnomadagi JSHSHIR qoladi: ID kartaning old tomonida u yo'q
+        const keep = !back && p._att && JSHSHIR_RE.test(was.jshshir) && (!hard || hard === was.jshshir);
+        if (!back && p._att && !keep) { p.seria = p.jshshir = p.birth = p.name = ''; p._att = false; p.src = p.alt = {}; p.chk = []; }
+        if (keep) { p.seria = ''; delete (p.src || {}).seria; }
+        // Haydovchining JSHSHIRi formada ko'rinmaydi: aniq chiqqani olinadi, xirasidan esa faqat tug'ilgan sana qoladi va u tekshirtiriladi
+        const birth = birthOfPin(hard) || (keep ? p.birth : '') || (birthOk(f.birth_date) ? f.birth_date : '') || birthOfPin(pin);
+        if (!birthOfPin(hard) && !(birthOk(f.birth_date) && birth === f.birth_date) && birth && !keep) soft.push('birth');
+        this.docFill(key, own ? { seria: f.pasport, jshshir: pin, license: f.license } : { seria: f.pasport, birth, license: f.license }, birthOfPin(hard) || keep ? soft.filter(x => x !== 'birth') : soft, side, !back);
+        if (f.license && !p.license) p.license = f.license; // hozir so'ralmaydigan mashinada ham saqlanadi
+        if (!own && hard) p.jshshir = hard;
+        else if (!own && !back && !keep && was.seria && cleanCode(p.seria) !== was.seria) p.jshshir = ''; // boshqa odam
         const full = own ? PASSPORT_RE.test(cleanCode(p.seria)) && JSHSHIR_RE.test(cleanCode(p.jshshir)) : driverOk(p);
         if (!full && f.license && !p.seria) return { bad: 'Bu haydovchilik guvohnomasi. Pasport yoki ID kartani suratga oling' };
         // Egasining JSHSHIRi ID kartada orqa tomonda — faqat kerak bo'lsa so'raymiz
         if (own && !full && !back) { p._needBack = true; const b = document.getElementById(`p${key}Back`); if (b) b.hidden = false; }
-        if (own && !full && !back && p.seria) return "Pasport seriyasi o'qildi. ID karta bo'lsa, orqa tomonini ham oling";
         if (full && back) { const a = document.getElementById(`p${key}ASt`); if (a) a.innerHTML = ''; }
-        return full;
+        return this.docSay(key, own && !full && !back && p.seria ? "Pasport seriyasi o'qildi. ID karta bo'lsa, orqa tomonini ham oling" : undefined);
       },
     });
   },

@@ -105,8 +105,8 @@ Object.assign(App, {
   },
   // Mijozdan javob yoki to'lov kutilayotgan ariza
   aiWaits(a) {
-    return { price: 'Narxni tasdiqlashingiz kerak.', owner: 'Mashina egasining pasporti kerak.', benefit: "Imtiyoz bo'yicha guvohnoma rasmi kerak.", license: 'Haydovchilik guvohnomasi rasmi kerak.', tex: 'Texpasportning tiniq rasmi kerak.',
-      info: "Hujjat yetishmayapti, arizani ochib ko'ring.", pay: "Polis yozildi, to'lovingiz kutilmoqda." }[a.wait] || '';
+    return { price: 'Narxni tasdiqlashingiz kerak.', owner: 'Mashina egasining pasporti kerak.', benefit: "Imtiyoz bo'yicha guvohnoma rasmi kerak.", license: 'Haydovchilik guvohnomasi rasmi kerak.', tex: 'Texpasportning tiniq rasmi kerak.', check: "Ma'lumotini hujjatga qarab tekshirib bering.",
+      info: "Hujjat yetishmayapti, arizani ochib ko'ring.", pay: "Polis yozildi, to'lovingiz kutilmoqda.", paid_check: "To'lovingiz tekshirilmoqda, polis shu yerga keladi." }[a.wait] || '';
   },
   aiAppText(a) {
     const name = a.tex_plate ? fmtPlate(a.tex_plate) : String(a.app_number || tt('Arizangiz')), exp = policyExpiry(a);
@@ -180,6 +180,28 @@ Object.assign(App, {
     const type = (field, text, kind, person, more) => ({ id: field + (person || ''), field, person, text, html: (kind ? `<div class="ai-sample">${docSample(kind)}</div>` : '') + (more || '') });
     if (!d || !d.app_type) return { id: 'start', text: tt('Nima qilamiz?'), html: btns([['Eski polisni yangilash', "App.aiPick('start','renew')", true], ['Yangi polis olish', "App.aiPick('start','new')", true]]) };
 
+    // Rasmda chiqmagan yozuv: qo'lda yoziladi yoki shu tugma bilan qayta suratga olinadi
+    const again = (s) => (this.aiCanRetake(s) ? btns([['Qayta suratga olaman', `App.aiRetake(${typeof s === 'number' ? s : `'${s}'`})`]]) : '');
+    // O'qilgan, lekin aniq chiqmagan yozuv: bittalab tasdiqlatiladi, xatosi shu yerga yozib yuboriladi
+    const check = (s, who) => {
+      const x = this.docChk(s)[0], { o } = this.docPart(s), [k, , kind] = x, alt = (o.alt || {})[k], show = (v) => this.docShow(k, kind, v), key = typeof s === 'number' ? s : `'${s}'`;
+      return { id: `chk-${s}-${k}`, field: DOC_K[kind][3], person: s === 'owner' ? 'owner' : typeof s === 'number' ? String(s + 1) : undefined,
+        text: `${who ? who + '. ' : ''}${alt ? `${this.docLabel(x)}. ${tt("Rasmlarda har xil chiqdi. Hujjatga qarang, qaysi biri to'g'ri?")}` : `${this.docLabel(x)}: ${show(o[k])}. ${tt("Rasmda aniq chiqmadi. To'g'rimi? Xato bo'lsa, to'g'risini yozib yuboring.")}`}`,
+        yes: () => { this.docPick(s, k, 0); this.aiStep(); }, no: () => this.aiRetake(s),
+        html: alt ? btns([[show(o[k]), `App.docPick(${key},'${k}',0);App.aiStep()`, true], [show(alt), `App.docPick(${key},'${k}',1);App.aiStep()`, true]])
+          : btns([["To'g'ri", 'App.aiYes(true)', true], ...(this.aiCanRetake(s) ? [['Qayta suratga olaman', `App.aiRetake(${key})`]] : [])]) };
+    };
+    if (S.again !== undefined && typeof S.again === 'number' && !(d.drivers || [])[S.again]) S.again = undefined;
+    if (S.again !== undefined) {
+      const s = S.again, bad = [...this.docNeed(s), ...this.docChk(s)].map(x => x[0]), mine = btns([["O'zim yozaman", 'App._ai.again=undefined;App.aiStep()']]);
+      const who = typeof s === 'number' ? `${s + 1}-${tt('haydovchi')}` : tt('Mashina egasi'), k = typeof s === 'number' ? s : "'owner'";
+      const [id, text, html] = s === 'old' ? ['old', tt("Eski polisning birinchi betini yaqinroqdan suratga oling."), shot('oldShot', 'Eski polis rasmi', '', 'App.onOldPolicy(event)', 'policy')]
+        : s === 'tex' ? (bad[0] === 'seria' ? ['texB', tt('Texpasportning orqa tomonini yaqinroqdan suratga oling.'), shot('texB', 'Texpasport, orqa tomoni', '', "App.onTexPhoto('back',event)", 'texback')]
+          : ['texA', tt('Texpasportning old tomonini yaqinroqdan suratga oling.'), shot('texA', 'Texpasport, old tomoni', '', "App.onTexPhoto('front',event)", 'tex')])
+        : bad[0] === 'jshshir' ? ['back' + s, `${who}: ${tt('JSHSHIR yozilgan tomonini yaqinroqdan suratga oling.')}`, shot(`p${s}B`, 'ID karta, orqa tomoni', '', `App.onPersonPhoto(${k},'back',event)`, 'idback')]
+          : ['front' + s, `${who}: ${tt('pasport yoki ID kartasining rasmli tomonini yaqinroqdan suratga oling.')}`, shot(`p${s}A`, 'Rasmli tomoni', '', `App.onPersonPhoto(${k},'front',event)`, 'passport')];
+      return { id: 'p-again-' + id, text, html: html + mine };
+    }
     const renew = this.isRenew();
     if (this._prefillOffer && !d._prefilled && !d.texPhotoData && !renew) {
       return { id: 'prefill', yes: () => { this.applyPrefill(); this.aiStep(); }, no: () => { this._prefillOffer = null; this.aiStep(); },
@@ -194,10 +216,9 @@ Object.assign(App, {
     if (renew) {
       const op = d.oldPolicy || {};
       if (!d.oldPolicyData && !d.renewOf) return { id: 'p-old', text: tt("Eski polisning birinchi betini yaqinroqdan suratga oling."), html: shot('oldShot', 'Eski polis rasmi', '', 'App.onOldPolicy(event)', 'policy') };
-      if (this.policyAsk()) return { id: 'old-check', yes: () => { this.policyClear(); this.aiStep(); }, no: () => this.aiRetake(),
-        text: `${tt("O'qidim. Shu ma'lumot to'g'rimi?")} ${op.num}, ${fmtPlate(op.plate)}`, html: btns([["To'g'ri", 'App.aiYes(true)', true], ['Qayta suratga olaman', 'App.aiRetake()']]) };
-      if (!parsePolicyInput(op.num)) return type('policy', tt("Polis raqamini yozib yuboring. U QR-kod tagida bo'ladi, masalan: EMIL 1234567"), 'policy', undefined, btns([['Qayta suratga olaman', 'App.aiRetake()']]));
-      if (!parsePlateInput(op.plate)) return type('plate', tt('Mashina raqamini yozing, masalan: 40A123BC'));
+      if (!parsePolicyInput(op.num)) return type('policy', tt("Polis raqamini yozib yuboring. U QR-kod tagida bo'ladi, masalan: EMIL 1234567"), 'policy', undefined, again('old'));
+      if (!parsePlateInput(op.plate)) return type('plate', tt('Mashina raqamini yozing, masalan: 40A123BC'), '', undefined, again('old'));
+      if (this.docChk('old').length) return check('old');
       if (this.regionClosed()) return closed();
       if (this.tooEarly()) return { id: 'early', text: `${tt('Polisingiz hali amal qiladi')}. ${tt('Tugash sanasi')}: ${fmtDay(op.end)}. ${tt('Tugashiga 30 kundan kam qolganda yangilaymiz.')}`,
         html: btns([['Boshqa polis', 'App.aiRestart()', true], ["Sana noto'g'ri, qayta suratga olaman", 'delete App.draft.oldPolicyData;delete App.draft.renewOf;App.draft.oldPolicy={};App.aiStep()']]) };
@@ -206,9 +227,10 @@ Object.assign(App, {
       if (!d.texPhotoData && !d._prefilled) return { id: 'p-texA', text: tt('Texpasportning old tomonini suratga oling.'), html: shot('texA', 'Texpasport, old tomoni', '', "App.onTexPhoto('front',event)", 'tex') };
       if (parsePlateInput(t.plate) && this.regionClosed()) return closed();
       if ((!texOk(t.seria, parsePlateInput(t.plate)) || !parsePlateInput(t.plate)) && !d.texBackPhotoData && !d._prefilled) return { id: 'p-texB', text: tt('Endi orqa tomonini suratga oling.'), html: shot('texB', 'Texpasport, orqa tomoni', '', "App.onTexPhoto('back',event)", 'texback') };
-      if (!parsePlateInput(t.plate)) return type('plate', tt('Mashina raqamini yozing, masalan: 40A123BC'));
+      if (!parsePlateInput(t.plate)) return type('plate', tt('Mashina raqamini yozing, masalan: 40A123BC'), '', undefined, again('tex'));
       if (this.regionClosed()) return closed();
-      if (!texOk(t.seria, parsePlateInput(t.plate))) return type('tex', tt('Texpasport raqamini yozing: 3 ta harf va raqamlar, masalan: AAF1234567'), 'texback');
+      if (!texOk(t.seria, parsePlateInput(t.plate))) return type('tex', tt('Texpasport raqamini yozing: 3 ta harf va raqamlar, masalan: AAF1234567'), 'texback', undefined, again('tex'));
+      if (this.docChk('tex').length) return check('tex');
     }
     if (!d.vehicle) return { id: 'vehicle', text: tt('Mashinangiz qaysi turda?'), html: pick('vehicle', VEH_PICK.filter(v => vehicleFits(vehSplit(v.id).vehicle, parsePlateInput(this.plate()))).map(v => [(VEHICLES.find(x => x.id === v.id && v.id === 'avtobus') || {}).name || v.short, v.id])) };
     if (!renew && d.vehicle === 'boshqa' && d.org === undefined && !d._prefilled) return { id: 'org', text: tt('Kimning nomida?'), html: btns([['Odam nomida', 'App.draft.org=false;App.aiStep()', true], ['Tashkilot nomida', 'App.draft.org=true;App.aiStep()', true]]) };
@@ -229,10 +251,11 @@ Object.assign(App, {
         if (!front) return { id: 'p-front' + n, person: n, text: `${who}: ${tt('pasport yoki ID kartasining rasmli tomonini suratga oling.')}`, html: shot(`p${key}A`, 'Rasmli tomoni', '', `App.onPersonPhoto(${k},'front',event)`, 'passport') + att };
         if (own && !jOk && !back && !p._noBack) return { id: 'p-back' + n, person: n, text: `${who}: ${tt("JSHSHIR o'qilmadi. ID karta bo'lsa, orqa tomonini suratga oling.")}`,
           html: shot(`p${key}B`, 'ID karta, orqa tomoni', '', `App.onPersonPhoto(${k},'back',event)`, 'idback') + btns([["Raqamni o'zim yozaman", `App.person(${k})._noBack=true;App.aiStep()`]]) };
-        if (!sOk) return type('passport', `${who}: ${tt('pasport raqamini yozing, masalan: AA1234567')}`, 'passport', n);
-        if (!own) return type('birth', `${who}: ${tt("tug'ilgan sanasini yozing, masalan: 25.03.1990")}`, '', n);
-        return type('jshshir', `${who}: ${tt('JSHSHIR raqamini yozing (14 ta raqam)')}`, 'idback', n);
+        if (!sOk) return type('passport', `${who}: ${tt('pasport raqamini yozing, masalan: AA1234567')}`, 'passport', n, again(key));
+        if (!own) return type('birth', `${who}: ${tt("tug'ilgan sanasini yozing, masalan: 25.03.1990")}`, '', n, again(key));
+        return type('jshshir', `${who}: ${tt('JSHSHIR raqamini yozing (14 ta raqam)')}`, 'idback', n, again(key));
       }
+      if (this.docChk(key).length) return check(key, who);
       if (this.needLicense() && (!own || this.ownerDrives()) && !String(p.license || '').trim()) return type('license', `${who}: ${tt('haydovchilik guvohnomasi raqamini yozing, masalan: AF1234567')}`, '', n);
       return null;
     };
@@ -316,16 +339,19 @@ Object.assign(App, {
   aiRestart() {
     this.clearDraft();
     this._prefillOffer = null;
-    this._ai.asked = '';
+    this._ai.asked = ''; this._ai.again = undefined;
     this.aiStep();
   },
-  // Eski polis rasmi xira: animatsiya bilan qaytadan so'raladi
-  aiRetake() {
+  // Xira chiqqan rasm qaytadan so'raladi. O'qilgan yozuvlari turadi: yangi rasmdan faqat chiqmagani to'ladi yoki solishtiriladi
+  aiCanRetake(s) {
+    const d = this.draft || {}, p = s === 'owner' ? d.owner || {} : typeof s === 'number' ? (d.drivers || [])[s] || {} : {};
+    return !!(s === 'old' ? d.oldPolicyData : s === 'tex' ? d.texPhotoData || d.texBackPhotoData : s === 'owner' ? p.photo || p.photoBack : p._frontData);
+  },
+  aiRetake(s = 'old') {
     const d = this.draft;
     if (!d) return;
-    delete d.oldPolicyData; d.oldPolicy = {};
     this._ai.asked = '';
-    this.saveDraft();
+    this._ai.again = s;
     this.aiStep();
   },
   // Rasm o'qib bo'lingach takePhoto shu yerga xabar beradi
@@ -333,7 +359,9 @@ Object.assign(App, {
     if (!document.getElementById('aiMsgs')) return;
     this.aiSay('', { me: true, img: dataUrl });
     const plate = parsePlateInput(this.plate());
-    if (box === 'oldShot' && this.policyAsk()) { /* savolning o'zida raqamlar ko'rinadi */ }
+    this._ai.again = undefined;
+    if (ok && ok.ask) { /* savolning o'zida raqamlar ko'rinadi */ }
+    else if (ok && ok.short) this.aiSay(ok.short);
     else if (box === 'oldShot' && ok === true) this.aiSay(`${tt("Rahmat, o'qidim")}: ${this.draft.oldPolicy.num}, ${fmtPlate(plate)}.`);
     else if (box === 'oldShot') { if (!parsePolicyInput(this.draft.oldPolicy.num) || !plate) this.aiSay(tt('Rasm xira chiqdi.')); }
     else if (box.startsWith('tex') && plate) this.aiSay(`${tt("Rahmat, o'qidim")}: ${fmtPlate(plate)}.`);
@@ -383,13 +411,13 @@ Object.assign(App, {
         if (!this.isRenew()) return '';
         if (!x) return tt("Polis seriyasi va raqamini to'g'ri kiriting, masalan EMIL 1234567");
         d.oldPolicy = d.oldPolicy || {}; d.oldPolicy.num = `${x.seria} ${x.number}`; delete d.oldPolicy.end; delete d.renewOf;
-        this.policyClear('num');
+        this.docTyped('old', 'num');
         return '';
       }
       case 'plate': {
         const x = parsePlateInput(code);
         if (!x) return tt("Davlat raqamini to'g'ri kiriting, masalan 40A123BC");
-        if (this.isRenew()) { d.oldPolicy = d.oldPolicy || {}; d.oldPolicy.plate = x; delete d.renewOf; this.policyClear('plate'); } else setTex('plate', x);
+        if (this.isRenew()) { d.oldPolicy = d.oldPolicy || {}; d.oldPolicy.plate = x; delete d.renewOf; this.docTyped('old', 'plate'); } else { setTex('plate', x); this.docTyped('tex', 'plate'); }
         this.applyPlate(x);
         return '';
       }
@@ -397,7 +425,7 @@ Object.assign(App, {
         if (this.isRenew()) return '';
         const x = cleanCode(code);
         if (!texOk(x, parsePlateInput(this.plate()))) return tt("Texpasport seriyasi va raqamini to'g'ri kiriting, masalan AAF1234567");
-        setTex('seria', x); return '';
+        setTex('seria', x); this.docTyped('tex', 'seria'); return '';
       }
       case 'stir': {
         const x = cleanCode(code);
@@ -419,6 +447,7 @@ Object.assign(App, {
         else if (a.field === 'birth') { const y = fmtBirth(code); if (!birthOk(y)) return tt("Tug'ilgan sanani to'g'ri kiriting, masalan 25.03.1990"); p.birth = y; }
         else if (a.field === 'jshshir') { if (!JSHSHIR_RE.test(x)) return tt("JSHSHIR 14 ta raqam bo'lishi kerak"); p.jshshir = x; }
         else { if (!/^[A-Z]{2}\d{6,8}$/.test(x)) return tt("Guvohnoma raqamini to'g'ri kiriting, masalan AF1234567"); p.license = x; }
+        this.docTyped(who === 'owner' ? 'owner' : +who - 1, { passport: 'seria' }[a.field] || a.field);
         return '';
       }
       case 'vehicle': if (PRICES[vehSplit(v).vehicle]) { const o = vehSplit(v); if (!vehicleFits(o.vehicle, parsePlateInput(this.plate()))) return tt('Mashina turi raqamiga mos emas'); Object.assign(d, o); d._vehicleByHand = true; } return '';
