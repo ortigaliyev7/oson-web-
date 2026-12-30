@@ -221,6 +221,12 @@ const App = {
         if (location.hash === `#/status/${d.app_id}`) this.viewStatus(d.app_id);
         this.refreshNotifCount();
       });
+      socket.on('check_needed', (d) => {
+        playNotifSound();
+        toast(tt("Ma'lumotni tekshirib bering"), '');
+        if (location.hash === `#/status/${d.app_id}`) this.viewStatus(d.app_id);
+        this.refreshNotifCount();
+      });
       socket.on('benefit_needed', (d) => {
         playNotifSound();
         toast("Polis arzonroq bo'lishi mumkin", 'success');
@@ -1165,7 +1171,7 @@ const App = {
   },
   // Mijozga tushunarli holat: [matn, rang]. Ichki bosqichlar (biriktirildi, tasdiqlandi...) ko'rsatilmaydi
   appState(a) {
-    const w = { price: 'Narxni tasdiqlang', owner: 'Egasining pasporti kerak', benefit: 'Hujjat rasmi kerak', license: 'Guvohnoma rasmi kerak', tex: 'Texpasport rasmi kerak', info: 'Hujjat kerak', pay: "To'lovingiz kutilmoqda" }[a.wait];
+    const w = { price: 'Narxni tasdiqlang', owner: 'Egasining pasporti kerak', benefit: 'Hujjat rasmi kerak', license: 'Guvohnoma rasmi kerak', tex: 'Texpasport rasmi kerak', check: "Ma'lumotni tekshiring", info: 'Hujjat kerak', pay: "To'lovingiz kutilmoqda" }[a.wait];
     if (w) return [w, 'late'];
     const s = a.status || 'new';
     return s === 'rejected' ? (a.cancelled_by === 'client' ? ['Bekor qilindi', ''] : ['Rad etildi', 'late']) : s === 'need_more_info' ? ['Hujjat kerak', 'late'] : s === 'payment_pending' ? ["To'lovingiz kutilmoqda", 'late']
@@ -1217,7 +1223,7 @@ const App = {
       : isReady ? 4
       : (st === 'paid' || st === 'policy_preparing') ? 3
       : (st === 'approved' || st === 'payment_pending') ? 2 : 1;
-    const waiting = ['new', 'in_review', 'assigned', 'approved'].includes(st) && !a.price_offer && !['owner_needed', 'benefit_needed', 'license_needed', 'tex_needed'].includes(a.ersp_status) && !(a.payment_links || []).length;
+    const waiting = ['new', 'in_review', 'assigned', 'approved'].includes(st) && !a.price_offer && !['owner_needed', 'benefit_needed', 'license_needed', 'tex_needed', 'check_needed'].includes(a.ersp_status) && !(a.payment_links || []).length;
     const expTs = policyExpiry(a);
     const term = [this.termText(a.duration), isReady && expTs ? till(fmtDay(expTs)) : ''].filter(Boolean).join(' · ');
     const card = `
@@ -1260,6 +1266,7 @@ const App = {
         if (a.ersp_status === 'owner_needed') return this.ownerAskCard(a, appId);
         if (a.ersp_status === 'license_needed' && a.license_ask) return this.licenseAskCard(a, appId);
         if (a.ersp_status === 'tex_needed' && a.tex_ask) return this.texAskCard(a, appId);
+        if (a.ersp_status === 'check_needed' && a.check_ask) return this.checkAskCard(a, appId);
         if (a.ersp_status === 'benefit_needed' && a.benefit_offer) return this.benefitCard(a, appId);
         const o = a.price_offer;
         if (a.ersp_status !== 'price_confirm' || !o || !(+o.amount > 0)) return '';
@@ -1362,7 +1369,7 @@ const App = {
   // Qadamlar robotdan keladi (ersp_step), taxminiy foiz ko'rsatilmaydi
   liveCard(a) {
     const es = a.ersp_status, run = es === 'running', retry = es === 'error' && a.ersp_retry_at, again = a.can && a.can.retry != null ? a.can.retry : -1;
-    const queued = retry || es === 'price_accepted' || es === 'owner_given' || es === 'benefit_given' || es === 'license_given' || es === 'tex_given' || es === 'queued' || !es;
+    const queued = retry || es === 'price_accepted' || es === 'owner_given' || es === 'benefit_given' || es === 'license_given' || es === 'tex_given' || es === 'check_given' || es === 'queued' || !es;
     const step = run ? Math.max(1, +a.ersp_step || 1) : 0;
     const [title, sub] = run ? [tt('Polisingiz yozilmoqda'), tt("Odatda bir necha daqiqa oladi")]
       : queued ? [tt('Navbatda turibsiz'), a.queue_ahead > 0 ? `${tt('Sizdan oldingi arizalar')}: ${+a.queue_ahead}` : retry ? this.retryText(a) : tt('Hozir polisingizni yozishni boshlaymiz')]
@@ -1538,9 +1545,10 @@ const App = {
         ${this.photoBox('ownB', 'ID kartaning orqa tomoni', p.back, "App.onOwnerAskPhoto('back',event)", 'idback')}
         <div id="ownBSt" class="hint-row"></div>
       </div>
-      ${this.inputRow('own_seria', 'Pasport seriyasi', p.seria, 'AA1234567', "App._own.seria=this.value")}
-      ${this.inputRow('own_jshshir', 'JSHSHIR', p.jshshir, '14 raqam', "App._own.jshshir=this.value", 'inputmode="numeric" maxlength="14"')}
-      <button class="btn btn-primary btn-block" onclick="App.sendOwnerPassport(this)">${tt('Yuborish va davom etish')}</button>
+      ${this.inputRow('own_seria', 'Pasport seriyasi', p.seria, 'AA1234567', "App._own.seria=this.value;App.docTyped('askOwn','seria')", '', this.docCls('askOwn', 'seria'))}
+      ${this.inputRow('own_jshshir', 'JSHSHIR', p.jshshir, '14 raqam', "App._own.jshshir=this.value;App.docTyped('askOwn','jshshir')", 'inputmode="numeric" maxlength="14"', this.docCls('askOwn', 'jshshir'))}
+      ${this.docRow('askOwn')}
+      <button class="btn btn-primary btn-block" data-ask="askOwn" onclick="App.sendOwnerPassport(this)">${this.docBtn('askOwn')}</button>
       </div>
     </section>`;
   },
@@ -1560,24 +1568,18 @@ const App = {
       p[back ? 'back' : 'photo'] = url;
       const el = document.getElementById(box);
       if (el) { el.classList.add('has'); el.querySelector('.shot-pic').innerHTML = `<img src="${url}" alt="">`; }
-      if (!back) { // boshqa odamning hujjati bo'lishi mumkin
-        p.seria = p.jshshir = '';
-        ['seria', 'jshshir'].forEach(k => { const i = document.getElementById('own_' + k); if (i) i.value = ''; });
-      }
       const r = await ClientAPI.ocr(url, 'id_card', 'owner_passport').catch(() => null), o = (r && r.fields) || {};
       if (this._own !== p || p[back ? 'back' : 'photo'] !== url) return;
-      if (!PASSPORT_RE.test(cleanCode(p.seria)) && PASSPORT_RE.test(o.pasport || '')) this.put(p, 'seria', 'own_seria', o.pasport);
-      if (!JSHSHIR_RE.test(cleanCode(p.jshshir)) && JSHSHIR_RE.test(o.jshshir || '')) this.put(p, 'jshshir', 'own_jshshir', o.jshshir);
+      this.docFill('askOwn', { seria: o.pasport, jshshir: o.jshshir }, this.docSoft(o), side, !back);
       const full = PASSPORT_RE.test(cleanCode(p.seria)) && JSHSHIR_RE.test(cleanCode(p.jshshir));
       if (!full && !back) { p.needBack = true; const b = document.getElementById('ownBack'); if (b) b.hidden = false; }
       if (full && back) { const x = document.getElementById('ownASt'); if (x) x.innerHTML = ''; }
-      status(full ? 'ok' : 'bad', full ? `${I.check}<span>${tt("O'qildi. Pastdagi ma'lumotni tekshirib oling")}</span>`
-        : `${I.warn}<span>${tt("Hammasi o'qilmadi. Bo'sh joyni hujjatga qarab yozing yoki qayta suratga oling")}</span>`);
+      this.docStatus(status, this.docSay('askOwn', !full && !back && p.seria ? "Pasport seriyasi o'qildi. ID karta bo'lsa, orqa tomonini ham oling" : full));
     });
   },
   // ---------- BAZA BERMAGAN HAYDOVCHILIK GUVOHNOMASI ----------
   licenseAskCard(a, id) {
-    const q = a.license_ask, p = this._lic = this._lic && this._lic.id === id && this._lic.at === q.at ? this._lic : { id, at: q.at, list: q.drivers.map(d => ({ ...d, old: d.license || '', license: d.license || '', date: '' })) };
+    const q = a.license_ask, p = this._lic = this._lic && this._lic.id === id && this._lic.at === q.at ? this._lic : { id, at: q.at, list: q.drivers.map(d => ({ ...d, old: d.license || '', license: d.license || '', date: '', chk: d.license ? ['license'] : [] })) };
     const many = p.list.length > 1;
     return `<section class="own-ask" id="licAsk">
       <h3>${tt('Haydovchilik guvohnomasi kerak')}</h3>
@@ -1587,8 +1589,9 @@ const App = {
         <b class="lic-who">${x.n}-${tt('haydovchi')}${x.seria ? ` · ${tt('pasporti')} ${esc(x.seria)}` : ''}</b>
         ${this.photoBox(`lic${i}`, 'Haydovchilik guvohnomasi', x.photo, `App.onLicensePhoto(${i},event)`, 'license')}
         <div id="lic${i}St" class="hint-row" role="status">${x.old && !x.photo ? `<span>${tt("Raqami eski polisdan olindi. Rasmini yuboring yoki berilgan sanasini yozing")}</span>` : ''}</div>
-        ${this.inputRow(`lic${i}_no`, 'Guvohnoma raqami (5-band)', x.license, 'AF1234567', `App._lic.list[${i}].license=this.value`)}
-        ${this.inputRow(`lic${i}_date`, 'Berilgan sana (4a-band)', x.date, '15.03.2020', `this.value=App._lic.list[${i}].date=fmtBirth(this.value);App.needMark(this)`, 'inputmode="numeric" maxlength="10"', dayOk(x.date) ? '' : 'need')}
+        ${this.inputRow(`lic${i}_no`, 'Guvohnoma raqami (5-band)', x.license, 'AF1234567', `App._lic.list[${i}].license=this.value;App.docTyped('askLic${i}','license')`, '', this.docCls('askLic' + i, 'license'))}
+        ${this.inputRow(`lic${i}_date`, 'Berilgan sana (4a-band)', x.date, '15.03.2020', `this.value=App._lic.list[${i}].date=fmtBirth(this.value);App.docTyped('askLic${i}','date');App.needMark(this)`, 'inputmode="numeric" maxlength="10"', dayOk(x.date) ? this.docCls('askLic' + i, 'date') : 'need')}
+        ${this.docRow('askLic' + i)}
       </div>`).join('')}
       <button class="btn btn-primary btn-block" onclick="App.sendLicenses(this)">${tt('Yuborish va davom etish')}</button>
     </section>`;
@@ -1604,17 +1607,13 @@ const App = {
       x.photo = url;
       const el = document.getElementById(box);
       if (el) { el.classList.add('has'); el.querySelector('.shot-pic').innerHTML = `<img src="${url}" alt="">`; }
-      x.license = x.date = ''; // boshqa hujjat bo'lishi mumkin
-      ['no', 'date'].forEach(k => { const n = document.getElementById(`${box}_${k}`); if (n) n.value = ''; });
-      this.needMark(document.getElementById(box + '_date'));
       const r = await ClientAPI.ocr(url, 'driver_license', 'driver_license').catch(() => null), o = (r && r.fields) || {};
       if (this._lic !== p || x.photo !== url) return;
-      if (!x.license) this.put(x, 'license', box + '_no', o.license || x.old);
-      if (!x.date) this.put(x, 'date', box + '_date', o.license_date);
+      const s = 'askLic' + i;
+      this.docFill(s, { license: o.license, date: o.license_date }, this.docSoft(o), 'photo', true);
+      if (!x.license && x.old) { this.put(x, 'license', box + '_no', x.old); x.chk = [...(x.chk || []), 'license']; this.docMarks(s); } // eski polisdagi raqam: mijoz tekshiradi
       this.needMark(document.getElementById(box + '_date'));
-      const full = x.license && x.date;
-      status(full ? 'ok' : 'bad', full ? `${I.check}<span>${tt("O'qildi. Pastdagi ma'lumotni tekshirib oling")}</span>`
-        : `${I.warn}<span>${tt("Hammasi o'qilmadi. Bo'sh joyni hujjatga qarab yozing yoki qayta suratga oling")}</span>`);
+      this.docStatus(status, this.docSay(s));
     });
   },
   // Sana to'g'ri yozilmaguncha maydon qizil va miltillab turadi
@@ -1630,6 +1629,7 @@ const App = {
       x.license = cleanCode(x.license);
       if (!PASSPORT_RE.test(x.license)) return stop(i, 'no', "guvohnoma raqamini to'g'ri kiriting, masalan AF1234567");
       if (!dayOk(x.date)) return stop(i, 'date', "guvohnoma berilgan sanani to'g'ri kiriting, masalan 15.03.2020");
+      if (this.docTwo('askLic' + i)) return toast(this.docStop('askLic' + i, `${x.n}-${tt('haydovchi')}`), 'err');
     }
     setLoading(btn, true);
     try {
@@ -1781,6 +1781,7 @@ const App = {
     const p = this._own, seria = cleanCode(p.seria), jshshir = cleanCode(p.jshshir);
     if (!PASSPORT_RE.test(seria)) return toast(tt("Pasport seriyasini to'g'ri kiriting, masalan AA1234567"), 'err');
     if (!JSHSHIR_RE.test(jshshir)) return toast(tt("JSHSHIR 14 ta raqam bo'lishi kerak"), 'err');
+    if (this.docTwo('askOwn')) return toast(this.docStop('askOwn'), 'err');
     setLoading(btn, true);
     try {
       await ClientAPI.ownerPassport(p.id, { seria, jshshir, photo: p.photo });
