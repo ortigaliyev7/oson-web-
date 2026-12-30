@@ -1405,6 +1405,14 @@ button.switch-row:focus-visible, .seg button:focus-visible { outline:3px solid v
 .spin-r strong { display:block; font-size:25px; font-weight:700; line-height:1.2; font-variant-numeric:tabular-nums; }
 .spin-r span { display:block; margin-top:3px; font-size:15px; line-height:1.35; color:var(--ink-2); }
 #spinPay > div { margin:16px 0 0; }
+.wh-note { display:flex; align-items:flex-start; gap:12px; margin:0 0 12px; padding:13px 12px; border:1px solid #EBD9A0; border-radius:18px; background:#FFF9E8; color:var(--ink); text-decoration:none; }
+.wh-note[hidden] { display:none; }
+.wh-note svg { flex:none; width:40px; height:40px; }
+.wh-note b { display:block; font:700 16px/1.25 'Sora','Inter',sans-serif; letter-spacing:-.03em; }
+.wh-note i { display:block; margin-top:4px; font-style:normal; font-size:14.5px; line-height:1.4; color:var(--ink-2); }
+.wh-note u { display:block; margin-top:4px; font-size:14px; font-weight:600; color:var(--green-700); text-underline-offset:3px; }
+.wh-note:focus-visible { outline:3px solid var(--green-300); outline-offset:2px; }
+.auth-box .sub + .wh-note { margin:-12px 0 22px; }
 .rules h3 { margin-top:18px; font-size:17px; } .rules h3:first-child { margin-top:0; }
 .rules p { margin-top:5px; font-size:16px; line-height:1.5; color:var(--ink-2); }
 .rules a { font-weight:600; color:var(--green-700); }
