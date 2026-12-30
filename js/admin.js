@@ -2215,7 +2215,7 @@ const Admin = {
     const day = cfg.wheel_until ? new Date(+cfg.wheel_until + 5 * 36e5).toISOString().slice(0, 10) : '';
     return `<div class="adm-card setting-card" data-g="wheel" style="max-width:640px">
         <div class="setting-row">
-          <div class="setting-txt"><h3>Bonus g'ildiragi</h3><p>Puli to'lanib, polisi tayyor bo'lgan mijoz bir marta aylantiradi. Yoqilishidan oldin tayyor bo'lgan polislarga chiqmaydi.</p></div>
+          <div class="setting-txt"><h3>Bonus g'ildiragi</h3><p>Puli to'lanib, polisi tayyor bo'lgan mijoz bir marta aylantiradi. Yoqilishidan oldin tayyor bo'lgan polislarga chiqmaydi. Yoqiq paytda bosh sahifa, kirish sahifasi va botda shu foizlar bilan bonus xabari turadi, tugash kunidan keyin o'zi yo'qoladi.</p></div>
           <button class="toggle ${cfg.wheel_enabled ? 'on' : ''}" id="tgWheel" aria-label="Bonus g'ildiragi" onclick="Admin.wheelToggle(${!cfg.wheel_enabled})"><span class="toggle-knob"></span></button>
         </div>
         <div class="po-set">
