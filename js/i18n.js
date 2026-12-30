@@ -105,6 +105,7 @@ const UZ_RU = {
   // Bonus g'ildiragi
   "Bonus g'ildiragi": "Бонусное колесо",
   "Aksiya qoidalari": "Правила акции",
+  "O'zingizga polis olsangiz, to'lovdan keyin g'ildirak aylantirasiz. Yutgan pulingiz kartangizga o'tadi.": "Оформите полис для себя, оплатите и крутите колесо. Выигрыш переведём на карту.",
   "Pulingizning bir qismini qaytaramiz": "Вернём часть ваших денег",
   "Aylantirish": "Крутить",
   "Bir marta aylanadi. Hamma foizning ehtimoli teng.": "Крутится один раз. Вероятность всех процентов одинаковая.",

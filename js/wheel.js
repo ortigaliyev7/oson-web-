@@ -27,7 +27,21 @@ function wheelSvg(min, max) {
   </div>`;
 }
 
+const WHEEL_MARK = `<svg viewBox="-34 -34 68 68" aria-hidden="true"><circle r="32" fill="#0B543F"/>${[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => `<path transform="rotate(${i * 40})" fill="${['#0F6E56', '#F2BE3C', '#E1F5EE'][i % 3]}" d="M0 0L-9.92 -27.25A29 29 0 0 1 9.92 -27.25Z"/>`).join('')}<circle r="7" fill="#fff"/></svg>`;
+
 Object.assign(App, {
+  // Bosh sahifa va kirish sahifasidagi xabar: faqat aksiya ishlayotganda, foizi va kuni g'ildirak sozlamasidan
+  async wheelNote() {
+    let w;
+    try { w = (await ClientAPI.refConfig()).wheel; } catch (e) { return; }
+    const box = document.getElementById('wheelNote');
+    if (!box || !w || !w.on) return;
+    const ru = getLang() === 'ru', to = w.until ? fmtDay(w.until) : '';
+    box.innerHTML = `${WHEEL_MARK}<span><b>${ru ? `Возвращаем бонус ${wheelRange(w)}` : `${wheelRange(w)} bonus beriladi`}</b>
+      <i>${tt("O'zingizga polis olsangiz, to'lovdan keyin g'ildirak aylantirasiz. Yutgan pulingiz kartangizga o'tadi.")}</i>
+      <u>${to ? (ru ? `До ${to}. ` : `${to} gacha. `) : ''}${tt('Qoidalar')}</u></span>`;
+    box.hidden = false;
+  },
   wheelCard(a) {
     const w = a.wheel;
     if (!w) return '';
