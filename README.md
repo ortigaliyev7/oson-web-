@@ -34,8 +34,7 @@ oson-web/
 
 - **Arizalar** — barcha arizalar, filtrlar, real-time yangilanish (12s), tasdiqlash/rad etish/to'lov havolasi/polis yuklash
 - **Statistika** — jami/bugungi arizalar, tushum, daromad, status diagrammasi
-- **Ish haqi** — xodimlar bo'yicha hisob-kitob
-- **Xodimlar** — xodim qo'shish, tahrirlash, bloklash, komissiya foizi (faqat rahbar)
+- **Xodimlar** — xodim qo'shish, tahrirlash, bloklash (faqat rahbar)
 - **To'lov usullari** — Payme/Click/karta usullarini boshqarish (faqat rahbar)
 - **Sozlamalar** — texnik ish rejimi, polisni yangilash toggle (faqat rahbar)
 - **Profil** — shaxsiy ma'lumotlar
