@@ -123,7 +123,6 @@ const Admin = {
       case 'dashboard': return this.viewDashboard();
       case 'apps':    return this.viewApps();
       case 'app':     return this.viewAppDetail(rest[0]);
-      case 'payroll': return this.viewPayroll();
       case 'staff':   return this.viewStaff();
       case 'bonus':   return this.viewBonus();
       case 'broadcast': return this.viewBroadcast();
@@ -316,7 +315,6 @@ const Admin = {
   manageItems() {
     const head = this.admin.role === 'head', it = [], old = [];
     if (head || this.can('manage_employees')) old.push({ k: 'staff', old: 1, ic: I.users, lab: 'Xodimlar', sub: "Qo'shish, bo'shatish, natijalar" });
-    if (head || this.can('view_payroll') || this.can('manage_payroll')) old.push({ k: 'payroll', old: 1, ic: I.wallet, lab: 'Ish haqi', sub: "Hisoblangan va to'lanmagan" });
     if (!this.robotMode()) it.push(...old);
     if (head) it.push(
       { k: 'bonus', ic: I.gift, lab: 'Mijoz bonuslari', sub: "To'lash, g'ildirak, do'st taklifi" },
@@ -347,7 +345,6 @@ const Admin = {
       { k: 'dashboard', ic: I.chart, lab: 'Statistika', path: '/dashboard' },
     ];
     if (items.length) nav.push({ k: 'manage', ic: I.settings, lab: 'Boshqaruv', path: '/manage' });
-    else if (this.admin.role === 'worker') nav.push({ k: 'payroll', ic: I.wallet, lab: 'Ish haqi', path: '/payroll' });
     nav.push({ k: 'profile', ic: I.user, lab: 'Profil', path: '/profile' });
     const on = sub ? 'manage' : active, name = this.admin.full_name || this.admin.username;
     const work = this.admin.work_status || 'offline';
@@ -432,14 +429,9 @@ const Admin = {
       const funnel = await req('/analytics/funnel', { token: adminToken() }).catch(() => null);
       let owed = '';
       if (this.admin.role === 'head') {
-        const [pr, rb] = await Promise.all([
-          req('/payroll', { token: adminToken() }).catch(() => null),
-          req('/referral/admin/overview', { token: adminToken() }).catch(() => null),
-        ]);
-        const line = (path, lab, v) => v > 0 ? `<a class="mg-row" href="#${path}"><span class="mg-t"><b>${lab}</b></span><b class="owed">${fmtSom(v)}</b>${I.arrowRight}</a>` : '';
-        const rows = line('/payroll', "Xodimlarga to'lanmagan", (pr && pr.totals && pr.totals.total_unpaid) || 0)
-          + line('/bonus', "Mijozlarga to'lanmagan bonus", (rb && rb.total_unpaid) || 0);
-        if (rows) owed = `<div class="mg-list" style="margin-bottom:18px">${rows}</div>`;
+        const rb = await req('/referral/admin/overview', { token: adminToken() }).catch(() => null);
+        const v = (rb && rb.total_unpaid) || 0;
+        if (v > 0) owed = `<div class="mg-list" style="margin-bottom:18px"><a class="mg-row" href="#/bonus"><span class="mg-t"><b>Mijozlarga to'lanmagan bonus</b></span><b class="owed">${fmtSom(v)}</b>${I.arrowRight}</a></div>`;
       }
       // Umumiy tushum/daromad — faqat bosh admin (backend shunga qarab yuboradi)
       const hasFinance = s.totalRevenue !== undefined;
@@ -1386,107 +1378,6 @@ const Admin = {
   },
 
   // ============================================================
-  // ISH HAQI (payroll)
-  // ============================================================
-  async viewPayroll() {
-    document.body.className = 'admin-body';
-    this.root.innerHTML = this.shell('payroll', this.loadingBlock());
-    try {
-      const isHead = this.admin.role === 'head';
-      const [data, myBonus, rateCfg] = await Promise.all([
-        req('/payroll', { token: adminToken() }),
-        req('/payroll/my-bonus', { token: adminToken() }).catch(()=>null),
-        isHead ? req('/payroll/commission-config', { token: adminToken() }).catch(()=>null) : Promise.resolve(null),
-      ]);
-      this._payrollPeriod = data.period;
-      this._bonusRateCfg = rateCfg ? rateCfg.config : null;
-      const content = `
-        <h1 class="adm-h1">Ish haqi${data.period ? ` — ${esc(data.period)}` : ''}</h1>
-        ${myBonus && !isHead ? `
-        <div class="stat-grid">
-          ${this.statCard('Joriy oy', fmtSom(myBonus.total||myBonus.amount||0))}
-          ${this.statCard('Yakunlangan', (myBonus.completed_count||myBonus.count||0)+' ta')}
-          ${this.statCard('Bonus', fmtSom(myBonus.bonus||0))}
-        </div>` : ''}
-        ${isHead ? `
-        <div class="stat-grid">
-          ${this.statCard('Jami hisoblangan', fmtSom(data.totals?.total_payroll||0))}
-          ${this.statCard("To'lanmagan", fmtSom(data.totals?.total_unpaid||0))}
-        </div>` : ''}
-        ${this.renderPayrollTable(data, isHead)}
-        ${isHead && this._bonusRateCfg ? this.renderBonusRatesCard(this._bonusRateCfg) : ''}`;
-      this.root.innerHTML = this.shell('payroll', content);
-    } catch (e) {
-      this.root.innerHTML = this.shell('payroll', this.errorBlock(e.message));
-    }
-  },
-  renderBonusRatesCard(cfg) {
-    const ZONES = [
-      ['tsh_yengil', 'Toshkent · Yengil'],
-      ['tsh_yuk', 'Toshkent · Yuk'],
-      ['other_yengil', 'Viloyat · Yengil'],
-      ['other_yuk', 'Viloyat · Yuk'],
-    ];
-    const ROLES = [['worker','Xodim'],['head','Bosh admin'],['accountant','Buxgalter']];
-    return `<div class="adm-card" style="max-width:680px">
-      <h3 class="adm-card-title">Xodimlar bonusi (hudud va avto bo'yicha)</h3>
-      <p style="color:var(--ink-2);font-size:13px;margin-bottom:14px">Har bir ariza narxidan foiz (%) — hudud va avto turiga qarab, har rol uchun alohida</p>
-      <div class="bonus-rates-grid">
-        <div class="brg-row brg-head"><span></span>${ROLES.map(([,l])=>`<span>${l}</span>`).join('')}</div>
-        ${ZONES.map(([key,label]) => `
-        <div class="brg-row${key.startsWith('tsh_') ? ' off' : ''}">
-          <span class="brg-lab">${label}</span>
-          ${ROLES.map(([rk]) => `<input class="inp" id="bcr_${key}_${rk}" inputmode="numeric" value="${(cfg[key]&&cfg[key][rk])||0}">`).join('')}
-        </div>`).join('')}
-      </div>
-      <button class="btn btn-primary" style="margin-top:14px" onclick="Admin.saveBonusRates()">Saqlash</button>
-    </div>`;
-  },
-  async saveBonusRates() {
-    const ZONES = ['tsh_yengil','tsh_yuk','other_yengil','other_yuk'];
-    const ROLES = ['worker','head','accountant'];
-    const config = {};
-    for (const z of ZONES) {
-      config[z] = {};
-      for (const r of ROLES) {
-        const v = Number(document.getElementById(`bcr_${z}_${r}`).value);
-        config[z][r] = Math.max(0, Math.min(100, isNaN(v) ? 0 : v));
-      }
-    }
-    try {
-      await AdminAPI.bonusRatesSave(config);
-      toast('Bonus stavkalari saqlandi', 'ok');
-    } catch (e) { toast(e.message, 'err'); }
-  },
-  renderPayrollTable(data, isHead) {
-    const rows = data.items || data.admins || data.workers || (Array.isArray(data) ? data : []);
-    if (!rows.length) return `<div class="adm-card"><p class="muted-text" style="text-align:center;padding:24px">Ma'lumot yo'q</p></div>`;
-    return `<div class="adm-card">
-      <h3 class="adm-card-title">Xodimlar bo'yicha</h3>
-      <div class="payroll-table ${isHead?'pt-head-mode':''}">
-        <div class="pt-head"><span>Xodim</span><span>Arizalar</span><span>Jami</span>${isHead?'<span>To\'lanmagan</span><span></span>':''}</div>
-        ${rows.map(w => `<div class="pt-row">
-          <div class="pt-name"><div class="pt-av">${initials(w.full_name||w.name)}</div>${esc(w.full_name||w.name||'')}</div>
-          <span>${w.completed||w.count||w.completed_count||0} ta</span>
-          <b>${fmtSom(w.total_salary||w.total||w.amount||w.salary||0)}</b>
-          ${isHead ? `
-            <b class="${(w.unpaid||0)>0?'pt-unpaid':'pt-paid'}">${fmtSom(w.unpaid||0)}</b>
-            ${(w.unpaid||0)>0 ? `<button class="btn btn-primary btn-sm" onclick="Admin.payrollPay('${w.admin_id}','${esc(w.full_name||'')}',${w.unpaid})">To'landi</button>` : `<span class="pt-ok">${I.checkCircle}</span>`}
-          ` : ''}
-        </div>`).join('')}
-      </div>
-    </div>`;
-  },
-  async payrollPay(adminId, name, unpaid) {
-    if (!confirm(`${esc(name)} uchun ${fmtSom(unpaid)} to'lab berdingizmi?`)) return;
-    try {
-      await req('/payroll/pay', { method:'POST', body:{ admin_id: adminId }, token: adminToken() });
-      toast("To'landi deb belgilandi", 'ok');
-      this.viewPayroll();
-    } catch (e) { toast(e.message, 'err'); }
-  },
-
-  // ============================================================
   // XODIMLAR (staff management)
   // ============================================================
   async viewStaff() {
@@ -1565,7 +1456,6 @@ const Admin = {
         <div class="staff-stats">
           <div><b>${s.total_apps||0}</b><span>Arizalar</span></div>
           <div><b>${s.confirmed||0}</b><span>Tasdiq</span></div>
-          <div><b>${s.commission_percent_base||0}%</b><span>Bonus</span></div>
         </div>
         ${isHead ? `<div class="staff-head-badge">${I.shieldCheck} Bosh administrator</div>` : canManage ? `<div class="staff-actions">
           <button class="btn btn-ghost btn-sm" onclick='Admin.openStaffForm(${JSON.stringify(s).replace(/'/g,"&#39;")})'>${I.edit} Tahrir</button>
@@ -1590,8 +1480,6 @@ const Admin = {
         <select class="inp" id="sf_role">
           ${(this.admin.role==='head'?this.ROLES:this.ROLES_NONHEAD).map(r=>`<option value="${r.id}" ${s.role===r.id?'selected':''}>${r.label}</option>`).join('')}
         </select></div>
-      <div class="field"><label>Qo'shimcha bonus foizi (%) <span class="opt">(ixtiyoriy)</span></label>
-        <input class="inp" id="sf_comm" inputmode="numeric" value="${s.commission_percent_base||0}" placeholder="0"></div>
       <div class="modal-actions">
         <button class="btn btn-ghost" onclick="closeModal()">Bekor</button>
         <button class="btn btn-primary" id="sfBtn" onclick="Admin.saveStaff('${edit?s.id:''}')">Saqlash</button>
@@ -1602,19 +1490,18 @@ const Admin = {
     const username = document.getElementById('sf_user').value.trim();
     const password = document.getElementById('sf_pass').value;
     const role = document.getElementById('sf_role').value;
-    const commission_percent_base = Number(document.getElementById('sf_comm').value) || 0;
     if (!full_name) return toast('F.I.Sh kiriting', 'err');
     const btn = document.getElementById('sfBtn');
     setLoading(btn, true);
     try {
       if (id) {
-        const data = { full_name, role, commission_percent_base };
+        const data = { full_name, role };
         if (password) data.password = password;
         await AdminAPI.staffUpdate(id, data);
       } else {
         if (!username) { setLoading(btn,false); return toast('Login kiriting', 'err'); }
         if (password.length < 6) { setLoading(btn,false); return toast('Parol kamida 6 belgi', 'err'); }
-        await AdminAPI.staffCreate({ full_name, username, password, role, commission_percent_base });
+        await AdminAPI.staffCreate({ full_name, username, password, role });
       }
       closeModal(); toast('Saqlandi', 'ok'); this.viewStaff();
     } catch (e) { setLoading(btn, false); toast(e.message, 'err'); }

@@ -213,10 +213,6 @@ const AdminAPI = {
   setRenewal:      (enabled, message) => req('/settings/renewal-toggle', { method:'POST', body:{ enabled, message }, token: adminToken() }),
   setSetting:      (key, value) => req('/settings', { method:'PATCH', body:{ [key]: value }, token: adminToken() }),
 
-  // --- Xodim bonus stavkalari (hudud x avto) ---
-  bonusRatesConfig:    () => req('/payroll/commission-config', { token: adminToken() }),
-  bonusRatesSave:      (config) => req('/payroll/commission-config', { method:'PUT', body:{ config }, token: adminToken() }),
-
   // --- Referral bonus (admin) ---
   refConfig:     () => req('/referral/admin/config', { token: adminToken() }),
   refSaveConfig: (cfg) => req('/referral/admin/config', { method:'PATCH', body: cfg, token: adminToken() }),
