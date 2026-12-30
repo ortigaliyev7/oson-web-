@@ -720,7 +720,6 @@ Object.assign(App, {
     const d = this.draft, renew = this.isRenew();
     d.price = getPrice(d.vehicle, d.region, d.duration);
     if (d.forSelf === undefined) d.forSelf = true;
-    if (!d.forSelf) d.bonus_used = 0;
     this.saveDraft();
     const row = (lab, val, step) => `<div class="sum-row"><span>${tt(lab)}</span><b>${val}</b>${step
       ? `<button class="sum-edit" onclick="App.${step === 'drivers' && renew ? 'changeDrivers(true)' : `editStep('${step}')`}" aria-label="${tt("o'zgartirish")}">${I.edit}</button>` : ''}</div>`;
@@ -733,10 +732,8 @@ Object.assign(App, {
         ${row('Mashina turi', tt(vehShort(d.vehicle, d.sub)), 'duration')}
         ${row('Muddat', tt(d.duration.replace(/ \S+$/, '')), 'duration')}
         ${row('Kim haydaydi?', esc(who), this.isUnlimited() ? '' : 'drivers')}
-        ${d.bonus_used ? row('Bonus chegirma', `−${fmtSom(d.bonus_used)}`) : ''}
-        <div class="sum-total"><span>${tt("To'lov")}</span><b>${fmtSom(Math.max(0, d.price - (d.bonus_used || 0)))}</b></div>
+        <div class="sum-total"><span>${tt("To'lov")}</span><b>${fmtSom(d.price)}</b></div>
       </div>
-      <div id="bonusDiscount"></div>
 
       <div class="q-lab">${tt('Polis kim uchun?')}</div>
       <div class="seg" role="group">
@@ -751,7 +748,6 @@ Object.assign(App, {
           <div class="field"><label for="otherName">${tt('Mijoz ismi')}</label>
             <input class="inp" id="otherName" value="${esc(d.otherName || '')}" oninput="App.draft.otherName=this.value;App.saveDraftSoon()"></div>
           <div class="hint-row">${I.info || I.card}<span>${tt("Holati, to'lov tugmasi va tayyor polis sizda ham ko'rinadi")}</span></div>
-          <div id="directBonusPreview"></div>
         </div>`}
 
       <div class="hint-row info">${I.card}<span>${tt("Hozir to'lamaysiz. Polis yozilgach to'lov tugmalari chiqadi")}</span></div>
@@ -759,37 +755,6 @@ Object.assign(App, {
       <div class="flow-foot"><button class="btn btn-primary btn-block btn-lg" id="submitBtn" onclick="App.submitApplication()">${tt('Arizani yuborish')}</button>
         <p class="consent">${tt("Yuborsangiz, ma'lumotlaringiz polis yozish uchun ishlatilishiga rozi bo'lasiz.")} <a href="privacy-policy.html" target="_blank" rel="noopener">${tt('Maxfiylik siyosati')}</a></p></div>
       </div></div>`;
-    this.renderBonusDiscount();
-    this.renderDirectBonusPreview();
-  },
-  async renderDirectBonusPreview() {
-    const d = this.draft, box = document.getElementById('directBonusPreview');
-    if (!box) return;
-    try {
-      const est = await ClientAPI.refEstimate(d.region, d.vehicle, d.price, 'direct', d.duration);
-      if (box.isConnected && est.enabled && est.amount) {
-        box.innerHTML = `<div class="hint-row gold">${I.gift}<span>${tt('Sizga bonus')}: <b>${fmtSom(est.amount)}</b></span></div>`;
-      }
-    } catch (e) { /* ixtiyoriy */ }
-  },
-  // Bonus balansi bo'lsa — chegirma taklifi (server uni faqat karta to'lovida qabul qiladi)
-  async renderBonusDiscount() {
-    const d = this.draft, box = document.getElementById('bonusDiscount');
-    if (!box || !d.forSelf) return;
-    try {
-      const [cfg, ub] = await Promise.all([this._refCfg || ClientAPI.refConfig(), ClientAPI.refUser(this.user.phone)]);
-      this._refCfg = cfg;
-      if (!box.isConnected || !cfg.enabled || !cfg.allow_discount) return;
-      const free = ub.available === undefined ? ub.balance : ub.available; // kartaga so'ralgani chegirmaga ketmaydi
-      if (!(free > 0)) return;
-      const on = (d.bonus_used || 0) > 0;
-      box.innerHTML = `<button class="switch-row" role="switch" aria-checked="${on}" onclick="App.toggleBonusUse(${!on},${+free})">
-        <span>${tt('Bonusdan foydalanish')}<i>${tt('Balans')}: ${fmtSom(free)}</i></span><span class="toggle ${on ? 'on' : ''}"><span class="toggle-knob"></span></span></button>`;
-    } catch (e) { /* ixtiyoriy */ }
-  },
-  toggleBonusUse(on, balance) {
-    this.draft.bonus_used = on ? Math.min(balance, this.draft.price || 0) : 0;
-    this.flowConfirm();
   },
   setForSelf(v) { this.draft.forSelf = v; const y = window.scrollY; this.flowConfirm(); window.scrollTo(0, y); },
   onOtherPhone(el) {
@@ -810,7 +775,6 @@ Object.assign(App, {
       client_phone: phone,
       client_name: d.forSelf === false ? d.otherName || '' : me.name || me.full_name || '',
       app_type: d.app_type, vehicle: d.vehicle, sub: d.vehicle === 'boshqa' ? d.sub || '' : '', region: d.region, duration: d.duration, price: d.price || 0,
-      pay_method: d.bonus_used > 0 ? 'card' : '',
       owner_doc: unlimited ? 'passport' : '', privacy_consent: 1,
       driver_count: drivers.length,
       drivers: JSON.stringify(drivers.map(p => ({
@@ -822,7 +786,6 @@ Object.assign(App, {
     // Taklif: boshqa odam uchun — men taklif qilganman; o'zim uchun — havola (?ref=) egasi
     const ref = d.forSelf === false ? me.phone : localStorage.getItem('oson_ref');
     if (ref && ref !== phone) put({ referred_by: ref, referred_via: d.forSelf === false ? 'direct' : 'link' });
-    if (d.bonus_used > 0) put({ bonus_used: d.bonus_used });
     if (renew) {
       const op = parsePolicyInput((d.oldPolicy || {}).num);
       put({ renew_of: d.renewOf || '', old_policy_seria: op.seria, old_policy_number: op.number, old_policy_plate: parsePlateInput(this.plate()) });

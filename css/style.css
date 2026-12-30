@@ -938,21 +938,6 @@ body.no-scroll{overflow:hidden}
 .bx-amt{font-weight:700;color:var(--green-700);white-space:nowrap;flex-shrink:0;padding-left:12px}
 .bx-amt.neg{color:var(--ink-2)}
 
-/* Reyting/daraja (tier) kartasi — mijozning bonus sahifasida */
-.bx-rank-card{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:16px}
-.bx-rank-badge{display:flex;align-items:center;gap:12px}
-.bx-rank-ic{width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:19px;flex-shrink:0}
-.bx-rank-txt{display:flex;flex-direction:column;gap:1px}
-.bx-rank-txt b{font-size:15.5px;color:var(--ink)}
-.bx-rank-txt span{font-size:14px;color:var(--ink-2)}
-.bx-rank-hint{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:14px;color:var(--ink-2)}
-.bx-rank-hint b{color:var(--ink)}
-.tier-yangi .bx-rank-ic{background:#F1F5F9;color:#64748B}
-.tier-bronza .bx-rank-ic{background:#FBEBD9;color:#B45309}
-.tier-kumush .bx-rank-ic{background:#EEF1F4;color:#64748B}
-.tier-oltin .bx-rank-ic{background:var(--gold-l);color:var(--gold)}
-.tier-olmos .bx-rank-ic{background:#E0F4FE;color:#0EA5E9}
-
 /* Bonusni yechib olish — kutish muddati o'tmagan holat */
 .bx-payout-wait{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:12px;padding:9px 14px;background:rgba(255,255,255,.16);color:#fff;border-radius:11px;font-size:14.5px;font-weight:600}
 .bx-payout-wait svg{width:16px;height:16px;flex-shrink:0}
@@ -961,11 +946,7 @@ body.no-scroll{overflow:hidden}
 .bx-contact-note.bx-locked .bcn-ic{background:var(--line-2);color:var(--ink-2)}
 .bx-contact-note.bx-locked .bcn-txt span{color:var(--muted)}
 
-.bonus-use-card{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding:14px 16px;background:var(--green-50);border:1.5px solid var(--green-300);border-radius:14px}
-.buc-txt b{display:block;font-size:15.5px;color:var(--ink)}
-.buc-txt span{font-size:14px;color:var(--ink-2)}
-
-/* Toggle (bonus chegirma va h.k.) */
+/* Toggle */
 .toggle{width:52px;height:30px;border-radius:99px;background:var(--line-2,#d5dbd9);border:none;cursor:pointer;position:relative;flex-shrink:0;transition:.22s;padding:0}
 .toggle.on{background:var(--green-600)}
 .toggle-knob{position:absolute;top:3px;left:3px;width:24px;height:24px;background:#fff;border-radius:50%;transition:.22s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
@@ -1004,36 +985,17 @@ body.no-scroll{overflow:hidden}
 .tc-author{font-size:13.5px;font-weight:700;color:var(--ink-2)}
 
 /* ============================================================
-   BONUS — daraja kartasi (material). Daraja ko'tarilganda
-   kartaning MATERIALI o'zgaradi: mat qog'oz -> bronza -> kumush
-   -> oltin -> tovlanuvchi. Progress bar emas, obyektning o'zi.
+   BONUS — balans kartasi
    ============================================================ */
 .bxn-card{border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px;background:var(--card)}
 .bxn-lab{font-size:15px;color:var(--ink-2)}
 .bxn-bal{font-family:'Sora','Inter',sans-serif;font-weight:800;font-size:32px;letter-spacing:-.03em;margin-top:2px;line-height:1.15}
 .bxn-foot{margin-top:14px;padding-top:14px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
-.bxn-tier{font-family:'Sora','Inter',sans-serif;font-weight:700;font-size:15.5px}
-.bxn-turn{font-size:14px;color:var(--ink-2);margin-top:2px}
-.bxn-turn b{font-weight:700}
+.bxn-n{font-size:14px;color:var(--ink-2)}
+.bxn-n b{display:block;font-family:'Sora','Inter',sans-serif;font-weight:700;font-size:15px;color:var(--ink);margin-top:1px}
 .bxn-earned{text-align:right;font-size:14px;color:var(--ink-2);flex-shrink:0}
 .bxn-earned b{display:block;font-family:'Sora','Inter',sans-serif;font-weight:700;font-size:15px;color:var(--ink);margin-top:1px}
 .bxn-wait{background:var(--gold-l);color:#6B5410;border-radius:12px;padding:11px 14px;font-size:14px;font-weight:600;margin-bottom:14px;display:flex;align-items:center;gap:8px}
-
-/* Daraja tasmasi + keyingi darajagacha oltin ip */
-.bxn-progress{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:16px}
-.bxn-next-row{display:flex;justify-content:space-between;gap:12px;font-size:14px;color:var(--ink-2)}
-.bxn-next-row b{color:var(--ink);font-weight:700}
-.bxn-thread{height:5px;border-radius:3px;background:var(--green-100);margin-top:8px;overflow:hidden}
-.bxn-thread i{display:block;height:100%;border-radius:3px;background:var(--green-600)}
-.bxn-note{font-size:13.5px;color:var(--muted);margin-top:9px;line-height:1.5}
-.bxn-note b{color:var(--ink-2);font-weight:700}
-.bxn-lv{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line)}
-.bxn-lv>div{flex:1;min-width:0}
-.bxn-lv b,.bxn-lv span{display:block}
-.bxn-lv b{font-size:15px;color:var(--ink)}
-.bxn-lv span{font-size:14px;color:var(--ink-2)}
-.bxn-lv.on span{color:var(--green-700);font-weight:600}
-.bxn-lv i{font-style:normal;font-weight:700;font-size:15px;color:var(--green-700);white-space:nowrap}
 
 /* ════════════════════════════════════════════════
    TEZLIK VA HARAKAT
@@ -1082,11 +1044,6 @@ body.no-scroll{overflow:hidden}
 /* Matn ichidagi ikonka — shrift o'lchamiga moslashadi */
 .ic-i{display:inline-flex;width:1.1em;height:1.1em;vertical-align:-.17em;flex:none}
 .ic-i svg{width:100%;height:100%}
-
-/* Daraja toshi */
-.tier-gem{display:inline-block;vertical-align:middle;flex:none}
-.bxn-tier{display:flex;align-items:center;gap:6px}
-.tier-badge .tier-gem{margin-right:1px}
 
 /* Baho yulduzlari */
 .star-row{display:inline-flex;gap:2px;vertical-align:middle}
@@ -1147,8 +1104,6 @@ body.no-scroll{overflow:hidden}
 .ch-avatar { width:56px; height:56px; border-radius:50%; flex:none; display:grid; place-items:center; background:var(--green-50); color:var(--green-800); border:1.5px solid var(--green-100); font-family:'Sora','Inter',sans-serif; font-weight:700; font-size:20px; }
 .ch-prof-n { font-family:'Sora','Inter',sans-serif; font-weight:700; font-size:17px; letter-spacing:-.015em; }
 .ch-prof-p { font-size:14.5px; color:var(--muted); margin-top:2px; font-variant-numeric:tabular-nums; }
-.ch-tier { display:inline-flex; align-items:center; gap:5px; margin-top:7px; background:var(--paper); border:1px solid var(--line); color:var(--ink-2); font-size:13px; font-weight:700; padding:3px 10px 3px 6px; border-radius:99px; }
-.ch-tier[hidden] { display:none; }
 
 
 @media (prefers-reduced-motion: reduce) {

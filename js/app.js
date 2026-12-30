@@ -474,40 +474,29 @@ const App = {
   },
 
   // ============================================================
-  // BONUS (mijoz) — do'stingizga sug'urta qiling, pul ishlang
+  // BONUS (mijoz) — balans, kartaga olish, do'st taklif qilish
   // ============================================================
   refShareLink() {
     const digits = String(this.user && this.user.phone || '').replace(/\D/g, '').slice(-9);
     return `https://osugurta.uz/?ref=${digits}`;
   },
-  setBcVia(via) {
-    this._bcVia = via;
-    const l = document.getElementById('bcViaLink'), d = document.getElementById('bcViaDirect');
-    if (l) l.className = 'cc-opt' + (via==='link'?' on':'');
-    if (d) d.className = 'cc-opt' + (via==='direct'?' on':'');
-    this.refCalc();
-  },
+  // Kalkulyator: do'stning 1 yillik polisidan qancha bonus tushadi. Birinchi va keyingi polislarining stavkasi har xil bo'lishi mumkin
   refCalc() {
-    const cfg = this._refCfg; if (!cfg) return;
-    const via = this._bcVia === 'direct' ? 'direct' : 'link';
-    const table = via === 'direct' ? cfg.direct_rates : cfg.rates;
-    const zone = 'bsh'; // faqat viloyatlar (Toshkentda ishlamaymiz)
-    const veh  = document.getElementById('bcVeh').value;     // VEHICLES id
+    const cfg = this._refCfg, out = document.getElementById('bcResult');
+    if (!cfg || !out) return;
+    const veh = document.getElementById('bcVeh').value, lim = document.getElementById('bcLim').value; // VEHICLES id; cheklovli | cheklovsiz
     const rv = veh === 'avtobus' ? 'yuk' : veh === 'boshqa' ? 'yengil' : veh; // avtobusda yuk, traktor va skuterda yengil mashina stavkasi
-    const limEl = document.getElementById('bcLim');
-    const lim  = limEl ? limEl.value : 'cheklovli';           // cheklovli | cheklovsiz
-    // Stavka jadvali hudud × avto × muddat turi bo'yicha (masalan bsh_yuk_cheklovsiz).
-    // Eski ikki qismli kalit faqat zaxira: backend yangilanmagan holat uchun.
-    const rate = (table && (table[`${zone}_${rv}_${lim}`] || table[`${zone}_${rv}`])) || { mode:'percent', value:0 };
+    const zone = 'bsh'; // faqat viloyatlar (Toshkentda ishlamaymiz)
     const price = getPrice(veh, 'Samarqand', `1 yil ${lim}`) || 0;
     // Traktor va skuter polisi arzonroq: qat'iy bonus ham shu nisbatda (serverda: services/referral.js)
     const part = veh === 'boshqa' ? price / getPrice('yengil', 'Samarqand', `1 yil ${lim}`) : 1;
-    let amount = rate.mode === 'fixed' ? Math.round((+rate.value||0) * part) : Math.round(price * (+rate.value||0) / 100);
-    const out = document.getElementById('bcResult');
-    if (!out) return;
-    const lab = tt(via === 'direct' ? "O'zingiz rasmiylashtirib bersangiz, taxminan" : "Har bir do'stingiz uchun taxminan");
-    const sub = `${tt(lim === 'cheklovsiz' ? '1 yillik cheklovsiz polisdan' : '1 yillik cheklovli polisdan')}${rate.mode === 'percent' ? ` (${rate.value}%)` : ''}`;
-    out.innerHTML = `<span>${lab}</span><b>${fmtSom(amount)}</b><span>${sub}</span>`;
+    const sum = (table) => {
+      const r = (table && table[`${zone}_${rv}_${lim}`]) || { mode:'percent', value:0 };
+      return r.mode === 'fixed' ? Math.round((+r.value||0) * part) : Math.round(price * (+r.value||0) / 100);
+    };
+    const first = sum(cfg.first_rates || cfg.rates), next = sum(cfg.rates), limit = +(cfg.link_limits || {})[`${zone}_${rv}`] || 0;
+    out.innerHTML = `<span>${tt("Do'stingizning 1 yillik polisidan")}</span><b>${fmtSom(first)}</b>`
+      + (next !== first && limit !== 1 ? `<span>${tt('Keyingi yillik polislaridan')}: ${fmtSom(next)}</span>` : '');
   },
   async shareRef() {
     const link = this.refShareLink();
@@ -625,18 +614,6 @@ const App = {
           <div class="bx-amt ${t.amount<0?'neg':''}">${t.amount>0?'+':''}${fmtSom(Math.abs(t.amount))}</div>
         </div>`).join('') : `<p class="muted-text" style="text-align:center;padding:16px">${tt('Hali bonus yozilmagan')}</p>`;
 
-      const tier = ub.tier || {};
-      const rankTxt = ub.rank
-        ? `${tt("Reytingdagi o'rningiz")}: <b>${ub.rank}</b> / ${ub.rank_total} · ${tt('Oborot')}: <b>${fmtSom(ub.turnover||0)}</b>`
-        : `${tt('Oborot')}: <b>${fmtSom(ub.turnover||0)}</b>`;
-      const nextTxt = tier.next
-        ? `${tt('Keyingi darajagacha qolgan oborot')}: <b>${fmtSom(tier.next.remaining)}</b>`
-        : (ub.turnover || 0) > 0 ? tt('Eng yuqori darajadasiz') : '';
-      // Keyingi darajagacha bosib o'tilgan yo'l (oltin ip uchun, 0-100%)
-      const tierPct = (tier.next && (+tier.next.min || 0) > (+tier.min || 0))
-        ? Math.max(0, Math.min(100, ((ub.turnover || 0) - (+tier.min || 0)) / ((+tier.next.min || 0) - (+tier.min || 0)) * 100))
-        : ((ub.turnover || 0) > 0 ? 100 : 0);
-
       const body = `
         <div class="bxn-card">
           <div>
@@ -644,10 +621,7 @@ const App = {
             <div class="bxn-bal">${fmtSom(ub.balance)}</div>
           </div>
           <div class="bxn-foot">
-            <div>
-              <div class="bxn-tier">${tierGem(tier.id, 19, true)} ${esc(tierLab(tier.label || 'Yangi'))}</div>
-              <div class="bxn-turn">${rankTxt}</div>
-            </div>
+            <div class="bxn-n"><span>${tt("Taklif qilgan do'stlaringiz")}</span><b>${+ub.referral_count || 0}</b></div>
             <div class="bxn-earned"><span>${tt('Shu paytgacha')}</span><b>${fmtSom(ub.total_earned)}</b></div>
           </div>
         </div>
@@ -660,7 +634,7 @@ const App = {
         ${cfg.enabled ? `
         <div class="bx-card bx-earn">
           <h3>${tt("Do'st taklif qilish")}</h3>
-          <p>${tt("Pastdagi havolani do'stingizga yuboring. U shu havoladan kirib polis olsa, to'lovi o'tgach bonus sizga yoziladi.")}</p>
+          <p>${tt("Pastdagi havolani do'stingizga yuboring. U shu havoladan kirib 1 yillik polis olsa, to'lovi o'tgach bonus sizga yoziladi. 6 oylik va 20 kunlik polisga bonus yo'q.")}</p>
           ${cfg.payout_card ? '' : ub.payout_locked ? `<div class="bx-contact-note bx-locked">
             <div class="bcn-ic">${I.clock}</div>
             <div class="bcn-txt"><b>${tt('Bonusni olish')}</b><span>${tt('Qolgan kun')}: ${ub.payout_available_in_days}</span></div>
@@ -671,36 +645,12 @@ const App = {
           </a>` : '')}
           <div class="bx-link"><input class="inp" id="refLink" readonly value="${esc(link)}"><button class="btn btn-primary btn-sm" onclick="App.shareRef()">${tt('Yuborish')}</button></div>
           <details class="fold"><summary>${tt('Qancha bonus olaman?')}</summary><div class="bx-calc">
-            ${cfg.direct_enabled ? `
-            <div class="cc-toggle bx-via-toggle">
-              <button class="cc-opt on" id="bcViaLink" onclick="App.setBcVia('link')">${tt('Havola orqali')}</button>
-              <button class="cc-opt" id="bcViaDirect" onclick="App.setBcVia('direct')">${tt('Havolasiz')}</button>
-            </div>` : ''}
             <div class="bx-calc-row">
               <select class="inp" id="bcVeh" onchange="App.refCalc()">${VEHICLES.map(v => `<option value="${v.id}">${tt(v.short)}</option>`).join('')}</select>
               <select class="inp" id="bcLim" onchange="App.refCalc()"><option value="cheklovli">${tt('Aniq haydovchilar')}</option><option value="cheklovsiz">${tt('Istalgan odam')}</option></select>
             </div>
             <div class="bx-calc-result" id="bcResult"></div>
           </div></details>
-        </div>` : ''}
-
-        ${Array.isArray(cfg.tiers) && cfg.tiers.length ? `
-        <div class="bxn-progress">
-          <div class="bxn-next-row">
-            <span>${esc(tierLab(tier.label || 'Yangi'))}</span>
-            <b>${tier.next ? esc(tierLab(tier.next.label)) : ''}</b>
-          </div>
-          <div class="bxn-thread"><i style="width:${tierPct.toFixed(1)}%"></i></div>
-          ${nextTxt ? `<p class="bxn-note">${nextTxt}</p>` : ''}
-          <details class="fold"><summary>${tt('Darajalar va mukofotlar')}</summary>
-          <p>${tt("Oborot siz olib kelgan mijozlar polisining umumiy summasi, Toshkent bunga kirmaydi. Har bir darajaga birinchi marta chiqqaningizda qo'shimcha bonus yoziladi.")}</p>
-          ${cfg.tiers.map(t => {
-            const active = (tier.id === t.id);
-            const reached = (ub.turnover || 0) >= (+t.min || 0);
-            return `<div class="bxn-lv${active ? ' on' : ''}">${tierGem(t.id, 24)}
-              <div><b>${esc(tierLab(t.label || ''))}</b><span>${active ? tt('Hozirgi darajangiz') : (+t.min || 0) > 0 ? `${tt('Oborot')} ${fmtSom(t.min)}` : tt('Boshlanishi')}${reached && !active ? ` · ${tt("o'tilgan")}` : ''}</span></div>
-              ${(+t.bonus || 0) > 0 ? `<i>+${fmtSom(t.bonus)}</i>` : ''}</div>`;
-          }).join('')}</details>
         </div>` : ''}
 
         <div class="bx-card">
@@ -2066,7 +2016,6 @@ const App = {
           <div>
             <div class="ch-prof-n">${esc(name||'Mijoz')}</div>
             <div class="ch-prof-p">${fmtPhone(u.phone||'')}</div>
-            <div class="ch-tier" id="profTier" hidden></div>
           </div>
         </div>
 
@@ -2122,18 +2071,12 @@ const App = {
       </div></div>${this.bottomNav('profile')}`;
     this.fillProfileBonus();
   },
-  // Daraja belgisi va bonus balansi — sahifa darhol chiziladi, bular keyin to'ladi
+  // Bonus balansi — sahifa darhol chiziladi, bu keyin to'ladi
   async fillProfileBonus() {
     if (!this.user || !this.user.phone) return;
     try {
       const ub = await ClientAPI.refUser(this.user.phone);
-      const tier = ub.tier || {};
-      const tEl = document.getElementById('profTier'), bEl = document.getElementById('profBal');
-      if (tEl && tier.id) {
-        tEl.dataset.tier = tier.id;
-        tEl.innerHTML = `${tierGem(tier.id, 15)} ${esc(tierLab(tier.label || ''))}`;
-        tEl.hidden = false;
-      }
+      const bEl = document.getElementById('profBal');
       if (bEl) bEl.textContent = fmtSom(ub.balance || 0);
     } catch (e) { /* ixtiyoriy */ }
   },
