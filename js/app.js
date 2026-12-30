@@ -240,7 +240,7 @@ const App = {
       });
       socket.on('robot_step', (d) => {
         if (location.hash !== `#/status/${d.app_id}`) return;
-        if (document.querySelector('.live.run')) this.liveStep(d.step);
+        if (document.querySelector('.live.run')) this.liveStep(d.step, d.drivers);
         else this.viewStatus(d.app_id);
       });
       socket.on('paid_check', (d) => {
@@ -1241,7 +1241,8 @@ const App = {
       : (st === 'approved' || st === 'payment_pending') ? 2 : 1;
     const waiting = ['new', 'in_review', 'assigned', 'approved'].includes(st) && !a.price_offer && !['owner_needed', 'benefit_needed', 'license_needed', 'tex_needed', 'check_needed'].includes(a.ersp_status) && !(a.payment_links || []).length;
     const expTs = policyExpiry(a);
-    const term = [this.termText(a.duration), isReady && expTs ? till(fmtDay(expTs)) : ''].filter(Boolean).join(' · ');
+    const drv = !isReady && !isRejected && this.renewDrivers(a);
+    const term = [this.termText(a.duration), drv ? this.driversText(drv) : '', isReady && expTs ? till(fmtDay(expTs)) : ''].filter(Boolean).join(' · ');
     const card = `
       <div class="ch-mature" data-s="${stage}">
         <div>
@@ -1337,7 +1338,7 @@ const App = {
   // To'lov sahifasi: summa va nima uchun to'lanayotgani, keyin to'lov tizimlari o'z logosi bilan
   payPage(a, links, num) {
     const row = (k, v) => `<div><dt>${tt(k)}</dt><dd>${v}</dd></div>`;
-    const sum = links[0].amount || a.price || 0, [term, cover] = String(a.duration || '').split(/ (?=cheklov)/);
+    const drv = this.renewDrivers(a), sum = links[0].amount || a.price || 0, [term, cover] = String(a.duration || '').split(/ (?=cheklov)/);
     // Robot havolani My Insurance tizimidan oladi. Xodim qo'lda qo'ygan havola boshqa kompaniyaniki bo'lishi mumkin
     const payee = /^ERSP/.test(links[0].note || '') ? '<span data-raw>My Insurance</span>' : tt("Sug'urta kompaniyasi");
     const ask = this.paidAsk(a), hot = !!ask && ((a.pay_check || {}).state || this.payOpened() === String(a.id || a._id));
@@ -1350,7 +1351,7 @@ const App = {
         <dl>
           ${row('Mashina', a.tex_plate ? plateTag(a.tex_plate, true) : esc(a.tex_model || tt(vehShort(a.vehicle, a.sub))))}
           ${term ? row('Polis muddati', tt(term)) : ''}
-          ${cover ? row('Kim haydaydi?', tt(cover === 'cheklovsiz' ? 'Istalgan odam' : 'Aniq haydovchilar')) : ''}
+          ${drv ? row('Haydovchilar', this.driversText(drv)) : cover ? row('Kim haydaydi?', tt(cover === 'cheklovsiz' ? 'Istalgan odam' : 'Aniq haydovchilar')) : ''}
           ${row('Pul oluvchi', payee)}
           ${row('Ariza raqami', `<span data-raw>${esc(String(num))}</span>`)}
         </dl>
@@ -1443,7 +1444,7 @@ const App = {
       const live = a && ['checking', 'paid'].includes((a.pay_check || {}).state);
       // Faqat holat o'zgarsa qayta chizamiz — sahifa bekorga sakramasin
       if (a && box && box.dataset.key !== key) return this.renderStatus(a);
-      if (a && a.ersp_status === 'running') this.liveStep(a.ersp_step);
+      if (a && a.ersp_status === 'running') this.liveStep(a.ersp_step, a.renew_drivers);
       this.pollStatus(id, busy || live || a && a.ersp_status === 'queued' ? left : left - 1); // navbatda kutish cheklanmaydi
     }, /^(checking|paid)$/.test((document.getElementById('statusBox') || {dataset:{}}).dataset.pay || '') ? 4000 : 15000);
   },
@@ -1477,7 +1478,7 @@ const App = {
           <h3 aria-live="polite">${title}</h3>
           <p>${sub}</p>
           <div class="live-doc" id="liveDoc">
-            ${ROWS.map(([ic, lab], i) => `<div class="live-row ${i + 1 < step ? 'ok' : i + 1 === step ? 'on' : ''}"><span class="live-ic">${ic}</span><span class="live-l"><b>${lab}</b><i></i></span><span class="live-ok">${I.check}</span></div>`).join('')}
+            ${ROWS.map(([ic, lab], i) => `<div class="live-row ${i + 1 < step ? 'ok' : i + 1 === step ? 'on' : ''}"><span class="live-ic">${ic}</span><span class="live-l"><b>${lab}</b>${i === 2 ? `<small id="liveDrv" aria-live="polite">${this.liveDrivers(a, step)}</small>` : ''}<i></i></span><span class="live-ok">${I.check}</span></div>`).join('')}
           </div>
           ${again >= 0 ? `<button class="live-again" id="retryBtn" data-id="${esc(a.id || a._id || '')}" onclick="App.retryNow(this)">${I.refresh}<span>${tt('Qayta urinish')}</span><b data-raw></b></button>` : ''}
         </div>
@@ -1536,7 +1537,21 @@ const App = {
     } catch (e) { closeModal(); toast(tt(e.message), 'err'); }
     if (location.hash === `#/status/${id}`) this.viewStatus(id);
   },
-  liveStep(n) {
+  // Yangilash: polis nechta haydovchi bilan yozilayotgani. old — eski polisdan ko'chgani, own — mijoz o'zi yozgani
+  renewDrivers(a) {
+    if (a.app_type !== 'renew' || /cheklovsiz/.test(a.duration || '')) return null;
+    const own = Array.isArray(a.drivers) ? a.drivers.length : 0;
+    return own ? { n: own } : +a.renew_drivers ? { n: +a.renew_drivers, old: true } : null;
+  },
+  driversText(d) { return tt(d.old ? 'Eski polisdagi {n} kishi' : '{n} kishi').replace('{n}', d.n); },
+  liveDrivers(a, step) {
+    const d = step >= 3 && this.renewDrivers(a);
+    return d ? tt(`${d.old ? 'Eski polisdagi ' : ''}{n} ta haydovchi ${step > 3 ? "qo'shildi" : "qo'shilyapti"}`).replace('{n}', d.n) : '';
+  },
+  liveStep(n, drivers) {
+    const a = this._shown, el = document.getElementById('liveDrv');
+    if (a && drivers) a.renew_drivers = drivers;
+    if (a && el) el.textContent = this.liveDrivers(a, +n);
     document.querySelectorAll('#liveDoc .live-row').forEach((el, i) => {
       el.classList.toggle('ok', i + 1 < n);
       el.classList.toggle('on', i + 1 === +n);
