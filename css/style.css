@@ -1860,6 +1860,16 @@ button:focus-visible, a:focus-visible, [role=button]:focus-visible { outline:3px
 .way small { display:block; margin-top:6px; font-size:14px; line-height:1.2; color:var(--ink-2); }
 .way i { font-style:normal; font-size:16px; font-weight:600; color:var(--green-700); }
 .way svg { width:20px; height:20px; flex:none; color:var(--green-700); }
+.paid-ask { margin:14px 0; padding:16px; border:1px solid var(--line-2); border-radius:18px; background:var(--green-50); }
+.paid-ask:first-child { margin-top:0; }
+.paid-ask.no { border-color:#F0B94A; background:var(--gold-l); }
+.paid-ask h3 { font-size:18px; font-weight:700; line-height:1.3; }
+.paid-ask p { margin:5px 0 14px; font-size:15px; line-height:1.45; color:var(--ink-2); }
+.paid-ask p:last-child { margin-bottom:0; }
+.paid-ask.no p { color:#6B5410; }
+.paid-ask .btn b { font-variant-numeric:tabular-nums; }
+.paid-ask .btn b:empty { display:none; }
+.live-plate { margin-bottom:12px; }
 .pay-info { display:grid; gap:8px; margin:16px 2px 6px; font-size:14.5px; line-height:1.5; color:var(--ink-2); }
 .pay-info a { font-weight:600; color:var(--green-700); white-space:nowrap; }
 .pay-brands { margin:14px 0; }
