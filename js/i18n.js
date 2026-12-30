@@ -6,6 +6,13 @@
    ============================================================ */
 
 const UZ_RU = {
+  // Yangilash: nechta haydovchi bilan
+  "Eski polisdagi {n} ta haydovchi qo'shilyapti": "Добавляем водителей из старого полиса: {n}",
+  "Eski polisdagi {n} ta haydovchi qo'shildi": "Водители из старого полиса добавлены: {n}",
+  "{n} ta haydovchi qo'shilyapti": "Добавляем водителей: {n}",
+  "{n} ta haydovchi qo'shildi": "Водители добавлены: {n}",
+  "Eski polisdagi {n} kishi": "{n} чел. из старого полиса",
+  "{n} kishi": "{n} чел.",
   // To'lov sahifasi
   "To'lanadigan summa": "К оплате",
   "Polis muddati": "Срок полиса",
