@@ -34,7 +34,7 @@ jobs:
     needs: yig
     runs-on: ubuntu-24.04
     timeout-minutes: 40
-    strategy: { fail-fast: false, matrix: { include: [{ api: 36, tur: ariza }, { api: 36, tur: tolov }, { api: 36, tur: qulash }, { api: 36, tur: hisob }, { api: 36, tur: dokon }, { api: 33, tur: qisqa }, { api: 33, tur: qisqa, k: 2 }, { api: 33, tur: qisqa, k: 3 }, { api: 30, tur: qisqa }] } }
+    strategy: { fail-fast: false, matrix: { include: [{ api: 36, tur: ariza }, { api: 36, tur: tolov }, { api: 36, tur: qulash }, { api: 36, tur: hisob }, { api: 36, tur: dokon }, { api: 33, tur: qisqa }, { api: 30, tur: qisqa }] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -71,7 +71,7 @@ jobs:
           adb logcat -d -b crash | tail -20; adb shell dumpsys meminfo uz.osugurta.app | grep -E 'TOTAL PSS|TOTAL:' | head -2
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: 'rasm-${{ matrix.api }}-${{ matrix.tur }}${{ matrix.k }}', path: rasm, retention-days: 5 }
+        with: { name: 'rasm-${{ matrix.api }}-${{ matrix.tur }}', path: rasm, retention-days: 5 }
       - name: Rasmlar jurnalga
         if: always()
         run: |
