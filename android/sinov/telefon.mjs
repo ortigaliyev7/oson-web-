@@ -4,7 +4,7 @@ const [,, OUT, TUR = 'ariza'] = process.argv, PKG = 'uz.osugurta.app.sinov', OYN
 fs.mkdirSync(OUT, { recursive: true });
 const adb = (...a) => { try { return execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'], timeout: 60000 }); } catch (e) { return String(e.stdout || '') + String(e.stderr || ''); } };
 const sh = (c) => adb('shell', c), uxla = (ms) => new Promise((r) => setTimeout(r, ms));
-let yomon = 0, yaxshi = 0; const ok = (n, c, x) => { c ? yaxshi++ : yomon++; console.log(c ? 'OK   ' : 'XATO ', n, c ? '' : '→ ' + String(typeof x === 'string' ? x : JSON.stringify(x)).slice(0, 3000)); };
+let yomon = 0, yaxshi = 0; const ok = (n, c, x) => { c ? yaxshi++ : yomon++; console.log(c ? 'OK   ' : 'XATO ', n, c ? '' : '→ ' + String(typeof x === 'string' ? x : JSON.stringify(x)).slice(0, 3000)); if (!c) console.log('     hodisalar:', sh('date +%T').trim(), sh('logcat -b events -d').split('\n').filter((l) => /wm_(set_resumed|on_paused|on_stop|finish|create_task|restart|task_to_front|task_moved)|am_(crash|anr|kill|proc_died|focused)|input_focus/.test(l)).slice(-25).join('\n     ')); };
 const rasm = async (n, ms = 700) => { await uxla(ms); fs.writeFileSync(`${OUT}/${n}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 28 })); };
 const boshqar = (q) => fetch('http://127.0.0.1:3001/__boshqar?' + q).then((r) => r.json());
 const kut = async (f, ms = 15000, qadam = 400) => { const t = Date.now(); for (;;) { let x; try { x = await f(); } catch (e) { x = null; } if (x) return x; if (Date.now() - t > ms) return null; await uxla(qadam); } };
@@ -59,7 +59,7 @@ const kirgan = () => js("localStorage.setItem('oson_client_token','sinovtoken');
 // Kod bilan kirish va hisobni o'chirish: alohida sahifadan (ustki oyna) boshlanadi, Profil tugmasi ham bosiladi
 if (TUR === 'hisob') {
   och(); await ula(); await bor("document.querySelector('.land')"); await uxla(2500);
-  await js("void window.open('hisobni-ochirish.html','_blank')", true); await uxla(3000); await rasm('50-ochirish-sahifasi'); ok("o'chirish sahifasi ilova ichida ochildi", /Qanday o.{1,6}chiriladi/.test(ekran()), ekran().slice(0, 1500));
+  await js("void window.open('hisobni-ochirish.html','_blank')", true); await uxla(3000); await rasm('50-ochirish-sahifasi'); ok("o'chirish sahifasi ilova ichida ochildi", await kut(() => /Qanday o.{1,6}chiriladi/.test(ekran())), ekran().slice(0, 300));
   let t = ''; for (let i = 0; i < 4 && !t; i++) { t = bos(/^Kirish va hisobni o.chirish$/); if (!t) { sh('input swipe 540 1700 540 900 300'); await uxla(900); } } ok('sahifadagi tugma bosildi', !!t, ekran().slice(0, 2000)); await uxla(1500);
   ok("tugma ilovaning kirish oynasini ochdi", await bor("document.querySelector('.link-btn') && /login/.test(location.hash)", 8000), await js('location.hash+"|"+document.body.innerText.slice(0,200)')); await rasm('51-kirish');
   await bosildi('.link-btn'); await bor("document.getElementById('phoneInp')"); await uxla(1200); await js("document.getElementById('phoneInp').focus()"); sh('input text 900000000'); await uxla(900); await rasm('52-raqam'); ok('raqam yozildi', await js("document.getElementById('phoneInp').value.replace(/\\D/g,'')") === '900000000', await js("document.getElementById('phoneInp').value"));
@@ -79,7 +79,7 @@ if (TUR === 'dokon') {
   await kirgan(); await uxla(8000); sh(`am force-stop ${PKG}`); await uxla(600); och(); await ula(); await bor("App.isAuthed()&&document.querySelector('.gzs')"); await uxla(2500);
   for (const til of ['uz', 'ru']) {
     await js(`App.setLang('${til}')`);
-    for (const [nom, yol, sel] of [['3-asosiy', '/dashboard', '.gzs'], ['4-polis', '/status/1042', 'a[download]'], ['5-xizmatlar', '/services', '#svcBox .rows'], ['7-mashina', '/cars/40A123BC', '.rows'], ['8-arizalar', '/apps', '.app-view']]) { await js(`App.go('${yol}')`); ok(`${til} ${nom}`, await bor(`document.querySelector('${sel}')`)); await js('scrollTo(0,0)'); await rasm(`${til}-${nom}`, 1800); }
+    for (const [nom, yol, sel] of [['3-asosiy', '/dashboard', '.gzs'], ['4-polis', '/status/1042', 'a[download]'], ['5-xizmatlar', '/services', '#svcBox .rows'], ['7-mashina', '/cars/40A123BC', '.rows'], ['8-arizalar', '/apps', '.app-view']]) { await js(`App.go('${yol}')`); ok(`${til} ${nom}`, await bor(`document.querySelector('${sel}')`)); await js('scrollTo(0,0)'); await rasm(`${til}-${nom}`, 1800); const h1 = fs.statSync(`${OUT}/${til}-${nom}.png`).size; await rasm(`${til}-${nom}`, 2500); console.log('     hajmi', h1, fs.statSync(`${OUT}/${til}-${nom}.png`).size); }
     await js("App.go('/dashboard')"); await uxla(600); await js("App.begin('new')"); ok(`${til} hujjat`, await bor("document.querySelector('.uz-act-btn.cam')")); await js('scrollTo(0,0)'); await rasm(`${til}-2-hujjat`, 1800);
   }
   demo('exit'); tamom();
