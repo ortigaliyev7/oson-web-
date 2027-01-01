@@ -16,6 +16,7 @@ android {
         release {
             minifyEnabled true
             shrinkResources true
+            vcsInfo.include false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
             buildConfigField 'String', 'SAYT', '"https://osugurta.uz"'
             buildConfigField 'String', 'SERVER', '"https://api.osugurta.uz"'
@@ -31,6 +32,7 @@ android {
         }
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    packaging { resources.excludes += ['DebugProbesKt.bin', 'kotlin/**', 'META-INF/*.version'] }
     lint { abortOnError false; checkReleaseBuilds false }
     dependenciesInfo { includeInApk false; includeInBundle true }
 }

@@ -1,6 +1,6 @@
-// Virtual Android telefonda sinov: adb va WebView'ning tekshiruv ulanishi orqali. node telefon.mjs <rasm papkasi> [toliq|qisqa]
+// Virtual Android telefonda sinov: adb va WebView'ning tekshiruv ulanishi orqali. node telefon.mjs <rasm papkasi> [ariza|tolov|qisqa]
 import { execFileSync, spawn } from 'child_process'; import fs from 'fs';
-const [,, OUT, TUR = 'toliq'] = process.argv, PKG = 'uz.osugurta.app.sinov', OYNA = `${PKG}/uz.osugurta.app.AsosiyOyna`;
+const [,, OUT, TUR = 'ariza'] = process.argv, PKG = 'uz.osugurta.app.sinov', OYNA = `${PKG}/uz.osugurta.app.AsosiyOyna`;
 fs.mkdirSync(OUT, { recursive: true });
 const adb = (...a) => { try { return execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'], timeout: 60000 }); } catch (e) { return String(e.stdout || '') + String(e.stderr || ''); } };
 const sh = (c) => adb('shell', c), uxla = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -39,9 +39,11 @@ adb('reverse', 'tcp:8000', 'tcp:8000'); adb('reverse', 'tcp:3001', 'tcp:3001');
 console.log('Android', sh('getprop ro.build.version.release').trim(), 'API', sh('getprop ro.build.version.sdk').trim(), (sh('dumpsys webviewupdate').match(/Current WebView package.*/) || [''])[0]);
 sh('logcat -c');
 
+const tamom = () => { const q = sh('logcat -d -b crash').split('\n').filter((l) => l.includes(PKG)); ok('ilova biror marta ham qulamadi', !q.length, q.slice(0, 8).join('\n')); console.log(`NATIJA ${yaxshi} OK, ${yomon} XATO`); process.exit(0); };
+if (TUR !== 'tolov') {
 // 0. Internetsiz birinchi ochilish
 await boshqar('ochiq=0'); och(); await uxla(5000); const x0 = ekran(); await rasm('01-internet-yoq');
-if (/eskirgan|Устарел/.test(x0)) { ok('eski WebView: yangilash oynasi chiqdi', true); console.log(`NATIJA ${yaxshi} OK, ${yomon} XATO`); process.exit(0); }
+if (/eskirgan|Устарел/.test(x0)) { ok('eski WebView: yangilash oynasi chiqdi', true); tamom(); }
 ok("internetsiz: «Internet yo'q» oynasi", /Internet yo.{1,6}q|Нет интернета/.test(x0), x0.slice(0, 500));
 await boshqar('ochiq=1'); ok('«Qayta urinish» bosildi', !!bos(/Qayta urinish|Повторить/)); ok('sayt ochildi', await ula() && await bor("typeof App!=='undefined' && document.querySelector('.land')", 20000), tepada());
 
@@ -49,7 +51,7 @@ await boshqar('ochiq=1'); ok('«Qayta urinish» bosildi', !!bos(/Qayta urinish|�
 await rasm('02-mehmon', 1500);
 ok("sahifa to'g'ri tayyorlandi", await js("navigator.standalone===true && !window.Telegram && /OsonSugurtamIlova/.test(navigator.userAgent) && typeof __osonOrqaga==='function' && !App.canInstall()"), await js("[navigator.standalone,!!window.Telegram,navigator.userAgent,typeof __osonOrqaga].join('|')"));
 ok("eni sig'adi", await js('document.documentElement.scrollWidth<=innerWidth'), await js('document.documentElement.scrollWidth+"/"+innerWidth'));
-if (TUR === 'qisqa') { await js("App.go('/login')"); await rasm('03-kirish', 1500); await orqaga(); ok('orqaga: kirishdan bosh sahifaga', await hash() === '#/', await hash()); await orqaga(); await uxla(800); ok('orqaga: ilova yopildi', !tepada().includes(PKG), tepada()); console.log(`NATIJA ${yaxshi} OK, ${yomon} XATO`); process.exit(0); }
+if (TUR === 'qisqa') { await js("App.go('/login')"); await rasm('03-kirish', 1500); await orqaga(); ok('orqaga: kirishdan bosh sahifaga', await hash() === '#/', await hash()); await orqaga(); await uxla(800); ok('orqaga: ilova yopildi', !tepada().includes(PKG), tepada()); tamom(); }
 await js("App.setLang('ru')"); await rasm('02b-mehmon-rus', 900); await js("App.setLang('uz')");
 
 // 2. Telegram orqali kirish: kutish paytida Android ilovani xotiradan chiqarib yuborsa ham davom etadi
@@ -86,7 +88,11 @@ ok('klaviatura maydonni yopmaydi', await js("document.activeElement.id==='t_plat
 sh('input text 40A123BC'); await uxla(800); ok('raqam yozildi, viloyat aniqlandi', await js("/Farg/.test(document.getElementById('plateInfo').innerText)"), await js("document.getElementById('t_plate').value")); await orqaga(); await uxla(500);
 ok('orqaga: avval klaviatura yopildi', await hash() === '#/new/tex', await hash());
 
-// 7. To'lov
+tamom();
+}
+
+// 7. To'lov (kirgan mijoz bilan boshlanadi)
+och(); ok('ilova ochildi', await ula()); await js("localStorage.setItem('oson_client_token','sinovtoken');localStorage.setItem('oson_client_user',JSON.stringify({phone:'+998900000000',name:'Sinov Mijoz',full_name:'Sinov Mijoz'}))"); sh(`am force-stop ${PKG}`); await uxla(600); och(); await ula(); ok('kirgan mijozga asosiy sahifa ochildi', await bor("App.isAuthed()&&location.hash==='#/dashboard'"), await js('location.hash'));
 await js("App.go('/status/sinovtolov1')"); ok("to'lov sahifasi", await bor("document.querySelectorAll('.way').length===3")); await rasm('13-tolov', 1500);
 for (const [i, nom] of ['click', 'payme', 'paynet'].entries()) { sh('logcat -c'); const s0 = (await boshqar('')).jurnal.filter((x) => /apps\/sinovtolov1/.test(x)).length; await bosildi(`!document.querySelectorAll('.way')[${i}]`); await uxla(3500); if (!i) await rasm('14-tolov-ochildi', 2500); ok(`${nom}: tashqarida ochildi`, jurnal().some((l) => /example\.com/.test(l)), jurnal().join('\n') || tepada());
   for (let m = 0; m < 3 && !tepada().includes(PKG); m++) await orqaga(); ok(`${nom}: orqaga bosilganda ariza sahifasi`, tepada().includes(PKG) && await hash() === '#/status/sinovtolov1', tepada()); const s1 = await kut(async () => (await boshqar('')).jurnal.filter((x) => /apps\/sinovtolov1/.test(x)).length > s0, 6000); ok(`${nom}: qaytganda holat qayta so'raldi`, !!s1); }
@@ -113,10 +119,9 @@ sh(`am force-stop ${PKG}`); await uxla(800); och(); await ula(); ok('yopib ochil
 await js("App.go('/services')"); await uxla(500); cdp('Page.crash'); await uxla(6000); ok('xotira yetmay sahifa to\'xtasa, ilova ishlayveradi', tepada().includes(PKG) && await ula() && await bor("location.hash==='#/services'"), tepada()); await rasm('24-tiklandi', 900);
 
 // 12. Ishlab turganda internet yo'qolsa: kesh ochiladi yoki o'z oynamiz
-sh(`am force-stop ${PKG}`); await boshqar('ochiq=0'); och(); await uxla(6000); await rasm('25-internetsiz-ikkinchi'); const x2 = ekran(); ok("internetsiz qayta ochilish bo'sh sahifa emas", /Internet|Oson|Asosiy|Sug/.test(x2) && !/ERR_|Webpage not available/.test(x2), x2.slice(0, 600)); await boshqar('ochiq=1');
+sh(`am force-stop ${PKG}`); await boshqar('ochiq=0'); och(); await uxla(6000); await rasm('25-internetsiz-ikkinchi'); const x2 = ekran(); ok("internetsiz qayta ochilish bo'sh sahifa emas", /Internet|Oson|Asosiy|Sug/.test(x2) && !/ERR_|Webpage not available/.test(x2), [...x2.matchAll(/text="([^"]+)"/g)].map((m)=>m[1]).join('|')+' '+await (async()=>{try{await ula();return await js('location.href+"|"+document.body.innerText.slice(0,200)')}catch(e){return String(e)}})()); await boshqar('ochiq=1');
 
 // 13. Katta yozuv va kichik ekran
 sh(`am force-stop ${PKG}; settings put system font_scale 1.3; wm size 720x1280; wm density 320`); await uxla(2500); och(); await ula(); await bor("location.hash==='#/dashboard'"); await rasm('26-kichik-katta-yozuv', 2500); ok("kichik ekranda eni sig'adi", await js('document.documentElement.scrollWidth<=innerWidth'), await js('document.documentElement.scrollWidth+"/"+innerWidth')); await js("App.go('/status/sinovtolov1')"); await rasm('27-kichik-tolov', 1800); ok("to'lov kichik ekranda eni sig'adi", await js('document.documentElement.scrollWidth<=innerWidth'), await js('document.documentElement.scrollWidth+"/"+innerWidth')); sh('wm size reset; wm density reset; settings put system font_scale 1.0');
 
-const qulash = sh('logcat -d -b crash').split('\n').filter((l) => l.includes(PKG) || /FATAL/.test(l)); ok('ilova biror marta ham qulamadi', !qulash.some((l) => l.includes(PKG)), qulash.slice(0, 8).join('\n'));
-console.log(`NATIJA ${yaxshi} OK, ${yomon} XATO`); process.exit(0);
+tamom();

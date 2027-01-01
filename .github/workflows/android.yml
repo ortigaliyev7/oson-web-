@@ -33,7 +33,7 @@ jobs:
     needs: yig
     runs-on: ubuntu-24.04
     timeout-minutes: 40
-    strategy: { fail-fast: false, matrix: { include: [{ api: 36, tur: toliq }, { api: 30, tur: qisqa }, { api: 28, tur: qisqa }] } }
+    strategy: { fail-fast: false, matrix: { include: [{ api: 36, tur: ariza }, { api: 36, tur: tolov }, { api: 33, tur: qisqa }, { api: 30, tur: qisqa }] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -57,7 +57,7 @@ jobs:
           node android/sinov/server.mjs & sleep 1
           node android/sinov/telefon.mjs rasm "$TUR" || true
       - name: Haqiqiy sayt, chiqadigan APK (faqat bosh sahifa ochiladi)
-        if: matrix.tur == 'toliq'
+        if: matrix.tur == 'tolov'
         run: |
           export PATH=$ANDROID_HOME/platform-tools:$PATH; BT=$(ls -d $ANDROID_HOME/build-tools/36* | tail -1)
           keytool -genkeypair -keystore /tmp/s.jks -storepass sinov1 -keypass sinov1 -alias s -keyalg RSA -dname CN=sinov -validity 30 2>/dev/null
@@ -68,9 +68,9 @@ jobs:
           adb logcat -d -b crash | tail -20; adb shell dumpsys meminfo uz.osugurta.app | grep -E 'TOTAL PSS|TOTAL:' | head -2
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: 'rasm-${{ matrix.api }}', path: rasm, retention-days: 5 }
+        with: { name: 'rasm-${{ matrix.api }}-${{ matrix.tur }}', path: rasm, retention-days: 5 }
       - name: Rasmlar jurnalga
         if: always()
         run: |
-          command -v convert >/dev/null || sudo apt-get install -y -q imagemagick >/dev/null
+          command -v convert >/dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq imagemagick; } >/dev/null 2>&1
           for f in rasm/*.png; do convert "$f" -resize 540x -quality 78 /tmp/k.jpg && { echo "FAYL $(basename "$f" .png).jpg"; base64 -w 2000 /tmp/k.jpg; }; done; echo "FAYL tamom"
