@@ -8,6 +8,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -218,6 +219,7 @@ public class AsosiyOyna extends Activity {
         s.setLoadWithOverviewMode(true);
         s.setBuiltInZoomControls(true);         // matnni kattalashtirib o'qiydiganlar uchun
         s.setDisplayZoomControls(false);
+        s.setTextZoom(yozuvKattaligi());
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setUserAgentString(s.getUserAgentString() + " OsonSugurtamIlova/" + BuildConfig.VERSION_NAME);
         w.setWebViewClient(new Mijoz());
@@ -226,11 +228,20 @@ public class AsosiyOyna extends Activity {
         return w;
     }
 
+    /** Telefonda yozuv kattalashtirilgan bo'lsa saytda ham kattaradi, lekin tugmalar ekrandan chiqib ketmaydigan darajada. */
+    private int yozuvKattaligi() { return Math.max(100, Math.min(112, Math.round(getResources().getConfiguration().fontScale * 100))); }
+
+    @Override
+    public void onConfigurationChanged(Configuration c) {
+        super.onConfigurationChanged(c);
+        if (web != null) web.getSettings().setTextZoom(yozuvKattaligi());
+        if (qatlam != null) qatlam.getSettings().setTextZoom(yozuvKattaligi());
+    }
+
     private void webYarat() {
         web = webQur();
         WebViewCompat.addWebMessageListener(web, "OsonIlova", MANBA, (v, xabar, manba, asosiy, javob) -> sahifadan(xabar.getData()));
         WebViewCompat.addDocumentStartJavaScript(web, skript, MANBA);
-        web.setVisibility(View.INVISIBLE);
         FrameLayout.LayoutParams p = toliq();
         p.setMargins(chet[0], chet[1], chet[2], chet[3]);
         ildiz.addView(web, 0, p);
@@ -312,8 +323,18 @@ public class AsosiyOyna extends Activity {
         }
     }
 
+    /** Kutish oynasi faqat sahifaning yangi holati chizilgach olinadi: orqasidan eski yoki xato sahifa ko'rinib qolmaydi. */
     private void korsat() {
-        web.setVisibility(View.VISIBLE);
+        final WebView w = web;
+        w.postVisualStateCallback(0, new WebView.VisualStateCallback() {
+            @Override
+            public void onComplete(long n) { if (w == web) ochiq(); }
+        });
+        w.postDelayed(() -> { if (w == web) ochiq(); }, 2500);
+    }
+
+    private void ochiq() {
+        if (xato) return;
         kutish.setVisibility(View.GONE);
         if (ogoh != null) { ildiz.removeView(ogoh); ogoh = null; }
         tarmoqKutma();
@@ -590,6 +611,8 @@ public class AsosiyOyna extends Activity {
 
     private View kutishOynasi() {
         FrameLayout f = new FrameLayout(this);
+        f.setBackgroundColor(getColor(R.color.qogoz));
+        f.setClickable(true);
         ImageView l = new ImageView(this);
         l.setImageResource(R.drawable.logo);
         f.addView(l, new FrameLayout.LayoutParams(dp(112), dp(112), Gravity.CENTER));
@@ -633,7 +656,6 @@ public class AsosiyOyna extends Activity {
         ildiz.addView(q, p);
         ogoh = q;
         kutish.setVisibility(View.GONE);
-        if (web != null) web.setVisibility(View.INVISIBLE);
     }
 
     private TextView yozuv(String matn, int sp, int rang, boolean qalin, int tepadan) {
