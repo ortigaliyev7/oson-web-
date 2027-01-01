@@ -1,10 +1,10 @@
-// Virtual Android telefonda sinov: adb va WebView'ning tekshiruv ulanishi orqali. node telefon.mjs <rasm papkasi> [ariza|tolov|qisqa]
+// Virtual Android telefonda sinov: adb va WebView'ning tekshiruv ulanishi orqali. node telefon.mjs <rasm papkasi> [ariza|tolov|qisqa|qulash]
 import { execFileSync, spawn } from 'child_process'; import fs from 'fs';
 const [,, OUT, TUR = 'ariza'] = process.argv, PKG = 'uz.osugurta.app.sinov', OYNA = `${PKG}/uz.osugurta.app.AsosiyOyna`;
 fs.mkdirSync(OUT, { recursive: true });
 const adb = (...a) => { try { return execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'], timeout: 60000 }); } catch (e) { return String(e.stdout || '') + String(e.stderr || ''); } };
 const sh = (c) => adb('shell', c), uxla = (ms) => new Promise((r) => setTimeout(r, ms));
-let yomon = 0, yaxshi = 0; const ok = (n, c, x) => { c ? yaxshi++ : yomon++; console.log(c ? 'OK   ' : 'XATO ', n, c ? '' : '→ ' + String(typeof x === 'string' ? x : JSON.stringify(x)).slice(0, 400)); };
+let yomon = 0, yaxshi = 0; const ok = (n, c, x) => { c ? yaxshi++ : yomon++; console.log(c ? 'OK   ' : 'XATO ', n, c ? '' : '→ ' + String(typeof x === 'string' ? x : JSON.stringify(x)).slice(0, 3000)); };
 const rasm = async (n, ms = 700) => { await uxla(ms); fs.writeFileSync(`${OUT}/${n}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 28 })); };
 const boshqar = (q) => fetch('http://127.0.0.1:3001/__boshqar?' + q).then((r) => r.json());
 const kut = async (f, ms = 15000, qadam = 400) => { const t = Date.now(); for (;;) { let x; try { x = await f(); } catch (e) { x = null; } if (x) return x; if (Date.now() - t > ms) return null; await uxla(qadam); } };
@@ -40,6 +40,19 @@ console.log('Android', sh('getprop ro.build.version.release').trim(), 'API', sh(
 sh('logcat -c');
 
 const tamom = () => { const q = sh('logcat -d -b crash').split('\n').filter((l) => l.includes(PKG)); ok('ilova biror marta ham qulamadi', !q.length, q.slice(0, 8).join('\n')); console.log(`NATIJA ${yaxshi} OK, ${yomon} XATO`); process.exit(0); };
+// Xotira yetmay brauzer qismi o'chirilsa (SIGKILL) yoki o'zi qulasa: sahifa o'sha joyidan qayta ochilishi kerak
+if (TUR === 'qulash') {
+  adb('root'); await uxla(4000); adb('wait-for-device'); adb('reverse', 'tcp:8000', 'tcp:8000'); adb('reverse', 'tcp:3001', 'tcp:3001');
+  och(); await ula(); await bor("document.querySelector('.land')");
+  for (let i = 0; i < 6; i++) {
+    const yol = ['/accident', '/places', '/moto'][i % 3]; await js(`App.go('${yol}')`); await uxla(1500); await js('window.__eski=1'); sh('logcat -c');
+    const pid = sh('ps -A -o PID,NAME').split('\n').filter((l) => /sandboxed_process/.test(l)).map((l) => l.trim().split(/\s+/)[0]), t = Date.now();
+    if (i % 2) cdp('Page.crash'); else sh(`kill -9 ${pid.join(' ')}`);
+    await uxla(1200); const x = await kut(async () => await ula() && await js('!window.__eski&&!!document.querySelector(".app-view")&&location.hash') === '#' + yol, 60000, 500);
+    ok(`${i + 1}. ${i % 2 ? 'qulash' : "xotira uchun o'chirish"}: ${Math.round((Date.now() - t) / 1000)} s da tiklandi`, x, [pid.join(','), tepada(), sh('logcat -d -t 400').split('\n').filter((l) => /chromium|AwBrowser|osugurta|DEBUG|crash_dump|Zygote/i.test(l)).slice(-25).join('\n')].join(' | ')); await rasm(`q${i + 1}`, 900);
+  }
+  tamom();
+}
 if (TUR !== 'tolov') {
 // 0. Internetsiz birinchi ochilish
 await boshqar('ochiq=0'); och(); await uxla(5000); const x0 = ekran(); await rasm('01-internet-yoq');

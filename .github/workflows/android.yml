@@ -33,7 +33,7 @@ jobs:
     needs: yig
     runs-on: ubuntu-24.04
     timeout-minutes: 40
-    strategy: { fail-fast: false, matrix: { include: [{ api: 36, tur: ariza }, { api: 36, tur: tolov }, { api: 33, tur: qisqa }, { api: 30, tur: qisqa }] } }
+    strategy: { fail-fast: false, matrix: { include: [{ api: 36, tur: ariza }, { api: 36, tur: tolov }, { api: 36, tur: qulash }, { api: 33, tur: qisqa }, { api: 30, tur: qisqa }] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
