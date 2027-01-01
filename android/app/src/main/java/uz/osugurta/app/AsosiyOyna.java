@@ -316,6 +316,7 @@ public class AsosiyOyna extends Activity {
             ildiz.removeView(v);
             v.destroy();
             kameraSorov = null;
+            kutish.setVisibility(View.VISIBLE);
             webYarat();
             if (++yiqildi > 3) { internetYoq(); return true; }
             web.loadUrl(joy != null && bizniki(Uri.parse(joy)) ? joy : BuildConfig.SAYT + "/");
