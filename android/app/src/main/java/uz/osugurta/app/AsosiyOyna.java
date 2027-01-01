@@ -598,6 +598,7 @@ public class AsosiyOyna extends Activity {
 
     private void qayta() {
         if (web == null) return;
+        xato = false; // eski WebView'da sahifa chizilgani haqidagi xabar "ochilish boshlandi"dan oldin keladi
         kutish.setVisibility(View.VISIBLE);
         if (ogoh != null) { ildiz.removeView(ogoh); ogoh = null; }
         String joy = web.getUrl();
