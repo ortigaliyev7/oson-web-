@@ -355,7 +355,11 @@ public class AsosiyOyna extends Activity {
         if (bizniki(u)) {
             if (!qatlamdan) return false;
             String p = u.getPath();
-            if (p == null || p.isEmpty() || p.equals("/") || p.equals("/index.html")) { qatlamYop(); return true; }   // "Bosh sahifa"
+            if (p == null || p.isEmpty() || p.equals("/") || p.equals("/index.html")) {   // "Bosh sahifa" yoki saytning bir bo'limi (./#/hisob-ochirish)
+                qatlamYop();
+                if (u.getFragment() != null && u.getFragment().startsWith("/") && web != null) web.loadUrl(u.toString());
+                return true;
+            }
             return false;
         }
         if (s.equals("http") || s.equals("https")) {

@@ -1,4 +1,4 @@
-// Virtual Android telefonda sinov: adb va WebView'ning tekshiruv ulanishi orqali. node telefon.mjs <rasm papkasi> [ariza|tolov|qisqa|qulash]
+// Virtual Android telefonda sinov: adb va WebView'ning tekshiruv ulanishi orqali. node telefon.mjs <rasm papkasi> [ariza|tolov|qisqa|qulash|hisob|dokon]
 import { execFileSync, spawn } from 'child_process'; import fs from 'fs';
 const [,, OUT, TUR = 'ariza'] = process.argv, PKG = 'uz.osugurta.app.sinov', OYNA = `${PKG}/uz.osugurta.app.AsosiyOyna`;
 fs.mkdirSync(OUT, { recursive: true });
@@ -52,6 +52,35 @@ if (TUR === 'qulash') {
     ok(`${i + 1}. ${i % 2 ? 'qulash' : "xotira uchun o'chirish"}: ${Math.round((Date.now() - t) / 1000)} s da tiklandi`, x, [pid.join(','), tepada(), sh('logcat -d -t 400').split('\n').filter((l) => /chromium|AwBrowser|osugurta|DEBUG|crash_dump|Zygote/i.test(l)).slice(-25).join('\n')].join(' | ')); await rasm(`q${i + 1}`, 900);
   }
   tamom();
+}
+const kirgan = () => js("localStorage.setItem('oson_client_token','sinovtoken');localStorage.setItem('oson_client_user',JSON.stringify({phone:'+998900000000',name:'Sinov Mijoz',full_name:'Sinov Mijoz'}))");
+// Kod bilan kirish va hisobni o'chirish: alohida sahifadan (ustki oyna) boshlanadi, Profil tugmasi ham bosiladi
+if (TUR === 'hisob') {
+  och(); await ula(); await bor("document.querySelector('.land')"); await uxla(2500);
+  await js("void window.open('hisobni-ochirish.html','_blank')", true); await uxla(3000); await rasm('50-ochirish-sahifasi'); ok("o'chirish sahifasi ilova ichida ochildi", /Oson Sug.urtam hisobini|hisobini o.chirish/i.test(ekran()), ekran().slice(0, 1500));
+  let t = ''; for (let i = 0; i < 4 && !t; i++) { t = bos(/^Kirish va hisobni o.chirish$/); if (!t) { sh('input swipe 540 1700 540 900 300'); await uxla(900); } } ok('sahifadagi tugma bosildi', !!t, ekran().slice(0, 2000)); await uxla(1500);
+  ok("tugma ilovaning kirish oynasini ochdi", await bor("document.querySelector('.link-btn') && /login/.test(location.hash)", 8000), await js('location.hash+"|"+document.body.innerText.slice(0,200)')); await rasm('51-kirish');
+  await bosildi('.link-btn'); await bor("document.getElementById('phoneInp')"); await uxla(1200); await js("document.getElementById('phoneInp').focus()"); sh('input text 900000000'); await uxla(900); await rasm('52-raqam'); ok('raqam yozildi', await js("document.getElementById('phoneInp').value.replace(/\\D/g,'')") === '900000000', await js("document.getElementById('phoneInp').value"));
+  await bosildi('#sendBtn'); await bor("document.querySelector('.otp-cell')"); await uxla(1200); await js("document.querySelector('.otp-cell').focus()"); sh('input text 000000'); ok('kod bilan kirdi', await bor('App.isAuthed()', 12000), await js('document.body.innerText.slice(0,300)'));
+  ok("kirgach o'chirish oynasi o'zi ochildi", await bor("document.getElementById('delBtn')", 10000), await js('location.hash+"|"+document.body.innerText.slice(0,300)')); await rasm('53-ochirish-oynasi', 1200);
+  await orqaga(); ok("orqaga: oyna yopildi, hisob joyida", await js("!document.querySelector('#modal-root.show') && App.isAuthed()") === true && !(await boshqar('')).ochgan, await js('location.hash'));
+  await js("App.go('/profile')"); await bor("document.querySelector('.ps-item')"); await js("document.querySelector('.app-view .link-btn').scrollIntoView({block:'center'})"); await rasm('54-profil', 900); await bosildi('.app-view .link-btn'); ok("Profil tugmasi oynani ochdi", await bor("document.getElementById('delBtn')", 8000));
+  await bosildi('#delBtn'); ok("hisob o'chdi: server so'rovni oldi, ilova chiqdi", await bor("!App.isAuthed() && !localStorage.getItem('oson_client_token') && document.querySelector('.land')", 10000) && (await boshqar('')).ochgan, await js('location.hash')); await rasm('55-ochdi', 600);
+  sh(`am force-stop ${PKG}`); await uxla(800); och(); await ula(); ok('qayta ochilganda ham chiqqan holda', await bor("document.querySelector('.land') && !App.isAuthed()"), await hash()); tamom();
+}
+// Do'kon uchun rasmlar: aksiya, to'lov belgilari va narxsiz bo'limlar, toza holat qatori bilan
+if (TUR === 'dokon') {
+  await boshqar('dokon=1'); sh('settings put global sysui_demo_allowed 1'); const demo = (x) => sh(`am broadcast -a com.android.systemui.demo -e command ${x}`);
+  demo('enter'); demo('clock -e hhmm 0930'); demo('battery -e level 100 -e plugged false'); demo('network -e wifi show -e level 4 -e fully true'); demo('network -e mobile show -e level 4 -e datatype none'); demo('notifications -e visible false');
+  och(); await ula(); await bor("document.querySelector('.land')"); await uxla(2500);
+  for (const til of ['uz', 'ru']) { await js(`App.setLang('${til}')`); await js("App.viewLanding()"); await rasm(`${til}-1-bosh`, 2500); }
+  await kirgan(); sh(`am force-stop ${PKG}`); await uxla(600); och(); await ula(); await bor("App.isAuthed()&&document.querySelector('.gzs')"); await uxla(2500);
+  for (const til of ['uz', 'ru']) {
+    await js(`App.setLang('${til}')`);
+    for (const [nom, yol, sel] of [['3-asosiy', '/dashboard', '.gzs'], ['4-polis', '/status/1042', 'a[download]'], ['5-xizmatlar', '/services', '#svcBox .rows'], ['6-avariya', '/accident', '#accShare'], ['7-mashina', '/cars/40A123BC', '.rows'], ['8-arizalar', '/apps', '.app-view']]) { await js(`App.go('${yol}')`); ok(`${til} ${nom}`, await bor(`document.querySelector('${sel}')`)); await js('scrollTo(0,0)'); await rasm(`${til}-${nom}`, 1800); }
+    await js("App.go('/dashboard')"); await uxla(600); await js("App.begin('new')"); ok(`${til} hujjat`, await bor("document.querySelector('.uz-act-btn.cam')")); await js('scrollTo(0,0)'); await rasm(`${til}-2-hujjat`, 1800);
+  }
+  demo('exit'); tamom();
 }
 if (TUR !== 'tolov') {
 // 0. Internetsiz birinchi ochilish
