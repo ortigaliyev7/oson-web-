@@ -162,7 +162,7 @@ const Admin = {
           <div class="al-or"><span>yoki</span></div>
           <button class="btn btn-tg btn-block btn-lg" id="al_tg" onclick="Admin.tgLogin()">${telegramLogoSVG()} <span>Telegram orqali kirish</span></button>
         </div>
-        <p class="al-foot">© 2026 «EVAZ» MChJ</p>
+        <p class="al-foot">© 2026 ${FIRMA}</p>
       </div>`;
   },
 
@@ -193,7 +193,7 @@ const Admin = {
           <p class="al-hint">Botda «Boshlash» (Start) chiqsa, uni bosing. Raqamni tanlagach shu sahifaga qayting, panel o'zi ochiladi.</p>
           <button class="btn btn-ghost btn-block" style="margin-top:14px" onclick="Admin.viewLogin()">Orqaga</button>
         </div>
-        <p class="al-foot">© 2026 «EVAZ» MChJ</p>
+        <p class="al-foot">© 2026 ${FIRMA}</p>
       </div>`;
   },
   pollTg() {
@@ -266,7 +266,7 @@ const Admin = {
           </button>
           <button class="btn btn-ghost btn-block" style="margin-top:10px" onclick="Admin.viewLogin()">Orqaga</button>
         </div>
-        <p class="al-foot">© 2026 «EVAZ» MChJ</p>
+        <p class="al-foot">© 2026 ${FIRMA}</p>
       </div>`;
     setTimeout(() => { const el = document.getElementById('al_2fa'); if (el) el.focus(); }, 60);
   },

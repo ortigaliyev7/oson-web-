@@ -48,7 +48,7 @@ const UZ_RU = {
   "To'lov havolasi": "Ссылка на оплату",
   "To'lov tizimining o'z sahifasi ochiladi, karta ma'lumotingiz bizga kelmaydi.": "Откроется страница самой платёжной системы, данные карты к нам не попадают.",
   "To'laganingizdan keyin polis odatda 5–10 daqiqada shu yerda chiqadi. Haqiqiyligini polisdagi QR-koddan tekshirsangiz bo'ladi.": "После оплаты полис обычно появляется здесь за 5–10 минут. Подлинность можно проверить по QR-коду на полисе.",
-  "«EVAZ» MChJ": "ООО «EVAZ»",
+  "«G`ULOMOV MURODULLO» MChJ": "ООО «G`ULOMOV MURODULLO»",
   "Savol bo'lsa, qo'ng'iroq qiling": "Есть вопрос? Позвоните",
   // AI operator (kirish sahifasi) va bonusni kartaga olish
   "Savolingizni yozing...": "Напишите вопрос...",
@@ -155,8 +155,6 @@ const UZ_RU = {
   "pasporti bo'lsa, rasmli tomonini suratga oling.": 'если есть паспорт, снимите страницу с фото.',
   "Ishonchnomani to'liq suratga oling. Egasi va haydovchilarni undan o'zim yozaman.": 'Снимите доверенность целиком. Владельца и водителей впишу из неё сам.',
   "Notarius bergan ishonchnoma. Hamma yozuvi rasmga tushsin: egasi va haydovchilar shundan o'qiladi.": 'Доверенность от нотариуса. В кадр должен попасть весь текст: из него читаем владельца и водителей.',
-  "Hujjatlaringiz bizda saqlanmaydi. Polis tayyor bo'lgach, 1–2 kunda o'chiramiz.": 'Мы не храним ваши документы. Удаляем их за 1–2 дня после оформления полиса.',
-  'Hujjatlaringiz bizda saqlanmaydi.': 'Мы не храним ваши документы.',
   "Hujjatlaringiz o'chirildi. Bizda faqat polis va uning ma'lumoti qoldi.": 'Ваши документы удалены. У нас остались только полис и его данные.',
   "Hujjatlaringiz 1–2 kunda o'chiriladi. Bizda faqat polis va uning ma'lumoti qoladi.": 'Ваши документы удалим за 1–2 дня. У нас останутся только полис и его данные.',
   'Hujjatlarim saqlanadimi?': 'Мои документы хранятся?',
@@ -291,7 +289,7 @@ const UZ_RU = {
   'Hoziroq boshlang': 'Начните прямо сейчас',
   "Bir necha daqiqada sug'urta polisingizni rasmiylashtiring. Tez, qulay va ishonchli.": 'Оформите страховой полис за несколько минут. Быстро, удобно и надёжно.',
   'Ariza topshirish': 'Подать заявку',
-  "O'zbekistonda avtomobil sug'urtasini onlayn rasmiylashtirish xizmati. «EVAZ» MChJ.": 'Сервис онлайн-оформления автостраховки в Узбекистане. ООО «EVAZ».',
+  "O'zbekistonda avtomobil sug'urtasini onlayn rasmiylashtirish xizmati. «G`ULOMOV MURODULLO» MChJ.": 'Сервис онлайн-оформления автостраховки в Узбекистане. ООО «G`ULOMOV MURODULLO».',
   'Xizmatlar': 'Услуги',
   'Yangi polis': 'Новый полис',
   'Polisni yangilash': 'Продлить полис',
@@ -1188,6 +1186,30 @@ const UZ_RU = {
   "«Ulashish» tugmasi, keyin «Bosh ekranga qo'shish»": "Кнопка «Поделиться», затем «На экран Домой»",
   "Keyingi safar ekrandagi belgidan ochasiz": "В следующий раз откроете с экрана телефона",
   "O'rnatish": "Установить",
+  // Kod bilan kirish va hisobni o'chirish
+  "Kod bilan kirish": "Войти по коду",
+  "Raqamingiz botimizga ulangan bo'lsa, 6 xonali kod Telegram'ga keladi.": "Если номер привязан к нашему боту, 6-значный код придёт в Telegram.",
+  "Telefon raqami": "Номер телефона",
+  "Kod olish": "Получить код",
+  "Raqamni to'liq yozing": "Введите номер полностью",
+  "Kod yuborib bo'lmadi. Telegram orqali kiring: botda «Raqamni ulash» tugmasini bosing.": "Код отправить не удалось. Войдите через Telegram: в боте нажмите «Raqamni ulash».",
+  "Kod xato": "Неверный код",
+  "Kod muddati tugagan": "Срок кода истёк",
+  "Hisobni o'chirish": "Удалить аккаунт",
+  "Hisobni o'chirasizmi?": "Удалить аккаунт?",
+  "Quyidagilar butunlay o'chadi, qaytarib bo'lmaydi:": "Это удалится навсегда, вернуть нельзя:",
+  "ismingiz, telefoningiz, mashinalaringiz va arizalaringiz": "ваше имя, телефон, машины и заявки",
+  "polis fayllari: {n} ta. Kerak bo'lsa, avval yuklab oling": "файлы полисов: {n}. Если нужны, сначала скачайте",
+  "ochiq arizalar: {n} ta. To'lagan bo'lsangiz, avval polis chiqishini kuting": "открытые заявки: {n}. Если уже оплатили, сначала дождитесь полиса",
+  "bonus: {n}. Kartaga so'raganingiz ham bekor bo'ladi": "бонус: {n}. Запрос на карту тоже отменится",
+  "bonus: {n}": "бонус: {n}",
+  "Olgan polislaringiz amal qilaveradi.": "Оформленные полисы продолжат действовать.",
+  "Batafsil": "Подробнее",
+  "Ha, o'chirish": "Да, удалить",
+  "Hisobingiz o'chirildi": "Аккаунт удалён",
+  "To'lovingiz tushgan, polisingiz tayyorlanmoqda. Polis chiqqach, hisobni o'chirishingiz mumkin.": "Оплата поступила, полис готовится. Когда он будет готов, аккаунт можно удалить.",
+  "To'lovingiz tekshirilmoqda. Natijasi chiqquncha biroz kuting.": "Проверяем вашу оплату. Подождите результат.",
+  "Robot hozir polisingizni yozyapti. 1–2 daqiqadan keyin qayta urining.": "Сейчас оформляется ваш полис. Попробуйте через 1–2 минуты.",
 };
 // "31.12.2026 gacha" / "до 31.12.2026": ruschada so'z oldinda turadi
 function till(day) { return getLang() === 'ru' ? `до ${day}` : `${day} gacha`; }
@@ -1210,7 +1232,7 @@ function tt(uzText) {
    o'giriladi (yangi qo'shilgani ham), shuning uchun alohida tarjima yuritilmaydi.
    Raqam aralash kodlar (40A123BC), havolalar va [data-raw] ichidagilar tegilmaydi.
    ============================================================ */
-const CYR_KEEP = /^(?:AI|EVAZ|Click|Payme|Paynet|Telegram|Instagram|PDF|QR|SMS|Excel|GPS|VIN|ID|EMIL|UZ|osugurta|uz|com|https?|www)$/i;
+const CYR_KEEP = /^(?:AI|Click|Payme|Paynet|Telegram|Instagram|PDF|QR|SMS|Excel|GPS|VIN|ID|EMIL|UZ|osugurta|uz|com|https?|www)$/i;
 const CYR_WORDS = { jshshir: 'ЖШШИР', stir: 'СТИР', osago: 'ОСАГО', mchj: 'МЧЖ', sentabr: 'сентябр', oktabr: 'октябр' };
 const CYR_ONE = { a:'а',b:'б',d:'д',e:'е',f:'ф',g:'г',h:'ҳ',i:'и',j:'ж',k:'к',l:'л',m:'м',n:'н',o:'о',p:'п',q:'қ',r:'р',s:'с',t:'т',u:'у',v:'в',x:'х',y:'й',z:'з',c:'с',w:'в',
   "o'":'ў',"g'":'ғ',sh:'ш',ch:'ч',yo:'ё',yu:'ю',ya:'я',ye:'е' };

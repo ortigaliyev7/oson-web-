@@ -106,16 +106,16 @@ Object.assign(App, {
       row('Пример', `Полис за ${fmtSom(sum)}: вернём от ${part(w.min)} до ${part(w.max)}.`),
       row('Как получить', `В заявке отправьте номер карты. Переведём деньги ${payIn(+cfg.payout_days || 7)}, чек появится в заявке и в Telegram.`),
       row('Срок акции', to ? `С ${from} по ${to}.` : `С ${from}. Дату окончания напишем на этой странице.`),
-      row('Кто платит', 'Деньги возвращает ООО «EVAZ» из своих средств. Цена полиса и условия страхования не меняются.'),
-      row('Организатор', 'ООО «EVAZ»'),
+      row('Кто платит', 'Деньги возвращает ООО «G`ULOMOV MURODULLO» из своих средств. Цена полиса и условия страхования не меняются.'),
+      row('Организатор', 'ООО «G`ULOMOV MURODULLO»'),
     ].join('') : [
       row('Kim qatnashadi', "Oson Sug'urtamda o'zi uchun polis yozdirib, pulini to'lagan mijoz. Aksiya vaqtida tayyor bo'lgan har bir polisga g'ildirak bir marta aylanadi. Boshqa odam uchun yozdirilgan polisga g'ildirak chiqmaydi."),
       row('Qancha qaytadi', `To'lagan pulingizning ${wheelRange(w)} qismi. G'ildirakda ${n} ta foiz bor, hammasining ehtimoli teng. Foizni server tasodifiy tanlaydi, keyin u o'zgarmaydi.`),
       row('Misol', `${fmtSom(sum)}lik polisda ${part(w.min)}dan ${part(w.max)}gacha qaytadi.`),
       row('Qanday olinadi', `Arizangizda karta raqamini yuborasiz. Pulni ${payIn(+cfg.payout_days || 7)} o'tkazamiz, cheki arizada va Telegramda chiqadi.`),
       row('Aksiya vaqti', to ? `${from} dan ${to} gacha.` : `${from} dan boshlangan. Tugash kunini shu sahifada yozamiz.`),
-      row("Pulni kim to'laydi", "«EVAZ» MChJ o'z hisobidan qaytaradi. Polis narxi va sug'urta shartlari o'zgarmaydi."),
-      row('Tashkilotchi', '«EVAZ» MChJ'),
+      row("Pulni kim to'laydi", "«G`ULOMOV MURODULLO» MChJ o'z hisobidan qaytaradi. Polis narxi va sug'urta shartlari o'zgarmaydi."),
+      row('Tashkilotchi', FIRMA),
     ].join('')}<p><a href="tel:${SUPPORT_TEL}" data-raw>+998 90 777 24 77</a></p></div>`);
   },
 });

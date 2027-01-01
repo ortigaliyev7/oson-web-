@@ -442,8 +442,9 @@ const App = {
     if (path !== 'login') this.stopSessionPoll();
 
     // Himoyalangan sahifalar
-    const protectedViews = ['dashboard','new','apps','status','profile','notifications','chat','bonus','cars','other','signal','sticker']; // 'ai' mehmonga ham ochiq
+    const protectedViews = ['dashboard','new','apps','status','profile','notifications','chat','bonus','cars','other','signal','sticker','hisob-ochirish']; // 'ai' mehmonga ham ochiq
     if (protectedViews.includes(path) && !this.isAuthed()) {
+      if (path === 'hisob-ochirish') try { sessionStorage.setItem('oson_intent', 'ochirish'); } catch (e) {} // kirgach shu oyna ochiladi
       return this.go('/login');
     }
 
@@ -469,6 +470,7 @@ const App = {
       case 'accident': return this.viewAccident();
       case 'other':    return this.viewOther();
       case 'profile':  return this.viewProfile();
+      case 'hisob-ochirish': this.viewProfile(); return this.askDelete(); // hisobni-ochirish.html dagi tugma
       case 'services': return this.viewServices();
       case 'places':   return this.viewPlaces();
       case 'moto':     return this.viewMoto(rest[0]);
@@ -753,7 +755,7 @@ const App = {
       <a href="tel:${SUPPORT_TEL}">+998 90 777 24 77</a>
       <a href="${BOT_LINK}" target="_blank" rel="noopener">${tt('Telegram orqali yozish')}</a>
       <a href="privacy-policy.html">${tt('Maxfiylik siyosati')}</a>
-      <span>© 2026 «EVAZ» MChJ</span>
+      <span>© 2026 ${FIRMA}</span>
     </div></footer>`;
     this.renderTrustBanner();
     this.wheelNote();
@@ -774,7 +776,7 @@ const App = {
           <h2>${tt("Avto sug'urta")}<br>${tt('uydan chiqmasdan')}</h2>
           <p>${tt("Arizalaringiz, polislaringiz va mashinangiz muddatlari shu yerda turadi.")}</p>
         </div>
-        <div style="position:relative;z-index:2;font-size:13px;opacity:.7">© 2026 «EVAZ» MChJ</div>
+        <div style="position:relative;z-index:2;font-size:13px;opacity:.7">© 2026 ${FIRMA}</div>
       </div>
       <div class="auth-form-side">
         <div class="auth-side-in">
@@ -820,7 +822,24 @@ const App = {
       <a class="btn btn-tg btn-block btn-lg tg-login-btn disabled" id="tgLoginBtn" target="_blank" rel="noopener"
          onclick="App.onTgLoginClick(event)">
         ${telegramLogoSVG()} <span>${tt('Telegram orqali kirish')}</span>
-      </a>`;
+      </a>
+      <button type="button" class="link-btn" onclick="App.renderPhoneStep()">${tt('Kod bilan kirish')}</button>`;
+  },
+  // Telegram shu telefonda bo'lmasa: raqami botga ulangan mijozga kod o'sha Telegramga boradi
+  renderPhoneStep() {
+    const box = document.getElementById('authBox');
+    if (!box) return;
+    this.stopSessionPoll();
+    box.innerHTML = `
+      <div class="app-back" onclick="App.viewLogin()" style="margin-bottom:20px">${I.arrowLeft}<span>${tt('Telegram orqali kirish')}</span></div>
+      <h1>${tt('Kod bilan kirish')}</h1>
+      <p class="sub">${tt("Raqamingiz botimizga ulangan bo'lsa, 6 xonali kod Telegram'ga keladi.")}</p>
+      <form onsubmit="event.preventDefault();App.sendCode()">
+        <div class="field"><label for="phoneInp">${tt('Telefon raqami')}</label>
+          <div class="phone-input"><span class="phone-prefix" data-raw>+998</span><input id="phoneInp" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="19" placeholder="90 123 45 67" value="${esc(this.loginPhone || '')}" oninput="App.onPhoneInput(this)"></div></div>
+        <button class="btn btn-primary btn-block btn-lg" id="sendBtn">${tt('Kod olish')}</button>
+      </form>`;
+    setTimeout(() => { const i = document.getElementById('phoneInp'); if (i) i.focus(); }, 100);
   },
 
   // === TELEGRAM SESSION (bir tugma bilan kirish) ===
@@ -924,7 +943,7 @@ const App = {
   cancelTelegramLogin() { this.stopSessionPoll(); this.viewLogin(); },
 
   onPhoneInput(el) {
-    el.value = el.value.replace(/\D/g, '').slice(0, 9);
+    el.value = el.value.replace(/\D/g, '').replace(/^998(?=\d{7})/, '').slice(0, 9); // +998 bilan yozsa ham bo'ladi
     this.loginPhone = el.value;
   },
 
@@ -935,7 +954,7 @@ const App = {
     if (digits.length !== 9 && this.loginFullPhone) {
       digits = String(this.loginFullPhone).replace(/\D/g, '').slice(-9);
     }
-    if (digits.length !== 9) { toast('To\'liq telefon raqam kiriting', 'error'); return; }
+    if (digits.length !== 9) { toast(tt("Raqamni to'liq yozing"), 'error'); return; }
     const phone = '+998' + digits;
     const btn = document.getElementById('sendBtn');
     setLoading(btn, true, 'Yuborilmoqda...');
@@ -944,7 +963,7 @@ const App = {
       this.loginFullPhone = phone;
       this.renderOtpStep(r && r.via);
     } catch (e) {
-      toast(e.message || 'Kod yuborishda xatolik', 'error');
+      toast(tt(e.message || 'Kod yuborishda xatolik'), 'error');
       setLoading(btn, false);
     }
   },
@@ -953,6 +972,7 @@ const App = {
     const box = document.getElementById('authBox');
     const isSms = via === 'sms';
     const delivered = (via === 'sms' || via === 'telegram_gateway' || via === 'telegram');
+    const plain = via === 'test'; // kod oldindan berilgan hisob: hech qayerga yuborilmaydi
     const logo = isSms ? smsLogoSVG() : telegramLogoSVG();
     const heroTitle = tt(isSms ? 'Kod SMS bilan yuborildi' : "Kod Telegram'ga yuborildi");
     const heroSub = isSms
@@ -973,11 +993,11 @@ const App = {
           <div class="tg-logo">${telegramLogoSVG()}</div>
         </div>
         <h1 class="tg-title">${tt('Kodni kiriting')}</h1>
-        <p class="tg-sub"><b>${esc(fmtPhone(this.loginFullPhone))}</b> ${tt('raqamiga yuborilgan')}<br>${tt('6 xonali kodni kiriting')}</p>
+        <p class="tg-sub"><b>${esc(fmtPhone(this.loginFullPhone))}</b>${plain ? '' : ' ' + tt('raqamiga yuborilgan')}<br>${tt('6 xonali kodni kiriting')}</p>
       </div>`;
 
     // Kod yetkazilmagan bo'lsa (telegram_id yo'q, gateway/SMS sozlanmagan) — botni ochish taklifi
-    const botHelp = !delivered ? `
+    const botHelp = !delivered && !plain ? `
       <div class="bot-help">
         <p>${tt('Kod kelmadimi? Uni botdan oling:')}</p>
         <a class="btn btn-tg btn-block" href="${BOT_LINK}" target="_blank" rel="noopener">
@@ -1023,7 +1043,7 @@ const App = {
       const r = await ClientAPI.verify(this.loginFullPhone, code);
       this.finishLogin(r);
     } catch (e) {
-      toast(e.message || 'Kod noto\'g\'ri', 'error');
+      toast(tt(e.message || "Kod noto'g'ri"), 'error');
       setLoading(btn, false);
       cells.forEach(c => c.value = '');
       if (cells[0]) cells[0].focus();
@@ -1367,7 +1387,7 @@ const App = {
       <div class="pay-info">
         <p>${tt("To'lov tizimining o'z sahifasi ochiladi, karta ma'lumotingiz bizga kelmaydi.")}</p>
         <p>${tt("To'laganingizdan keyin polis odatda 5–10 daqiqada shu yerda chiqadi. Haqiqiyligini polisdagi QR-koddan tekshirsangiz bo'ladi.")}</p>
-        <p>${tt("Savol bo'lsa, qo'ng'iroq qiling")}: <a href="tel:${SUPPORT_TEL}" data-raw>+998 90 777 24 77</a><br>${tt('«EVAZ» MChJ')}</p>
+        <p>${tt("Savol bo'lsa, qo'ng'iroq qiling")}: <a href="tel:${SUPPORT_TEL}" data-raw>+998 90 777 24 77</a><br>${tt(FIRMA)}</p>
       </div>`;
   },
   // Mijoz qaysi arizaning to'lov tugmasini bosgani: qaytib kelganda "To'ladim" sahifa tepasida turadi. id berilsa yozadi
@@ -2089,6 +2109,7 @@ const App = {
         </div>
 
         <button class="btn btn-ghost btn-block btn-danger" onclick="App.confirmLogout()">${I.logout} ${tt('Chiqish')}</button>
+        <button type="button" class="link-btn" onclick="App.askDelete()">${tt("Hisobni o'chirish")}</button>
       </div></div>${this.bottomNav('profile')}`;
     this.fillProfileBonus();
   },
@@ -2150,6 +2171,40 @@ const App = {
         <button class="btn btn-ghost" onclick="closeModal()">${tt('Bekor')}</button>
         <button class="btn btn-danger-solid" onclick="closeModal();App.logout()">${tt('Chiqish')}</button>
       </div>`);
+  },
+
+  // ---------- HISOBNI O'CHIRISH (serverda: services/accountDelete.js) ----------
+  async askDelete() {
+    const shell = (body) => showModal(`<h3 class="modal-title">${tt("Hisobni o'chirasizmi?")}</h3><div id="delBox">${body}</div>`);
+    const close = `<div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">${tt('Yopish')}</button></div>`;
+    shell(this.loadingBlock());
+    let d;
+    try { d = await ClientAPI.deleteInfo(); } catch (e) { return document.getElementById('delBox') && shell(`<p class="modal-p">${esc(tt(e.message))}</p>${close}`); }
+    if (!document.getElementById('delBox')) return; // kutib turganda yopib qo'ygan
+    if (d.block) return shell(`<div class="hint-row ask">${I.clock}<span>${esc(tt(d.block))}</span></div>${close}`);
+    const n = (t, x) => tt(t).replace('{n}', x);
+    shell(`<p class="modal-p">${tt("Quyidagilar butunlay o'chadi, qaytarib bo'lmaydi:")}</p>
+      <ul class="del-list">
+        <li>${tt('ismingiz, telefoningiz, mashinalaringiz va arizalaringiz')}</li>
+        ${d.policies ? `<li>${n("polis fayllari: {n} ta. Kerak bo'lsa, avval yuklab oling", d.policies)}</li>` : ''}
+        ${d.open ? `<li>${n("ochiq arizalar: {n} ta. To'lagan bo'lsangiz, avval polis chiqishini kuting", d.open)}</li>` : ''}
+        ${d.bonus ? `<li>${n(d.payout ? "bonus: {n}. Kartaga so'raganingiz ham bekor bo'ladi" : 'bonus: {n}', fmtSom(d.bonus))}</li>` : ''}
+      </ul>
+      <p class="modal-p">${tt('Olgan polislaringiz amal qilaveradi.')} <a href="hisobni-ochirish.html">${tt('Batafsil')}</a></p>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" onclick="closeModal()">${tt('Bekor')}</button>
+        <button class="btn btn-danger-solid" id="delBtn" onclick="App.deleteAccount()">${tt("Ha, o'chirish")}</button>
+      </div>`);
+  },
+  async deleteAccount() {
+    const btn = document.getElementById('delBtn');
+    setLoading(btn, true);
+    try { await ClientAPI.deleteMe(); } catch (e) { setLoading(btn, false); return toast(tt(e.message), 'err'); }
+    closeModal();
+    this.draft = null; this.loginPhone = this.loginFullPhone = '';
+    [LS.DRAFT, 'oson_ref', 'oson_ad'].forEach((k) => localStorage.removeItem(k));
+    this.logout();
+    toast(tt("Hisobingiz o'chirildi"), 'ok');
   },
 
   // ============================================================
