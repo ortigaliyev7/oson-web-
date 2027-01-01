@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nom" translatable="false">Oson Sug\'urtam</string>
+    <color name="belgi_fon">#0D6450</color>
+    <color name="qogoz">#F6FAF8</color>
+    <color name="yashil">#0F6E56</color>
+    <style name="Mavzu" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@drawable/ochilish</item>
+        <item name="android:colorPrimary">@color/yashil</item>
+        <item name="android:colorAccent">@color/yashil</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

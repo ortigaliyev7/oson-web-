@@ -1,0 +1,43 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'uz.osugurta.app'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'uz.osugurta.app'
+        minSdk 24
+        targetSdk 36
+        versionCode 2
+        versionName '1.0'
+    }
+    buildFeatures { buildConfig true }
+    buildTypes {
+        // Imzo bu yerda yo'q: kalit repoda turmaydi, tayyor APK alohida imzolanadi
+        release {
+            minifyEnabled true
+            shrinkResources true
+            vcsInfo.include false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            buildConfigField 'String', 'SAYT', '"https://osugurta.uz"'
+            buildConfigField 'String', 'SERVER', '"https://api.osugurta.uz"'
+        }
+        // Faqat sinov: soxta sayt va server (sinov/server.mjs), haqiqiy mijozga tegmaydi
+        debug {
+            applicationIdSuffix '.sinov'
+            minifyEnabled true
+            shrinkResources false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            buildConfigField 'String', 'SAYT', '"http://localhost:8000"'
+            buildConfigField 'String', 'SERVER', '"http://localhost:3001"'
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    packaging { resources.excludes += ['DebugProbesKt.bin', 'kotlin/**', 'META-INF/*.version'] }
+    lint { abortOnError false; checkReleaseBuilds false }
+    dependenciesInfo { includeInApk false; includeInBundle true }
+}
+
+dependencies {
+    implementation 'androidx.core:core:1.16.0'
+    implementation 'androidx.webkit:webkit:1.14.0'
+}
