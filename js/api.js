@@ -86,6 +86,8 @@ const ClientAPI = {
   clearDraftServer: (phone) => req(`/client/${encodeURIComponent(phone)}/draft`, { method:'DELETE', token: clientToken() }),
   me:       () => req('/user-auth/me', { token: clientToken() }),
   updateMe: (data) => req('/user-auth/me', { method:'PATCH', body:data, token: clientToken() }),
+  deleteInfo: () => req('/user-auth/me/delete', { token: clientToken() }),
+  deleteMe:   () => req('/user-auth/me', { method:'DELETE', body:{ sure: true }, token: clientToken(), timeout: 60000 }),
 
   myApps:   (phone) => req(`/apps/client/${encodeURIComponent(phone)}`, { token: clientToken() }),
   appDetail:(id) => req(`/apps/${id}`, { token: clientToken() }),

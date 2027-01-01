@@ -59,7 +59,7 @@ Object.assign(App, {
   afterLogin() {
     let intent = '';
     try { intent = sessionStorage.getItem('oson_intent') || ''; sessionStorage.removeItem('oson_intent'); } catch (e) {}
-    if (intent === 'ai') this.go('/ai'); else if (intent) this.begin(intent); else this.go('/dashboard');
+    if (intent === 'ai') this.go('/ai'); else if (intent === 'ochirish') this.go('/hisob-ochirish'); else if (intent) this.begin(intent); else this.go('/dashboard');
   },
   // Ikki tanlov — bosh sahifa va kirishdan oldingi sahifada bir xil
   bigChoice() {
