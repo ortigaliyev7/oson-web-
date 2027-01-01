@@ -165,6 +165,8 @@ const META_PIXEL = '';
 const PAY_NAMES = { click: 'Click', payme: 'Payme', paynet: 'Paynet' };
 const PAY_SIZE = { click: [447, 112], payme: [453, 132], paynet: [442, 96] };
 const SUPPORT_TEL = '+998907772477';
+// Xizmatni yurituvchi firma, nomi guvohnomadagidek yoziladi
+const FIRMA = '«G`ULOMOV MURODULLO» MChJ';
 
 // === HUJJAT TURLARI (egasi) ===
 const OWNER_DOCS = [

@@ -48,7 +48,7 @@ const UZ_RU = {
   "To'lov havolasi": "Ссылка на оплату",
   "To'lov tizimining o'z sahifasi ochiladi, karta ma'lumotingiz bizga kelmaydi.": "Откроется страница самой платёжной системы, данные карты к нам не попадают.",
   "To'laganingizdan keyin polis odatda 5–10 daqiqada shu yerda chiqadi. Haqiqiyligini polisdagi QR-koddan tekshirsangiz bo'ladi.": "После оплаты полис обычно появляется здесь за 5–10 минут. Подлинность можно проверить по QR-коду на полисе.",
-  "«EVAZ» MChJ": "ООО «EVAZ»",
+  "«G`ULOMOV MURODULLO» MChJ": "ООО «G`ULOMOV MURODULLO»",
   "Savol bo'lsa, qo'ng'iroq qiling": "Есть вопрос? Позвоните",
   // AI operator (kirish sahifasi) va bonusni kartaga olish
   "Savolingizni yozing...": "Напишите вопрос...",
@@ -289,7 +289,7 @@ const UZ_RU = {
   'Hoziroq boshlang': 'Начните прямо сейчас',
   "Bir necha daqiqada sug'urta polisingizni rasmiylashtiring. Tez, qulay va ishonchli.": 'Оформите страховой полис за несколько минут. Быстро, удобно и надёжно.',
   'Ariza topshirish': 'Подать заявку',
-  "O'zbekistonda avtomobil sug'urtasini onlayn rasmiylashtirish xizmati. «EVAZ» MChJ.": 'Сервис онлайн-оформления автостраховки в Узбекистане. ООО «EVAZ».',
+  "O'zbekistonda avtomobil sug'urtasini onlayn rasmiylashtirish xizmati. «G`ULOMOV MURODULLO» MChJ.": 'Сервис онлайн-оформления автостраховки в Узбекистане. ООО «G`ULOMOV MURODULLO».',
   'Xizmatlar': 'Услуги',
   'Yangi polis': 'Новый полис',
   'Polisni yangilash': 'Продлить полис',
@@ -1232,7 +1232,7 @@ function tt(uzText) {
    o'giriladi (yangi qo'shilgani ham), shuning uchun alohida tarjima yuritilmaydi.
    Raqam aralash kodlar (40A123BC), havolalar va [data-raw] ichidagilar tegilmaydi.
    ============================================================ */
-const CYR_KEEP = /^(?:AI|EVAZ|Click|Payme|Paynet|Telegram|Instagram|PDF|QR|SMS|Excel|GPS|VIN|ID|EMIL|UZ|osugurta|uz|com|https?|www)$/i;
+const CYR_KEEP = /^(?:AI|Click|Payme|Paynet|Telegram|Instagram|PDF|QR|SMS|Excel|GPS|VIN|ID|EMIL|UZ|osugurta|uz|com|https?|www)$/i;
 const CYR_WORDS = { jshshir: 'ЖШШИР', stir: 'СТИР', osago: 'ОСАГО', mchj: 'МЧЖ', sentabr: 'сентябр', oktabr: 'октябр' };
 const CYR_ONE = { a:'а',b:'б',d:'д',e:'е',f:'ф',g:'г',h:'ҳ',i:'и',j:'ж',k:'к',l:'л',m:'м',n:'н',o:'о',p:'п',q:'қ',r:'р',s:'с',t:'т',u:'у',v:'в',x:'х',y:'й',z:'з',c:'с',w:'в',
   "o'":'ў',"g'":'ғ',sh:'ш',ch:'ч',yo:'ё',yu:'ю',ya:'я',ye:'е' };

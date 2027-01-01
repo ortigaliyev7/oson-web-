@@ -755,7 +755,7 @@ const App = {
       <a href="tel:${SUPPORT_TEL}">+998 90 777 24 77</a>
       <a href="${BOT_LINK}" target="_blank" rel="noopener">${tt('Telegram orqali yozish')}</a>
       <a href="privacy-policy.html">${tt('Maxfiylik siyosati')}</a>
-      <span>© 2026 «EVAZ» MChJ</span>
+      <span>© 2026 ${FIRMA}</span>
     </div></footer>`;
     this.renderTrustBanner();
     this.wheelNote();
@@ -776,7 +776,7 @@ const App = {
           <h2>${tt("Avto sug'urta")}<br>${tt('uydan chiqmasdan')}</h2>
           <p>${tt("Arizalaringiz, polislaringiz va mashinangiz muddatlari shu yerda turadi.")}</p>
         </div>
-        <div style="position:relative;z-index:2;font-size:13px;opacity:.7">© 2026 «EVAZ» MChJ</div>
+        <div style="position:relative;z-index:2;font-size:13px;opacity:.7">© 2026 ${FIRMA}</div>
       </div>
       <div class="auth-form-side">
         <div class="auth-side-in">
@@ -1387,7 +1387,7 @@ const App = {
       <div class="pay-info">
         <p>${tt("To'lov tizimining o'z sahifasi ochiladi, karta ma'lumotingiz bizga kelmaydi.")}</p>
         <p>${tt("To'laganingizdan keyin polis odatda 5–10 daqiqada shu yerda chiqadi. Haqiqiyligini polisdagi QR-koddan tekshirsangiz bo'ladi.")}</p>
-        <p>${tt("Savol bo'lsa, qo'ng'iroq qiling")}: <a href="tel:${SUPPORT_TEL}" data-raw>+998 90 777 24 77</a><br>${tt('«EVAZ» MChJ')}</p>
+        <p>${tt("Savol bo'lsa, qo'ng'iroq qiling")}: <a href="tel:${SUPPORT_TEL}" data-raw>+998 90 777 24 77</a><br>${tt(FIRMA)}</p>
       </div>`;
   },
   // Mijoz qaysi arizaning to'lov tugmasini bosgani: qaytib kelganda "To'ladim" sahifa tepasida turadi. id berilsa yozadi
