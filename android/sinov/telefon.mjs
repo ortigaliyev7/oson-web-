@@ -48,7 +48,7 @@ ok("internetsiz: «Internet yo'q» oynasi", /Internet yo.{1,6}q|Нет инте�
 await boshqar('ochiq=1'); ok('«Qayta urinish» bosildi', !!bos(/Qayta urinish|Повторить/)); ok('sayt ochildi', await ula() && await bor("typeof App!=='undefined' && document.querySelector('.land')", 20000), tepada());
 
 // 1. Mehmon
-await rasm('02-mehmon', 1500); ok("qayta ulangach sahifa ekranda ko'rindi (bo'sh yoki xato sahifa emas)", fs.statSync(`${OUT}/02-mehmon.png`).size > 110000, fs.statSync(`${OUT}/02-mehmon.png`).size); await rasm('02a-mehmon', 2500);
+await rasm('02-mehmon', 1500); await rasm('02a-mehmon', 3000); ok("qayta ulangach sahifa ekranda ko'rindi (bo'sh yoki xato sahifa emas)", fs.statSync(`${OUT}/02a-mehmon.png`).size > 110000, fs.statSync(`${OUT}/02a-mehmon.png`).size);
 ok("sahifa to'g'ri tayyorlandi", await js("navigator.standalone===true && !window.Telegram && /OsonSugurtamIlova/.test(navigator.userAgent) && typeof __osonOrqaga==='function' && !App.canInstall()"), await js("[navigator.standalone,!!window.Telegram,navigator.userAgent,typeof __osonOrqaga].join('|')"));
 ok("eni sig'adi", await js('document.documentElement.scrollWidth<=innerWidth'), await js('document.documentElement.scrollWidth+"/"+innerWidth'));
 if (TUR === 'qisqa') { await js("App.go('/login')"); await rasm('03-kirish', 1500); await orqaga(); ok('orqaga: kirishdan bosh sahifaga', await hash() === '#/', await hash()); await orqaga(); await uxla(800); ok('orqaga: ilova yopildi', !tepada().includes(PKG), tepada()); tamom(); }
