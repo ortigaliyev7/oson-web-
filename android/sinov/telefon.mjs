@@ -82,6 +82,7 @@ if (!tepada().includes(PKG)) { await orqaga(); await orqaga(); }
 await bosildi('.doc-note a'); await uxla(2500); await rasm('11-maxfiylik'); ok('maxfiylik sahifasi ochildi', /Maxfiylik/.test(ekran()), tepada()); await orqaga(); ok("orqaga: ariza va rasm joyida", await js("location.hash==='#/new/tex' && !!document.querySelector('#texA .shot-pic img')"), await hash());
 
 // 6. Klaviatura
+await kut(() => js('!App._reading'), 8000); await uxla(1200);
 await js("document.getElementById('t_plate').scrollIntoView({block:'center'})"); const q = await js("(r=>[r.left+r.width/2,r.top+r.height/2,devicePixelRatio])(document.getElementById('t_plate').getBoundingClientRect())"); const tepaPx = +((sh('dumpsys window displays').match(/statusBars.*?frame=\[0,0\]\[\d+,(\d+)\]/) || [])[1] || 66);
 const balandlik0 = await js('innerHeight'); sh(`input tap ${Math.round(q[0] * q[2])} ${Math.round(q[1] * q[2]) + tepaPx}`); await uxla(2500); await rasm('12-klaviatura');
 ok('klaviatura maydonni yopmaydi', await js("document.activeElement.id==='t_plate' && document.activeElement.getBoundingClientRect().bottom<=innerHeight+1") === true && await js('innerHeight') < balandlik0, [await js('document.activeElement.id'), balandlik0, await js('innerHeight')]);
@@ -105,7 +106,7 @@ ok('nusxa olish', await js("navigator.clipboard.writeText('sinov').then(()=>1)",
 
 // 9. "Orqaga" va bo'limlar
 await js("App.go('/profile')"); await bor("document.querySelector('.ps-item')"); await rasm('18-profil', 900); ok("profilda «Ilovani o'rnatish» yo'q", await js("!/Ilovani o'rnatish/.test(document.body.innerText)"));
-await js('App.openSupport()'); await uxla(400); await rasm('19-yordam'); await orqaga(); ok('orqaga: oyna yopildi', await js("!document.querySelector('#modal-root.show')") && await hash() === '#/profile', await hash());
+await js('App.openSupport()'); ok('yordam oynasi ochildi', await bor("document.querySelector('#modal-root.show .support-tg')")); await rasm('19-yordam', 3000); await orqaga(); ok('orqaga: oyna yopildi', await js("!document.querySelector('#modal-root.show')") && await hash() === '#/profile', await hash());
 await js('App.openSupport()'); sh('logcat -c'); await bosildi('a[href^="tel:"]'); await uxla(2500); ok("qo'ng'iroq oynasi", jurnal().some((l) => /DIAL/.test(l)), jurnal().join('\n')); for (let m = 0; m < 3 && !tepada().includes(PKG); m++) await orqaga(); await js('closeModal()');
 await orqaga(); ok('orqaga: profildan asosiyga', await hash() === '#/dashboard', await hash()); await rasm('20-asosiy', 1500);
 await js("App.go('/services')"); await rasm('21-xizmatlar', 900); await js("App.go('/accident')"); await bor("document.getElementById('accShare')"); await rasm('22-avariya', 900);
