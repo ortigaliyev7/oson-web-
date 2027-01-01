@@ -27,6 +27,8 @@ jobs:
           $BT/aapt2 dump badging chiqish/app-release-unsigned.apk | head -30
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: android/chiqish, retention-days: 5 }
+      # Imzosiz APK jurnalga ham yoziladi: kalit turgan joyda shu yerdan olib imzolanadi
+      - run: echo "FAYL app.apk"; base64 -w 2000 android/chiqish/app-release-unsigned.apk; echo "FAYL tamom"
   sina:
     needs: yig
     runs-on: ubuntu-24.04
@@ -43,12 +45,14 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p "$ANDROID_AVD_HOME"
           SDK=$ANDROID_HOME/cmdline-tools/latest/bin; IMG="system-images;android-$API;google_apis;x86_64"
           $SDK/sdkmanager --install "$IMG" emulator platform-tools </dev/null | grep -v '%' | tail -5
           echo no | $SDK/avdmanager create avd -n t -k "$IMG" -d pixel_5 --force >/dev/null
           export PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
-          nohup emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -camera-back virtualscene -camera-front emulated >emu.log 2>&1 &
-          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -30 emu.log; exit 1; }
+          nohup emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -camera-back virtualscene -camera-front emulated >emu.log 2>&1 & EMU=$!
+          sleep 8; kill -0 $EMU || { tail -30 emu.log; exit 1; }
+          timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -30 emu.log; exit 1; }
           sleep 20; adb install -r apk/app-debug.apk
           node android/sinov/server.mjs & sleep 1
           node android/sinov/telefon.mjs rasm "$TUR" || true
@@ -65,3 +69,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'rasm-${{ matrix.api }}', path: rasm, retention-days: 5 }
+      - name: Rasmlar jurnalga
+        if: always()
+        run: |
+          command -v convert >/dev/null || sudo apt-get install -y -q imagemagick >/dev/null
+          for f in rasm/*.png; do convert "$f" -resize 540x -quality 78 /tmp/k.jpg && { echo "FAYL $(basename "$f" .png).jpg"; base64 -w 2000 /tmp/k.jpg; }; done; echo "FAYL tamom"
