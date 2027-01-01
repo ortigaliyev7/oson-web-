@@ -155,8 +155,6 @@ const UZ_RU = {
   "pasporti bo'lsa, rasmli tomonini suratga oling.": 'если есть паспорт, снимите страницу с фото.',
   "Ishonchnomani to'liq suratga oling. Egasi va haydovchilarni undan o'zim yozaman.": 'Снимите доверенность целиком. Владельца и водителей впишу из неё сам.',
   "Notarius bergan ishonchnoma. Hamma yozuvi rasmga tushsin: egasi va haydovchilar shundan o'qiladi.": 'Доверенность от нотариуса. В кадр должен попасть весь текст: из него читаем владельца и водителей.',
-  "Hujjatlaringiz bizda saqlanmaydi. Polis tayyor bo'lgach, 1–2 kunda o'chiramiz.": 'Мы не храним ваши документы. Удаляем их за 1–2 дня после оформления полиса.',
-  'Hujjatlaringiz bizda saqlanmaydi.': 'Мы не храним ваши документы.',
   "Hujjatlaringiz o'chirildi. Bizda faqat polis va uning ma'lumoti qoldi.": 'Ваши документы удалены. У нас остались только полис и его данные.',
   "Hujjatlaringiz 1–2 kunda o'chiriladi. Bizda faqat polis va uning ma'lumoti qoladi.": 'Ваши документы удалим за 1–2 дня. У нас останутся только полис и его данные.',
   'Hujjatlarim saqlanadimi?': 'Мои документы хранятся?',

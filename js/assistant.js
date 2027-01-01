@@ -68,7 +68,7 @@ Object.assign(App, {
       </div>`;
     const S = this._ai;
     const fresh = !S.msgs.length;
-    if (fresh) this.aiSay(tt("Assalomu alaykum! Men AI operatorman. Savolingizga javob beraman, sug'urtani ham o'zim rasmiylashtiraman: siz rasm yuborasiz, qolganini men to'ldiraman.") + ' ' + tt("Hujjatlaringiz bizda saqlanmaydi. Polis tayyor bo'lgach, 1–2 kunda o'chiramiz."));
+    if (fresh) this.aiSay(tt("Assalomu alaykum! Men AI operatorman. Savolingizga javob beraman, sug'urtani ham o'zim rasmiylashtiraman: siz rasm yuborasiz, qolganini men to'ldiraman.") + ' ' + tt("Polis tayyor bo'lgach, hujjatlaringizni 1–2 kunda o'chiramiz."));
     S.asked = '';
     if (this._aiFirst && !this.draft) { S.ask = this.aiAsk(); S.asked = S.ask.id; this.aiPaint(); } else this.aiStep();
     this.aiState().then(() => { if (this._aiFirst) this.aiFirst(); else if (fresh) this.aiHello(); });

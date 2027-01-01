@@ -202,7 +202,7 @@ Object.assign(App, {
   },
   // Hujjat so'raladigan har bir joyda: saqlanmasligi (qoidasi serverda, services/docRetention.js)
   docNote() {
-    return `<div class="doc-note">${I.lock}<span>${tt("Hujjatlaringiz bizda saqlanmaydi.")} <a href="privacy-policy.html" target="_blank" rel="noopener">${tt('Batafsil')}</a></span></div>`;
+    return `<div class="doc-note">${I.lock}<span>${tt("Polis tayyor bo'lgach, hujjatlaringizni 1–2 kunda o'chiramiz.")} <a href="privacy-policy.html" target="_blank" rel="noopener">${tt('Batafsil')}</a></span></div>`;
   },
   nextBtn(step, label) {
     return `<div class="flow-foot"><button class="btn btn-primary btn-block btn-lg" onclick="App.tryNext('${step}')">${label || tt('Davom etish')}</button></div>
